@@ -6,7 +6,9 @@
 //   2. Clase Triángulo     → busca tu foto o dibujo y tócalo.
 //      (pantallas 02 y 02b: 9 alumnos por página y «Más alumnos»)
 //   Las clases y los alumnos salen de la base de datos (lo que configura el administrador en la 48b,
-//   SCRUM-249). Sin Supabase configurado, o si falla, se usan los datos de prueba (CLASES).
+//   SCRUM-249). Sin Supabase configurado se usan los datos de prueba (CLASES); si falla, se avisa
+//   y se deja «Volver a probar». Cada alumno de la base tiene su cuenta para entrar con sus
+//   dibujos: la crea la base de datos al darlo de alta (20261130200000_cuenta_alumno_al_dar_de_alta).
 //   3. ¿Eres Alejandro?    → toca tus 3 dibujos y pulsa «Entrar».
 // «Atrás» y «Adelante» van siempre en la barra de abajo (componente Pantalla).
 // Sin «Ayuda» en estos tres pasos (petición de la profesora): el hueco de la izquierda se queda
