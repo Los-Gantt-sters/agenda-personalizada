@@ -56,6 +56,7 @@ describe("authService - HU-01 y HU-02 (Backend JWT, bcrypt & RBAC)", () => {
     it("debe asignar la ruta correcta según el rol del usuario (RF1.4)", () => {
       expect(getRoleHomeRoute("admin")).toBe("/admin/dashboard");
       expect(getRoleHomeRoute("familiar")).toBe("/familiar/resumen");
+      expect(getRoleHomeRoute("cocina")).toBe("/cocina/parte");
       expect(getRoleHomeRoute("especialista")).toBe("/especialista/terapias");
       // La ruta tiene que existir en app/: la agenda del alumno es /agenda.
       expect(getRoleHomeRoute("estudiante")).toBe("/agenda");
@@ -77,6 +78,9 @@ describe("authService - HU-01 y HU-02 (Backend JWT, bcrypt & RBAC)", () => {
     it("valida los roles y deniega (null) los desconocidos en vez de dar uno por defecto (SCRUM-280)", () => {
       expect(normalizeRole("admin")).toBe("admin");
       expect(normalizeRole("familiar")).toBe("familiar");
+      expect(normalizeRole("cocina")).toBe("cocina");
+      expect(normalizeRole("familia")).toBe("familiar");
+      expect(normalizeRole("tutor")).toBe("tutor_docente");
       expect(normalizeRole("estudiante")).toBe("estudiante");
       expect(normalizeRole("rol_inexistente")).toBeNull();
       expect(normalizeRole(undefined)).toBeNull();
