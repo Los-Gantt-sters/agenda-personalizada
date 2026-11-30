@@ -125,6 +125,8 @@ VALUES (
 ) ON CONFLICT (id) DO NOTHING;
 
 -- 5. Estudiantes del PTVAL (Alineados con el Prototipo y Figura 3)
+-- secuencia_acceso solo puede usar los emojis de los 9 dibujos de la pantalla de contraseña: con el
+-- alta se crea su cuenta de inicio de sesión (20261130200000_cuenta_alumno_al_dar_de_alta.sql).
 INSERT INTO public.alumnos (
     id, centro_id, aula_id, curso_lectivo_id, codigo_expediente, 
     nombre, apellidos, fecha_nacimiento, estado, metodo_acceso,
@@ -165,7 +167,7 @@ VALUES
         '#b8492f',
         'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=240&auto=format&fit=crop&q=80',
         '🚗',
-        '["⚽", "🚗", "🌟"]'::jsonb,
+        '["⚽", "🚗", "⭐"]'::jsonb,
         true,
         'turmix',
         true
@@ -184,7 +186,7 @@ VALUES
         '#2d8659',
         'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=240&auto=format&fit=crop&q=80',
         '🦖',
-        '["🦖", "🏀", "🍕"]'::jsonb,
+        '["🌞", "⚽", "🏠"]'::jsonb,
         false,
         'normal',
         true
