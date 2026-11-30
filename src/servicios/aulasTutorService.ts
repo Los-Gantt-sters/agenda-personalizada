@@ -3,6 +3,8 @@
  * - 35: las aulas de las que es tutor titular quien ha iniciado sesión (`aulas.tutor_titular_id`),
  *   en el orden que pone el administrador en la 48b, con su número de alumnos activos.
  * - 36 y 37: los alumnos activos del aula elegida.
+ * - 37 sin pasar por la 35 y la 36 (al volver de la agenda del alumno tras recargar): el aula del
+ *   alumno.
  *
  * Lee las tablas con la sesión del tutor: las políticas RLS ya le dejan ver los alumnos de las
  * aulas de las que es titular (`is_tutor_docente_of_student`).
@@ -89,6 +91,26 @@ export async function obtenerAulasDelTutor(tutorId: string): Promise<ResultadoTu
       .order("nombre", { ascending: true });
     if (error) return { estado: "error" };
     return { estado: "ok", datos: ((data ?? []) as FilaAula[]).map(aulaDesdeFila) };
+  } catch {
+    return { estado: "error" };
+  }
+}
+
+/**
+ * Aula del alumno `alumnoId`, para abrir su ficha (37) sin pasar por la 35 y la 36. `datos` lleva
+ * el id del aula, o va vacío si el alumno no existe o el tutor no puede verlo.
+ */
+export async function obtenerAulaDelAlumno(alumnoId: string): Promise<ResultadoTutor<string>> {
+  if (!supabaseConfigurado) return { estado: "sin-supabase" };
+  try {
+    const { data, error } = await supabase
+      .from("alumnos")
+      .select("aula_id")
+      .eq("id", alumnoId)
+      .maybeSingle();
+    if (error) return { estado: "error" };
+    const aulaId = (data as { aula_id: string | null } | null)?.aula_id;
+    return { estado: "ok", datos: aulaId ? [aulaId] : [] };
   } catch {
     return { estado: "error" };
   }

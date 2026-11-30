@@ -27,6 +27,8 @@ export interface FichaAlumnoTutorProps {
   alumno?: Estudiante;
   /** Datos del aula del alumno si se desean sobreescribir. */
   aula?: AulaTutor;
+  /** Texto en lugar de la ficha mientras se carga el alumno o si no se encuentra (SCRUM-305). */
+  aviso?: string | null;
   /** Nombre del tutor autenticado para la insignia superior. */
   nombreTutor?: string;
   /** Se invoca al pulsar cualquiera de las 5 tarjetas de la ficha (`39`, `43`, `16`, `26d`, `47b`). */
@@ -57,6 +59,7 @@ export function FichaAlumnoTutor({
   alumnoId,
   alumno,
   aula,
+  aviso = null,
   nombreTutor = "María Carmen",
   alNavegarDestino,
   alAtras = null,
@@ -129,6 +132,23 @@ export function FichaAlumnoTutor({
       ) : null}
     </View>
   );
+
+  if (aviso) {
+    return (
+      <MarcoPantalla
+        titulo="Ficha del alumno"
+        derecha={derecha}
+        atras={alAtras}
+        adelante={alAdelante}
+      >
+        <View style={[estilos.contenedor, estilos.estadoAviso]} testID="aviso-37">
+          <Texto style={estilos.textoAviso} accessibilityLiveRegion="polite">
+            {aviso}
+          </Texto>
+        </View>
+      </MarcoPantalla>
+    );
+  }
 
   return (
     <MarcoPantalla
@@ -229,6 +249,15 @@ const crearEstilos = (c: Paleta) =>
       paddingVertical: 16,
       gap: 16,
       backgroundColor: c.fondo,
+    },
+    estadoAviso: {
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    textoAviso: {
+      fontSize: 18,
+      color: c.textoSecundario,
+      textAlign: "center",
     },
     bannerAlumno: {
       flexDirection: "row",

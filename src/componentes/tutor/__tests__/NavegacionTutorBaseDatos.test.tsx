@@ -1,10 +1,15 @@
 /**
  * SCRUM-305: con la sesión del tutor, la 35 enseña solo sus aulas, la 36 los alumnos del aula
- * guardados en la base y la 37 la ficha de ese alumno, con «Progreso e historial» hacia /progreso.
+ * guardados en la base y la 37 la ficha de ese alumno; sus enlaces se abren fuera del flujo, en
+ * rutas con datos de la base. Nunca salen los datos de ejemplo.
  */
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { NavegacionTutor } from "../NavegacionTutor";
-import { obtenerAlumnosDelAula, obtenerAulasDelTutor } from "../../../servicios/aulasTutorService";
+import {
+  obtenerAlumnosDelAula,
+  obtenerAulaDelAlumno,
+  obtenerAulasDelTutor,
+} from "../../../servicios/aulasTutorService";
 import type { AulaTutor } from "../datosAulasTutor";
 import type { Estudiante } from "../../../tipos/estudiante";
 
@@ -12,10 +17,12 @@ jest.mock("../../../servicios/aulasTutorService", () => ({
   usaBaseDatosTutor: () => true,
   obtenerAulasDelTutor: jest.fn(),
   obtenerAlumnosDelAula: jest.fn(),
+  obtenerAulaDelAlumno: jest.fn(),
 }));
 
 const mockAulas = obtenerAulasDelTutor as jest.Mock;
 const mockAlumnos = obtenerAlumnosDelAula as jest.Mock;
+const mockAulaDelAlumno = obtenerAulaDelAlumno as jest.Mock;
 
 const CIRCULO: AulaTutor = {
   id: "aula-cir",
@@ -45,6 +52,7 @@ beforeEach(() => {
     estado: "ok",
     datos: [alumno("al-1", "Lucía"), alumno("al-2", "Mateo")],
   });
+  mockAulaDelAlumno.mockResolvedValue({ estado: "ok", datos: [CIRCULO.id] });
 });
 
 describe("NavegacionTutor con datos de la base (SCRUM-305)", () => {
@@ -89,7 +97,15 @@ describe("NavegacionTutor con datos de la base (SCRUM-305)", () => {
     expect(screen.queryByText("Clase Triángulo")).toBeNull();
   });
 
-  it("la 36 enseña los alumnos del aula y la 37 abre el progreso del alumno", async () => {
+  it("sin sesión de tutor, la 35 avisa y no enseña las aulas de ejemplo", async () => {
+    await render(<NavegacionTutor />);
+
+    expect(screen.getByText(/No se han podido cargar tus aulas/)).toBeTruthy();
+    expect(screen.queryByText("Clase Triángulo")).toBeNull();
+    expect(mockAulas).not.toHaveBeenCalled();
+  });
+
+  it("la 36 enseña los alumnos del aula y la 37 abre fuera sus pantallas con la base", async () => {
     const alAbrirDestinoFicha = jest.fn();
     await render(<NavegacionTutor tutorId="tutor-1" alAbrirDestinoFicha={alAbrirDestinoFicha} />);
 
@@ -105,11 +121,46 @@ describe("NavegacionTutor con datos de la base (SCRUM-305)", () => {
     expect(screen.getByText(/Aula Círculo · Ficha individual/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("enlace-ficha-43"));
-    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("43", "al-1");
+    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("43", "al-1", "Lucía");
 
-    // Permisos (26d) se abre dentro del flujo, sin pasar por fuera
+    // Permisos (26d) y Plan B (47b) no usan las pantallas de ejemplo del flujo: se abren fuera
     await fireEvent.press(screen.getByTestId("enlace-ficha-26d"));
-    expect(alAbrirDestinoFicha).toHaveBeenCalledTimes(1);
+    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("26d", "al-1", "Lucía");
+    await fireEvent.press(screen.getByTestId("enlace-ficha-47b"));
+    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("47b", "al-1", "Lucía");
+    expect(screen.getByTestId("pantalla-37-ficha")).toBeTruthy();
+  });
+
+  it("abre directamente la ficha de un alumno y «Atrás» lleva a la 36 de su aula", async () => {
+    await render(<NavegacionTutor tutorId="tutor-1" pasoInicial="37" alumnoInicialId="al-1" />);
+
+    expect(await screen.findByText("Ficha del alumno · Lucía")).toBeTruthy();
+    expect(mockAulaDelAlumno).toHaveBeenCalledWith("al-1");
+    expect(mockAlumnos).toHaveBeenCalledWith("aula-cir");
+    expect(screen.getByText(/Aula Círculo · Ficha individual/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("btn-barra-atras"));
+    expect(screen.getByText("Alumnos · Aula Círculo")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("btn-barra-atras"));
+    expect(screen.getByTestId("pantalla-35-aulas")).toBeTruthy();
+  });
+
+  it("mientras carga la ficha abierta directamente, lo dice sin enseñar datos de ejemplo", async () => {
+    mockAulaDelAlumno.mockReturnValue(new Promise(() => {}));
+    await render(<NavegacionTutor tutorId="tutor-1" pasoInicial="37" alumnoInicialId="al-1" />);
+
+    expect(screen.getByTestId("aviso-37")).toBeTruthy();
+    expect(screen.getByText("Cargando la ficha del alumno…")).toBeTruthy();
+    expect(screen.queryByTestId("pantalla-37-ficha")).toBeNull();
+  });
+
+  it("si no encuentra al alumno, lo dice y «Atrás» vuelve a la 35", async () => {
+    mockAulaDelAlumno.mockResolvedValue({ estado: "ok", datos: [] });
+    await render(<NavegacionTutor tutorId="tutor-1" pasoInicial="37" alumnoInicialId="otro" />);
+
+    expect(await screen.findByText(/No se ha podido abrir la ficha de este alumno/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("btn-barra-atras"));
+    expect(screen.getByTestId("pantalla-35-aulas")).toBeTruthy();
   });
 
   it("con más de 9 alumnos, la 36 los reparte en páginas (sin scroll)", async () => {

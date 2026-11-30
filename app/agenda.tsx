@@ -50,6 +50,17 @@ const PANEL_DE: Partial<Record<UserRole, Href>> = {
   admin: "/admin",
 };
 
+/**
+ * Adónde lleva «Atrás» a un adulto si no hay pantalla anterior. El tutor que mira la agenda de un
+ * alumno vuelve a la ficha de ese alumno (37), que es desde donde la abrió (SCRUM-305).
+ */
+function destinoAtrasAdulto(rol: UserRole, estudiante?: string): Href {
+  if (estudiante && PANEL_DE[rol] === "/docente/panel") {
+    return `/docente/panel?alumno=${encodeURIComponent(estudiante)}` as Href;
+  }
+  return PANEL_DE[rol] ?? "/";
+}
+
 export default function PantallaAgenda() {
   const { estudiante, aviso, pendiente, planb } = useLocalSearchParams<{
     estudiante?: string;
@@ -144,7 +155,7 @@ export default function PantallaAgenda() {
             ? null
             : () => {
                 if (router.canGoBack?.()) router.back();
-                else router.replace(PANEL_DE[rol] ?? "/");
+                else router.replace(destinoAtrasAdulto(rol, estudiante));
               },
           conSonido: esAlumno,
           alumno: nombreAlumno ? <ChipAlumno nombre={nombreAlumno} /> : undefined,
