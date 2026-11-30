@@ -226,6 +226,65 @@ describe("Pantalla 07f: todos los pasos (SCRUM-95: T-10.2)", () => {
   });
 });
 
+describe("Formatos de la 26d en la 07 y la 07f (revisión de Javi)", () => {
+  afterEach(() => jest.clearAllMocks());
+
+  it("se cruzan con los de la tarea; si no queda ninguno, el pictograma", () => {
+    const TODOS = ["pictograma", "texto", "foto", "video", "audio"];
+    expect(formatosPermitidos({}, null)).toEqual(TODOS);
+    expect(formatosPermitidos({}, [])).toEqual(TODOS);
+    expect(
+      formatosPermitidos({ formatos_permitidos: ["pictograma", "texto", "video"] }, [
+        "texto",
+        "video",
+        "audio",
+      ]),
+    ).toEqual(["texto", "video"]);
+    expect(formatosPermitidos({ formatos_permitidos: ["foto"] }, ["audio"])).toEqual([
+      "pictograma",
+    ]);
+  });
+
+  it("07 con «solo pictograma»: se ve el dibujo, sin título ni botones de texto, foto, vídeo o audio", async () => {
+    await render(
+      <PantallaPasos07 entrada={entrada()} alSalir={() => {}} formatosAlumno={["pictograma"]} />,
+    );
+    expect(screen.getByLabelText("Dibujo de Abre el grifo")).toBeTruthy();
+    expect(screen.queryByTestId("titulo-paso")).toBeNull();
+    for (const f of ["texto", "foto", "video", "audio"])
+      expect(screen.queryByTestId(`btn-formato-${f}`)).toBeNull();
+  });
+
+  it("07 con texto y audio: se ve el texto del paso y se puede escuchar, pero no hay foto", async () => {
+    await render(
+      <PantallaPasos07
+        entrada={entrada()}
+        alSalir={() => {}}
+        formatosAlumno={["texto", "audio"]}
+      />,
+    );
+    expect(screen.getByTestId("texto-paso")).toHaveTextContent(
+      "Gira el grifo despacio para que salga agua templada.",
+    );
+    expect(screen.getByTestId("btn-formato-audio")).toBeTruthy();
+    expect(screen.queryByTestId("btn-formato-foto")).toBeNull();
+  });
+
+  it("07f con «solo pictograma»: tarjetas sin título ni texto, y sin leer todos los pasos", async () => {
+    await render(
+      <PantallaTodosPasos07f
+        tarea={entrada().tarea}
+        alAtras={() => {}}
+        formatosAlumno={["pictograma"]}
+      />,
+    );
+    for (const n of [1, 2, 3]) expect(screen.getByTestId(`tarjeta-paso-${n}`)).toBeTruthy();
+    expect(screen.queryByText("Echa jabón")).toBeNull();
+    expect(screen.queryByText("Coge la toalla limpia y sécate bien las dos manos.")).toBeNull();
+    expect(screen.queryByTestId("btn-formato-audio")).toBeNull();
+  });
+});
+
 describe("Multimedia de los pasos cuando algo falla (revisión de Jaime)", () => {
   type Oyente = (estado: Record<string, unknown>) => void;
   let oyente: Oyente | null;

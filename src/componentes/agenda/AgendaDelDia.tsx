@@ -325,6 +325,7 @@ export function AgendaDelDia({
             : undefined
         }
         conSonido={marco.conSonido}
+        formatosAlumno={formatosPermitidos}
       />
     );
   }
@@ -414,6 +415,7 @@ export function AgendaDelDia({
         conSonido={marco.conSonido}
         aviso={franjaAviso}
         pie={pieError}
+        formatosAlumno={formatosPermitidos}
         vistaInicial={vistasPasos[enCurso.id]}
         onCambioVista={(vista) => setVistasPasos((v) => ({ ...v, [enCurso.id]: vista }))}
       />

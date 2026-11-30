@@ -23,10 +23,20 @@ export const FORMATOS_PASO: readonly InfoFormato[] = [
 
 const TODOS: FormatoPaso[] = FORMATOS_PASO.map((f) => f.clave);
 
-/** Formatos que el profesor deja elegir en esta tarea (si no dice nada, los 5). */
-export function formatosPermitidos(tarea: Pick<Tarea, "formatos_permitidos">): FormatoPaso[] {
+/**
+ * Formatos que se pueden elegir en esta tarea: los que deja el profesor en la tarea (si no dice
+ * nada, los 5) y, si el tutor los ha limitado para este alumno en la 26d, solo los que estén en
+ * las dos listas. Si no queda ninguno, el pictograma, para que se sepa qué paso es (como la 26d).
+ */
+export function formatosPermitidos(
+  tarea: Pick<Tarea, "formatos_permitidos">,
+  formatosAlumno?: readonly FormatoPaso[] | null,
+): FormatoPaso[] {
   const lista = (tarea.formatos_permitidos ?? []).filter((f) => TODOS.includes(f));
-  return lista.length > 0 ? TODOS.filter((f) => lista.includes(f)) : TODOS;
+  const deTarea = lista.length > 0 ? TODOS.filter((f) => lista.includes(f)) : TODOS;
+  if (!formatosAlumno || formatosAlumno.length === 0) return deTarea;
+  const cruce = deTarea.filter((f) => formatosAlumno.includes(f));
+  return cruce.length > 0 ? cruce : ["pictograma"];
 }
 
 /**
