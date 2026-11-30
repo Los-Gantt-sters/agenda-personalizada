@@ -36,6 +36,9 @@ export function BotonesFormato({
   onElegir: (f: FormatoPaso) => void;
 }) {
   const e = useEstilos(crearEstilos);
+  // Con un solo formato no hay nada que elegir: no salen los botones (como PantallaTarea).
+  // El audio sí se deja, porque es la única forma de escucharlo.
+  if (permitidos.length === 1 && permitidos[0] !== "audio") return null;
   return (
     <View
       style={e.filaFormatos}

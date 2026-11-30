@@ -251,8 +251,28 @@ describe("Formatos de la 26d en la 07 y la 07f (revisión de Javi)", () => {
     );
     expect(screen.getByLabelText("Dibujo de Abre el grifo")).toBeTruthy();
     expect(screen.queryByTestId("titulo-paso")).toBeNull();
-    for (const f of ["texto", "foto", "video", "audio"])
-      expect(screen.queryByTestId(`btn-formato-${f}`)).toBeNull();
+    // Con un solo formato no sale la fila de botones, tampoco un «Pictograma» suelto.
+    expect(screen.queryByTestId("botones-formato")).toBeNull();
+  });
+
+  it("con dos formatos (pictograma y audio) sí salen los botones", async () => {
+    await render(
+      <PantallaPasos07
+        entrada={entrada()}
+        alSalir={() => {}}
+        formatosAlumno={["pictograma", "audio"]}
+      />,
+    );
+    expect(screen.getByTestId("btn-formato-pictograma")).toBeTruthy();
+    expect(screen.getByTestId("btn-formato-audio")).toBeTruthy();
+    expect(screen.queryByTestId("btn-formato-texto")).toBeNull();
+  });
+
+  it("si el profesor deja solo audio, el botón de audio se queda para poder escucharlo", async () => {
+    await render(
+      <PantallaPasos07 entrada={entrada({ formatos_permitidos: ["audio"] })} alSalir={() => {}} />,
+    );
+    expect(screen.getByTestId("btn-formato-audio")).toBeTruthy();
   });
 
   it("07 con texto y audio: se ve el texto del paso y se puede escuchar, pero no hay foto", async () => {
@@ -281,7 +301,7 @@ describe("Formatos de la 26d en la 07 y la 07f (revisión de Javi)", () => {
     for (const n of [1, 2, 3]) expect(screen.getByTestId(`tarjeta-paso-${n}`)).toBeTruthy();
     expect(screen.queryByText("Echa jabón")).toBeNull();
     expect(screen.queryByText("Coge la toalla limpia y sécate bien las dos manos.")).toBeNull();
-    expect(screen.queryByTestId("btn-formato-audio")).toBeNull();
+    expect(screen.queryByTestId("botones-formato")).toBeNull();
   });
 });
 
