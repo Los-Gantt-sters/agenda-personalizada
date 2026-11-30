@@ -4,7 +4,8 @@
  * (SCRUM-228 / SCRUM-244 · T-02.5).
  *
  * Características y restricciones clave del boceto definitivo:
- * - Cabecera: «Panel de control · Tutor», chip de usuario (`CR · Carmen Ruiz`) y botón «Salir» (-> 05).
+ * - Cabecera: «Panel de control · Tutor», chip con el nombre de quien ha iniciado sesión y sus
+ *   iniciales (nombre y primer apellido: «Pablo Ruiz Alarcón» → «PR», SCRUM-305) y botón «Salir» (-> 05).
  * - Saludo: «Hola, Carmen · Gestión del aula, biblioteca de tareas y alertas SOS».
  * - Exactamente 5 tarjetas en cuadrícula de 2 columnas:
  *   1. «Mis alumnos» (-> 35): destacada en color primario.
@@ -23,7 +24,7 @@ export type DestinoPanelTutor33 = "35" | "31" | "51" | "47" | "47c";
 export interface PanelInicioTutor33Props {
   /** Nombre completo del tutor autenticado (`"Carmen Ruiz"` por defecto). */
   nombreTutor?: string;
-  /** Iniciales del tutor para el avatar (`"CR"` por defecto). */
+  /** Iniciales del avatar; por defecto, las del nombre y el primer apellido de `nombreTutor`. */
   inicialesTutor?: string;
   /** Número de alertas SOS push sin leer (`1` por defecto, como en 33.html). */
   alertasSosSinLeer?: number;
@@ -40,7 +41,7 @@ export interface PanelInicioTutor33Props {
  */
 export function PanelInicioTutor33({
   nombreTutor = "Carmen Ruiz",
-  inicialesTutor = "CR",
+  inicialesTutor,
   alertasSosSinLeer = 1,
   alNavegar,
   alCerrarSesion,

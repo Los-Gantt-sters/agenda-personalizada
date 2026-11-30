@@ -1,6 +1,7 @@
 /**
  * Pantalla 35 — Mis alumnos · Elegir clase (SCRUM-233 / SCRUM-252 · T-TUT.1).
- * Muestra las 9 clases del centro a la vez en la misma pantalla (cuadrícula 3x3 sin paginación).
+ * Muestra a la vez, en una cuadrícula de 3 x 3, las aulas de las que es tutor quien ha iniciado
+ * sesión (SCRUM-305); si tiene más de 9, pasan de página como en la pantalla 01, sin scroll.
  * En la barra inferior solo aparecen los botones centrales «Atrás» y «Adelante» (MarcoPantalla),
  * sin botones de Ayuda ni Preferencias de alumno.
  */
@@ -9,14 +10,18 @@ import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import type { Paleta } from "../../temas";
-import { FORMA, FormaClase, Icono, Texto, useApariencia, useEstilos } from "../../ui";
+import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
+import { CuadriculaPaginada } from "../autenticacion/CuadriculaPaginada";
 import { AULAS_TUTOR, type AulaTutor } from "./datosAulasTutor";
+import { IconoAulaTutor } from "./IconoAulaTutor";
 
 export interface SelectorAulasTutorProps {
   /** Nombre del tutor autenticado para la insignia superior. */
   nombreTutor?: string;
-  /** Lista de aulas a mostrar (por defecto las 9 clases oficiales). */
+  /** Lista de aulas a mostrar (por defecto las 9 clases de ejemplo). */
   aulas?: AulaTutor[];
+  /** Mensaje en lugar de las aulas: cargando, error o el tutor no tiene aulas. */
+  aviso?: string | null;
   /** Se invoca al tocar una de las 9 clases para abrir la Pantalla 36. */
   alElegirAula: (aulaId: string) => void;
   /** Acción del botón «Atrás» de la barra inferior. */
@@ -35,6 +40,7 @@ export interface SelectorAulasTutorProps {
 export function SelectorAulasTutor({
   nombreTutor = "María Carmen",
   aulas = AULAS_TUTOR,
+  aviso = null,
   alElegirAula,
   alAtras = null,
   alAdelante = null,
@@ -76,29 +82,44 @@ export function SelectorAulasTutor({
             Elige una clase
           </Texto>
           <Texto style={estilos.subtituloSeccion}>
-            Las 9 aulas del centro en una sola vista · toca una clase para ver sus alumnos
+            Tus aulas como tutor · toca una clase para ver sus alumnos
           </Texto>
         </View>
 
-        <View style={estilos.cuadricula} testID="cuadricula-9-clases">
-          {aulas.map((aula) => (
-            <Pressable
-              key={aula.id}
-              testID={`tarjeta-aula-${aula.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${aula.nombre}, ${aula.totalAlumnos} alumnos`}
-              accessibilityHint="Toca para ver los alumnos de esta clase"
-              onPress={() => alElegirAula(aula.id)}
-              style={({ pressed }) => [estilos.tarjetaAula, pressed && estilos.pulsado]}
-            >
-              <FormaClase claseId={aula.id} simbolo={aula.simbolo} tam={56} />
-              <Texto style={estilos.nombreAula} numberOfLines={1}>
-                {aula.nombre}
-              </Texto>
-              <Texto style={estilos.contadorAlumnos}>{`${aula.totalAlumnos} alumnos`}</Texto>
-            </Pressable>
-          ))}
-        </View>
+        {aviso ? (
+          <View style={estilos.cajaAviso} testID="aviso-35">
+            <Texto style={estilos.textoAviso} accessibilityLiveRegion="polite">
+              {aviso}
+            </Texto>
+          </View>
+        ) : (
+          <View style={estilos.zonaCuadricula}>
+            <CuadriculaPaginada
+              testID="cuadricula-9-clases"
+              elementos={aulas}
+              clave={(aula) => aula.id}
+              queHayMas="aulas"
+              pintar={(aula) => (
+                <Pressable
+                  testID={`tarjeta-aula-${aula.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${aula.nombre}, ${aula.totalAlumnos} alumnos`}
+                  accessibilityHint="Toca para ver los alumnos de esta clase"
+                  onPress={() => alElegirAula(aula.id)}
+                  style={({ pressed }) => [estilos.tarjetaAula, pressed && estilos.pulsado]}
+                >
+                  <IconoAulaTutor aula={aula} tam={56} />
+                  <Texto style={estilos.nombreAula} numberOfLines={1}>
+                    {aula.nombre}
+                  </Texto>
+                  <Texto style={estilos.contadorAlumnos}>
+                    {aula.totalAlumnos === 1 ? "1 alumno" : `${aula.totalAlumnos} alumnos`}
+                  </Texto>
+                </Pressable>
+              )}
+            />
+          </View>
+        )}
       </View>
     </MarcoPantalla>
   );
@@ -160,17 +181,26 @@ const crearEstilos = (c: Paleta) =>
       fontSize: 16,
       color: c.textoSecundario,
     },
-    cuadricula: {
+    zonaCuadricula: {
       flex: 1,
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 12,
-      alignContent: "stretch",
+      justifyContent: "center",
+    },
+    cajaAviso: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+    },
+    textoAviso: {
+      fontSize: 20,
+      fontWeight: "700",
+      color: c.texto,
+      textAlign: "center",
+      maxWidth: 640,
     },
     tarjetaAula: {
-      width: "31.5%",
-      flexGrow: 1,
-      minHeight: 110,
+      width: "100%",
+      minHeight: 120,
       backgroundColor: c.superficie,
       borderWidth: FORMA.borde,
       borderColor: c.borde,

@@ -3,5 +3,5 @@
 // usan src/ui.
 export { ALTO_BOTON_BARRA, Pantalla } from "./Pantalla";
 export type { PantallaProps } from "./Pantalla";
-export { PanelAdulto } from "./PanelAdulto";
+export { PanelAdulto, inicialesDe } from "./PanelAdulto";
 export type { AccesoPanel } from "./PanelAdulto";

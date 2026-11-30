@@ -19,7 +19,7 @@ jest.mock("../../src/servicios/authService", () => ({
     if (role === "admin") return "/admin/dashboard";
     if (role === "familiar") return "/familiar/resumen";
     if (role === "cocina") return "/cocina/parte";
-    return "/docente/agenda";
+    return "/docente/panel";
   }),
 }));
 
@@ -116,7 +116,7 @@ describe("LoginScreen - Pantalla 05 (SCRUM-228 / SCRUM-243 · Acceso adultos sin
         "carmen.ruiz@purisima.es",
         "ContraseñaValida123",
       );
-      expect(mockReplace).toHaveBeenCalledWith("/docente/agenda");
+      expect(mockReplace).toHaveBeenCalledWith("/docente/panel");
     });
   });
 

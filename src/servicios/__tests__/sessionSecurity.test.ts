@@ -215,7 +215,7 @@ describe("SCRUM-57 · Seguridad de acceso", () => {
       expect(checkRouteAccess(null, "/login", NOW_MS)).toEqual({ allowed: true });
     });
 
-    it.each(["/admin/dashboard", "/docente/agenda", "/familiar/resumen", "/especialista/terapias"])(
+    it.each(["/admin/dashboard", "/docente/panel", "/familiar/resumen", "/especialista/terapias"])(
       "redirige a /login al acceder sin sesión a %s",
       (route) => {
         expect(checkRouteAccess(null, route, NOW_MS)).toEqual({
@@ -236,7 +236,7 @@ describe("SCRUM-57 · Seguridad de acceso", () => {
     });
 
     it.each<[SupervisorRole, string]>([
-      ["tutor_docente", "/docente/agenda"],
+      ["tutor_docente", "/docente/panel"],
       ["familiar", "/familiar/resumen"],
       ["especialista", "/especialista/terapias"],
       ["admin", "/admin/dashboard"],
@@ -248,10 +248,10 @@ describe("SCRUM-57 · Seguridad de acceso", () => {
       ["tutor_docente", "/admin/dashboard"],
       ["familiar", "/admin/dashboard"],
       ["especialista", "/admin/dashboard"],
-      ["familiar", "/docente/agenda"],
+      ["familiar", "/docente/panel"],
       ["familiar", "/especialista/terapias"],
       ["tutor_docente", "/familiar/resumen"],
-      ["especialista", "/docente/agenda"],
+      ["especialista", "/docente/panel"],
     ])("deniega al rol %s el acceso a %s (escalada de privilegios)", (role, route) => {
       expect(checkRouteAccess(buildSession(role), route, NOW_MS)).toMatchObject({
         allowed: false,
@@ -261,7 +261,7 @@ describe("SCRUM-57 · Seguridad de acceso", () => {
 
     it("el administrador puede supervisar todas las zonas", () => {
       const admin = buildSession("admin");
-      ["/docente/agenda", "/familiar/resumen", "/especialista/terapias"].forEach((route) =>
+      ["/docente/panel", "/familiar/resumen", "/especialista/terapias"].forEach((route) =>
         expect(checkRouteAccess(admin, route, NOW_MS)).toEqual({ allowed: true }),
       );
     });

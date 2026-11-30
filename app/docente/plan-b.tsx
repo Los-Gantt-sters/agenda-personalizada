@@ -71,7 +71,7 @@ export default function DocentePlanBScreen() {
   };
   const volverAlPanel = () => {
     if (router.canGoBack?.()) router.back();
-    else router.replace("/docente/agenda");
+    else router.replace("/docente/panel");
   };
 
   if (!delDia && !eligiendoAlumno && !alumnoIdParam) {

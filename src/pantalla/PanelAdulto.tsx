@@ -1,6 +1,7 @@
 // Panel de inicio de los adultos (tutor docente 33 y familia 34): accesos grandes en cuadrícula 2x3,
 // el primero destacado en color primario, soporte de tarjeta de alerta SOS con borde rojo e insignia
 // («Push · 1 sin leer»), chip de usuario con iniciales y botón «Salir» en cabecera (SCRUM-228 / SCRUM-244).
+// Como en los bocetos 33 y 34, la barra de abajo no tiene «Ayuda» ni «Accesibilidad» (SCRUM-305).
 import React from "react";
 import { StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 
@@ -22,6 +23,16 @@ export interface AccesoPanel {
   /** Texto opcional para píldora/insignia a la derecha del título (ej. «Push · 1 sin leer»). */
   insigniaTexto?: string;
   alPulsar: () => void;
+}
+
+/** Iniciales del nombre y el primer apellido: «Pablo Ruiz Alarcón» → «PR»; «Ana» → «A». */
+export function inicialesDe(nombre: string): string {
+  return nombre
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
 }
 
 export interface PanelAdultoProps {
@@ -69,15 +80,7 @@ export function PanelAdulto({
       {nombreUsuario ? (
         <View style={e.chipUsuario} testID="chip-usuario-panel-adulto">
           <View style={e.avatarUsuario}>
-            <Texto style={e.avatarTexto}>
-              {inicialesUsuario ??
-                nombreUsuario
-                  .split(" ")
-                  .filter(Boolean)
-                  .slice(0, 2)
-                  .map((p) => p[0]?.toUpperCase() ?? "")
-                  .join("")}
-            </Texto>
+            <Texto style={e.avatarTexto}>{inicialesUsuario ?? inicialesDe(nombreUsuario)}</Texto>
           </View>
           <Texto style={e.nombreUsuarioTexto}>{nombreUsuario}</Texto>
         </View>
@@ -101,6 +104,7 @@ export function PanelAdulto({
       simbolo={<Icono nombre={iconoCabecera} color={colores.primario} tam={30} />}
       derecha={derecha}
       sinAyuda
+      sinAccesibilidad
     >
       <View style={e.columna} testID={testID}>
         <Texto style={e.saludo}>{saludo}</Texto>
