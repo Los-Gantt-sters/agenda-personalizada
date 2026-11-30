@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export type PosicionBotonNecesidades =
   "inferior-izquierda" | "inferior-derecha" | "superior-izquierda" | "superior-derecha";
 
@@ -62,4 +64,6 @@ export interface PantallaNecesidadesProps {
   nombreTutora?: string;
   variante?: VarianteColorNecesidades;
   canal?: ModoCanalNecesidades;
+  /** Arriba a la derecha: chip del alumno (como en los bocetos 14 y 14b). */
+  derecha?: ReactNode;
 }

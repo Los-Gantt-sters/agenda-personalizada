@@ -19,6 +19,7 @@ import {
   type ModoBarridoPulsador,
 } from "../componentes/barrido-pulsadores/tiposBarrido";
 import { Pantalla } from "../pantalla/Pantalla";
+import { useSesionOpcional } from "../sesion/SesionProvider";
 import { TEMAS, type NombreTema, type Paleta } from "../temas";
 import { Icono, type NombreIcono } from "../ui/Icono";
 import { Texto as Text } from "../ui/Texto";
@@ -164,6 +165,12 @@ export function PanelPreferencias() {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
   const { preferencias, cambiar, restablecer } = usePreferencias();
+  const sesion = useSesionOpcional()?.sesion;
+  const esAlumno = !sesion || sesion.user.role === "estudiante";
+  const nombreAlumno =
+    sesion?.user.role === "estudiante"
+      ? sesion.user.fullName.trim().split(/\s+/)[0] || "Alejandro"
+      : "Alejandro";
 
   const [abierto, setAbierto] = useState<ApartadoPreferencias16 | null>(null);
   const [borrador, setBorrador] = useState<PreferenciasApariencia | null>(null);
@@ -198,8 +205,10 @@ export function PanelPreferencias() {
   if (!abierto || !borrador) {
     return (
       <Pantalla
-        titulo="Preferencias · Alejandro"
+        titulo={`Preferencias · ${nombreAlumno}`}
         simbolo={<Icono nombre="paleta" color={colores.primario} tam={32} />}
+        sinAccesibilidad
+        sinAyuda={!esAlumno}
       >
         <View style={e.menu}>
           <View style={e.cabeceraMenu16}>
@@ -268,6 +277,8 @@ export function PanelPreferencias() {
       alAdelante={guardarCambiosYVolverAlMenu16}
       textoAdelante="Guardar cambios"
       etiquetaAdelante="Guardar cambios y volver a Preferencias"
+      sinAccesibilidad
+      sinAyuda={!esAlumno}
     >
       {abierto === "ayuda26" ? (
         <SubpantallaAyuda26

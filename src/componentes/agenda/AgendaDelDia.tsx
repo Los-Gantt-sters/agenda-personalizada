@@ -223,6 +223,7 @@ export function AgendaDelDia({
         tarea={terminada.titulo}
         nombre={nombre}
         preferencias={preferencias.refuerzo}
+        derecha={marco.alumno}
         onSeguir={() => {
           olvidarVista(terminada.id);
           setTerminada(null);
@@ -262,6 +263,7 @@ export function AgendaDelDia({
         original={ahora.plan_b.original}
         nueva={ahora.tarea}
         conSonido={marco.conSonido}
+        derecha={marco.alumno}
         onSiguiente={() => {
           setPlanesVistos((vistos) => [...vistos, clavePlanB!]);
           cerrarDetalle();

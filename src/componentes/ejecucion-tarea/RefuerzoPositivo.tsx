@@ -8,7 +8,7 @@
 // sentido?» con cinco caras. Contestar no es obligatorio: «Seguir» funciona siempre.
 // Es una pantalla más, con su cabecera y su barra de abajo (Ayuda, Atrás, Adelante, Accesibilidad),
 // no una ventana emergente. «Atrás» deshace «Terminar» por si el alumno se ha equivocado.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -59,6 +59,7 @@ export function RefuerzoPositivo({
   onSeguir,
   onDeshacer,
   onEmocion,
+  derecha,
 }: {
   /** Título de la tarea terminada; con null no se enseña nada. */
   tarea: string | null;
@@ -70,6 +71,8 @@ export function RefuerzoPositivo({
   onDeshacer?: () => void;
   /** Cómo se ha sentido el alumno (si lo contesta). Se llama al pulsar «Seguir». */
   onEmocion?: (emocion: Emocion) => void;
+  /** Arriba a la derecha: chip del alumno (como en los bocetos 09 y 09b). */
+  derecha?: ReactNode;
 }) {
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
@@ -124,6 +127,7 @@ export function RefuerzoPositivo({
   return (
     <Pantalla
       titulo="¡Tarea terminada!"
+      derecha={derecha}
       simbolo={<Icono nombre="check" color={colores.exito} tam={36} grosor={3.4} />}
       alAtras={onDeshacer ?? null}
       etiquetaAtras="Atrás: todavía no he terminado"
