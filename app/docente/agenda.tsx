@@ -47,11 +47,32 @@ export default function DocenteAgendaScreen() {
             alPulsar: () => router.push("/preferencias"),
           },
           {
+            icono: "candado",
+            titulo: "Permisos del alumno (26d)",
+            descripcion: "Formatos multimedia por paso, entrada 06b/06 y botón Preferencias.",
+            etiquetaAccesible: "Configurar permisos simplificados del alumno",
+            alPulsar: () => router.push("/docente/permisos-alumno"),
+          },
+          {
+            icono: "repetir",
+            titulo: "Plan B",
+            descripcion: "El del día de la clase o el de un alumno.",
+            etiquetaAccesible: "Abrir Plan B del día o de un alumno",
+            alPulsar: () => router.push("/docente/plan-b"),
+          },
+          {
             icono: "imagen",
             titulo: "Buscar pictogramas",
             descripcion: "Pictogramas de ARASAAC para las tareas.",
             etiquetaAccesible: "Abrir buscador de pictogramas ARASAAC",
             alPulsar: () => router.push("/demo-pictogramas"),
+          },
+          {
+            icono: "imagen",
+            titulo: "Mi biblioteca de pictogramas",
+            descripcion: "Sube tus propios pictogramas pulsando «+» para el buscador.",
+            etiquetaAccesible: "Abrir mi biblioteca de pictogramas propios",
+            alPulsar: () => router.push("/biblioteca-pictogramas"),
           },
           {
             icono: "cronometro",
