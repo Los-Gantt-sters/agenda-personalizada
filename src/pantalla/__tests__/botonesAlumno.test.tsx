@@ -19,6 +19,13 @@ jest.mock("../../necesidades/BotonNecesidades", () => {
   const { Text: T } = jest.requireActual("react-native");
   return { BotonNecesidades: () => <T testID="btn-necesidades">Ayuda</T> };
 });
+// «Preferencias» solo se pinta si hay preferencias cargadas: aquí también las damos por hechas.
+jest.mock("../../preferencias/PreferenciasProvider", () => ({
+  usePreferenciasOpcional: () => ({
+    preferencias: { canal: "ambos", caja: "normal" },
+    estilos: { fuenteNormal: "System", fuenteNegrita: "System" },
+  }),
+}));
 
 // Sesión que ve la pantalla: la cambia cada prueba.
 let mockSesion: AuthSession | null = null;

@@ -134,7 +134,9 @@ export function Pantalla({
             ) : null
           }
           barraDerecha={
-            conPreferencias && !sinAccesibilidad ? (
+            // Hacen falta las preferencias (si no, no hay nada que configurar) y, por SCRUM-230,
+            // un alumno con sesión al que el tutor le deje cambiarlas.
+            prefs && conPreferencias && !sinAccesibilidad ? (
               <BotonBarra
                 icono="accesibilidad"
                 texto="Preferencias"
