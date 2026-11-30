@@ -57,8 +57,10 @@ export default function DocenteAgendaScreen() {
           if (destino === "35" || destino === "31") {
             setVistaActiva(destino);
           } else if (destino === "51") {
-            router.push("/demo-pictogramas");
-          } else if (destino === "47" || destino === "47c") {
+            router.push("/biblioteca-pictogramas");
+          } else if (destino === "47c") {
+            router.push("/docente/plan-b");
+          } else if (destino === "47") {
             router.push("/agenda");
           }
         }}

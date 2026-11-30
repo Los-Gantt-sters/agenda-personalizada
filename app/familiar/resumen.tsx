@@ -70,9 +70,9 @@ export default function FamiliarResumenScreen() {
           } else if (destino === "16") {
             router.push("/preferencias");
           } else if (destino === "51") {
-            router.push("/demo-pictogramas");
+            router.push("/biblioteca-pictogramas");
           } else if (destino === "43") {
-            router.push("/agenda");
+            router.push("/progreso");
           }
         }}
       />
