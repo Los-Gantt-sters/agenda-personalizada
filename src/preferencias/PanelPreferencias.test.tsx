@@ -11,9 +11,15 @@ import { TemaProvider } from "../temas";
 import { PanelPreferencias } from "./PanelPreferencias";
 import { PreferenciasProvider, usePreferencias } from "./PreferenciasProvider";
 import type { PreferenciasApariencia } from "./opciones";
+import { guardarVistaAgendaDeSesion } from "../servicios/destinoAgendaAlumno";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+}));
+
+// MOD HU-17: la «Pantalla al entrar» se guarda en Supabase si la cambia el alumno con su sesión.
+jest.mock("../servicios/destinoAgendaAlumno", () => ({
+  guardarVistaAgendaDeSesion: jest.fn(() => Promise.resolve(false)),
 }));
 
 function SondaContexto() {
@@ -265,6 +271,33 @@ describe("PanelPreferencias (SCRUM-240 · Bocetos 16, 16b, 17, 18, 19, 22, 24, 2
     expect(leerEstadoSonda().preferencias.tareasVisibles).toBe("todas");
   });
 
+  it("8b. «Pantalla al entrar» se guarda en Supabase solo al pulsar «Guardar cambios» (MOD HU-17)", async () => {
+    const guardar = jest.mocked(guardarVistaAgendaDeSesion);
+    guardar.mockClear();
+    const user = userEvent.setup();
+    await montar();
+
+    // Con «Atrás» no se guarda nada.
+    await abrir(user, "Agenda (día / semana)");
+    await user.press(screen.getByTestId("vista-agenda-semanal"));
+    await pulsarAtrasSinGuardar(user);
+    expect(guardar).not.toHaveBeenCalled();
+
+    // Al elegir todavía no se guarda; con «Guardar cambios», sí.
+    await abrir(user, "Agenda (día / semana)");
+    await user.press(screen.getByTestId("vista-agenda-semanal"));
+    expect(guardar).not.toHaveBeenCalled();
+    await pulsarGuardarCambios(user);
+    expect(guardar).toHaveBeenCalledWith("semanal");
+
+    // Guardar otro apartado no la vuelve a guardar.
+    guardar.mockClear();
+    await abrir(user, "Fondo y colores");
+    await user.press(screen.getByTestId("opcion-tema-oscuro"));
+    await pulsarGuardarCambios(user);
+    expect(guardar).not.toHaveBeenCalled();
+  });
+
   it("9. Pantalla 25 (Reloj en la tarea): se elige con/sin reloj y con/sin aviso previo 5m y persiste", async () => {
     const user = userEvent.setup();
     await montar();
@@ -370,6 +403,8 @@ describe("PanelPreferencias (SCRUM-240 · Bocetos 16, 16b, 17, 18, 19, 22, 24, 2
     await pulsarGuardarCambios(user);
 
     await user.press(screen.getByRole("button", { name: "Volver a lo de siempre" }));
+    // También la «Pantalla al entrar» vuelve a «Hoy» en Supabase (revisión de Jaime).
+    expect(guardarVistaAgendaDeSesion).toHaveBeenCalledWith("diaria");
     expect(
       screen.getByRole("button", { name: "Fondo y colores: Claro · Sin contraste" }),
     ).toBeTruthy();
