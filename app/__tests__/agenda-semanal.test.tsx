@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import PantallaAgenda from "../agenda";
-import { PreferenciasProvider } from "../../src/preferencias";
+import { PreferenciasProvider, type PreferenciasApariencia } from "../../src/preferencias";
 import { TemaProvider } from "../../src/temas";
 
 // La primera prueba compila el reloj (SVG) y la agenda: sin caché de Jest (CI) tarda más de 5 s.
@@ -19,6 +19,20 @@ jest.mock("expo-router", () => ({
 
 const etiqueta = (id: string) => screen.getByTestId(id).props.accessibilityLabel;
 
+/**
+ * Abre /agenda sin el aviso de 5 minutos (08b), como agenda.test.tsx: con la hora real, justo antes
+ * de una tarea de la demo el aviso taparía la agenda y las pruebas fallarían según cuándo se pasen
+ * (NC-029).
+ */
+const abrirAgenda = (preferencias: Partial<PreferenciasApariencia> = {}) =>
+  render(
+    <TemaProvider>
+      <PreferenciasProvider preferenciasIniciales={{ avisoPrevio: "no", ...preferencias }}>
+        <PantallaAgenda />
+      </PreferenciasProvider>
+    </TemaProvider>,
+  );
+
 describe("Agenda semanal desde la ruta /agenda (MOD HU-17: SCRUM-124 y SCRUM-125)", () => {
   afterEach(() => {
     mockParams = {};
@@ -26,7 +40,7 @@ describe("Agenda semanal desde la ruta /agenda (MOD HU-17: SCRUM-124 y SCRUM-125
 
   it("criterio de aceptación: con vista=semanal entra a la 06b y «Adelante» abre la 06 de hoy", async () => {
     mockParams = { vista: "semanal" };
-    await render(<PantallaAgenda />);
+    await abrirAgenda();
 
     expect(await screen.findByTestId("pantalla-06b-semana")).toBeTruthy();
     expect(await screen.findByTestId("dias-semana")).toBeTruthy();
@@ -38,7 +52,7 @@ describe("Agenda semanal desde la ruta /agenda (MOD HU-17: SCRUM-124 y SCRUM-125
 
   it("«Ver hoy» abre la 06 y en la 06 un único botón «Ver semana» vuelve a la 06b", async () => {
     mockParams = { vista: "semanal" };
-    await render(<PantallaAgenda />);
+    await abrirAgenda();
     await screen.findByTestId("dias-semana");
 
     await fireEvent.press(screen.getByRole("button", { name: "Ver hoy" }));
@@ -52,7 +66,7 @@ describe("Agenda semanal desde la ruta /agenda (MOD HU-17: SCRUM-124 y SCRUM-125
 
   it("al tocar otro día se ve su agenda, pero solo para mirar (se empiezan las de hoy)", async () => {
     mockParams = { vista: "semanal" };
-    await render(<PantallaAgenda />);
+    await abrirAgenda();
     await screen.findByTestId("dias-semana");
     const otro = screen
       .getAllByRole("button")
@@ -69,18 +83,12 @@ describe("Agenda semanal desde la ruta /agenda (MOD HU-17: SCRUM-124 y SCRUM-125
   });
 
   it("con la preferencia «Semana completa» también entra por la semana", async () => {
-    await render(
-      <TemaProvider>
-        <PreferenciasProvider preferenciasIniciales={{ vistaAgenda: "semanal" }}>
-          <PantallaAgenda />
-        </PreferenciasProvider>
-      </TemaProvider>,
-    );
+    await abrirAgenda({ vistaAgenda: "semanal" });
     expect(await screen.findByTestId("pantalla-06b-semana")).toBeTruthy();
   });
 
   it("con «Ir directo a Hoy» (o sin indicar) entra a la 06 y no hay «Ver semana»", async () => {
-    await render(<PantallaAgenda />);
+    await abrirAgenda();
     await screen.findByTestId("bloque-ahora");
     expect(screen.queryByTestId("pantalla-06b-semana")).toBeNull();
     expect(screen.queryByRole("button", { name: "Ver semana" })).toBeNull();
