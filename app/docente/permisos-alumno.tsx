@@ -105,7 +105,7 @@ export default function DocentePermisosAlumnoScreen() {
 
   const volverAlPanel = () => {
     if (router.canGoBack?.()) router.back();
-    else router.replace("/docente/agenda");
+    else router.replace("/docente/panel");
   };
 
   if (!elegido) {

@@ -87,7 +87,7 @@ export function getRoleHomeRoute(role: UserRole): string {
       return "/agenda";
     case "tutor_docente":
     default:
-      return "/docente/agenda";
+      return "/docente/panel";
   }
 }
 

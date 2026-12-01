@@ -2,6 +2,8 @@
  * Pantalla 36 — Alumnos del aula con buscador por nombre y acceso a ficha (SCRUM-233 / SCRUM-253 · T-TUT.2).
  * Permite al tutor filtrar en tiempo real a los estudiantes de la clase seleccionada por su nombre
  * y abrir la ficha individual limpia (Pantalla 37) al tocar su tarjeta.
+ * Con datos reales (SCRUM-305) son los alumnos del aula guardados en la base; si hay más de 9,
+ * pasan de página como en la pantalla 02, sin scroll.
  */
 
 import React, { useMemo, useState } from "react";
@@ -9,8 +11,10 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import type { Paleta } from "../../temas";
 import type { Estudiante } from "../../tipos/estudiante";
-import { FORMA, FormaClase, Icono, Texto, useApariencia, useEstilos } from "../../ui";
+import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
+import { CuadriculaPaginada } from "../autenticacion/CuadriculaPaginada";
 import { obtenerAlumnosDeAula, obtenerAulaTutor, type AulaTutor } from "./datosAulasTutor";
+import { IconoAulaTutor } from "./IconoAulaTutor";
 
 export interface BuscadorAlumnosAulaProps {
   /** Identificador de la clase seleccionada en la Pantalla 35 (p. ej. `cua`, `tri`). */
@@ -19,6 +23,8 @@ export interface BuscadorAlumnosAulaProps {
   aula?: AulaTutor;
   /** Lista de estudiantes del aula (por defecto los matriculados en `aulaId`). */
   alumnos?: Estudiante[];
+  /** Mensaje en lugar de los alumnos: cargando o error al leerlos. */
+  aviso?: string | null;
   /** Nombre del tutor autenticado para la insignia superior. */
   nombreTutor?: string;
   /** Se invoca al tocar la tarjeta de un alumno para abrir su ficha (Pantalla 37). */
@@ -53,6 +59,7 @@ export function BuscadorAlumnosAula({
   aulaId,
   aula,
   alumnos,
+  aviso = null,
   nombreTutor = "María Carmen",
   alElegirAlumno,
   alAtras = null,
@@ -106,7 +113,7 @@ export function BuscadorAlumnosAula({
       <View style={estilos.contenedor} testID="pantalla-36-alumnos">
         <View style={estilos.barraSuperior}>
           <View style={estilos.infoAula}>
-            <FormaClase claseId={datosAula.id} simbolo={datosAula.simbolo} tam={48} />
+            <IconoAulaTutor aula={datosAula} tam={48} />
             <View>
               <Texto accessibilityRole="header" style={estilos.tituloAula}>
                 {datosAula.nombre}
@@ -142,29 +149,46 @@ export function BuscadorAlumnosAula({
           </View>
         </View>
 
-        {alumnosFiltrados.length === 0 ? (
+        {aviso ? (
+          <View style={estilos.estadoVacio} testID="aviso-36">
+            <Texto style={estilos.textoVacio} accessibilityLiveRegion="polite">
+              {aviso}
+            </Texto>
+          </View>
+        ) : listaBase.length === 0 ? (
+          <View style={estilos.estadoVacio} testID="aula-vacia-36">
+            <Texto style={estilos.textoVacio}>Esta aula todavía no tiene alumnos</Texto>
+          </View>
+        ) : alumnosFiltrados.length === 0 ? (
           <View style={estilos.estadoVacio} testID="sin-resultados-36">
             <Texto style={estilos.textoVacio}>No hay alumnos que coincidan con la búsqueda</Texto>
           </View>
         ) : (
-          <View style={estilos.cuadricula} testID="cuadricula-alumnos-36">
-            {alumnosFiltrados.map((alumno) => (
-              <Pressable
-                key={alumno.id}
-                testID={`tarjeta-alumno-${alumno.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${alumno.nombre}, Ver ficha y agenda`}
-                accessibilityHint="Toca para abrir la ficha del alumno"
-                onPress={() => alElegirAlumno(alumno.id)}
-                style={({ pressed }) => [estilos.tarjetaAlumno, pressed && estilos.pulsado]}
-              >
-                <View style={[estilos.avatar, { borderColor: alumno.color }]}>
-                  <Texto style={estilos.iconoAvatar}>{alumno.icono}</Texto>
-                </View>
-                <Texto style={estilos.nombreAlumno}>{alumno.nombre}</Texto>
-                <Texto style={estilos.accionFicha}>Ver ficha y agenda</Texto>
-              </Pressable>
-            ))}
+          <View style={estilos.zonaCuadricula}>
+            <CuadriculaPaginada
+              testID="cuadricula-alumnos-36"
+              elementos={alumnosFiltrados}
+              clave={(alumno) => alumno.id}
+              queHayMas="alumnos"
+              pintar={(alumno) => (
+                <Pressable
+                  testID={`tarjeta-alumno-${alumno.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${alumno.nombre}, Ver ficha y agenda`}
+                  accessibilityHint="Toca para abrir la ficha del alumno"
+                  onPress={() => alElegirAlumno(alumno.id)}
+                  style={({ pressed }) => [estilos.tarjetaAlumno, pressed && estilos.pulsado]}
+                >
+                  <View style={[estilos.avatar, { borderColor: alumno.color }]}>
+                    <Texto style={estilos.iconoAvatar}>{alumno.icono}</Texto>
+                  </View>
+                  <Texto style={estilos.nombreAlumno} numberOfLines={1}>
+                    {alumno.nombre}
+                  </Texto>
+                  <Texto style={estilos.accionFicha}>Ver ficha y agenda</Texto>
+                </Pressable>
+              )}
+            />
           </View>
         )}
       </View>
@@ -257,40 +281,37 @@ const crearEstilos = (c: Paleta) =>
     botonLimpiar: {
       padding: 4,
     },
-    cuadricula: {
+    zonaCuadricula: {
       flex: 1,
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 16,
-      alignContent: "stretch",
+      justifyContent: "center",
     },
     tarjetaAlumno: {
-      width: "31%",
-      flexGrow: 1,
-      minHeight: 180,
+      width: "100%",
+      minHeight: 132,
       backgroundColor: c.superficie,
       borderWidth: FORMA.borde,
       borderColor: c.borde,
       borderRadius: FORMA.radio,
-      padding: 20,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
       alignItems: "center",
       justifyContent: "center",
-      gap: 10,
+      gap: 4,
     },
     avatar: {
-      width: 96,
-      height: 96,
-      borderRadius: 48,
+      width: 64,
+      height: 64,
+      borderRadius: 32,
       borderWidth: 3,
       backgroundColor: c.fondo,
       alignItems: "center",
       justifyContent: "center",
     },
     iconoAvatar: {
-      fontSize: 44,
+      fontSize: 30,
     },
     nombreAlumno: {
-      fontSize: 22,
+      fontSize: 20,
       fontWeight: "700",
       color: c.texto,
       textAlign: "center",

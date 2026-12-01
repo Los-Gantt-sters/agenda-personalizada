@@ -75,7 +75,7 @@ describe("ZonaProtegida - HUT-03 (T-T03.1, protección de rutas por rol)", () =>
   });
 
   it("un tutor docente entra en /docente", async () => {
-    mockRuta = "/docente/agenda";
+    mockRuta = "/docente/panel";
     mockUseSesion.mockReturnValue({ sesion: sesionCon("tutor_docente"), cargando: false });
     await pintar();
 

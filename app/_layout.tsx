@@ -31,7 +31,7 @@ export default function RootLayout() {
                 <Stack.Screen name="demo-pictogramas" options={{ title: "Pictogramas" }} />
                 <Stack.Screen name="demo-reloj" options={{ title: "Reloj visual" }} />
                 {/* Paneles de los adultos: sin título se vería el nombre de la ruta en la pestaña. */}
-                <Stack.Screen name="docente/agenda" options={{ title: "Panel del tutor" }} />
+                <Stack.Screen name="docente/panel" options={{ title: "Panel del tutor" }} />
                 <Stack.Screen
                   name="familiar/resumen"
                   options={{ title: "Espacio de la familia" }}

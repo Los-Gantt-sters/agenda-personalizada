@@ -3,45 +3,54 @@
  * y navegación hacia Agenda de Alejandro (40), Biblioteca de tareas (31) y Preferencias (16)
  * siguiendo exactamente `BOCETOS_NUEVOS/definitiva_v2/pantallas/34.html`
  * (SCRUM-228 / SCRUM-244 · T-02.5).
+ *
+ * SCRUM-305: la 40 es la misma agenda que la del alumno con las opciones de la familia. «Agenda de
+ * <alumno>» abre la del alumno vinculado a la familia (/agenda?estudiante=<id>) y «Progreso e
+ * historial», su progreso. Con ?vista=31 se abre directamente la biblioteca de tareas (es adonde
+ * lleva «Nueva tarea» en la 40). El chip lleva las iniciales de la familia que ha entrado.
  */
 
-import React, { useState } from "react";
-import { Stack, useRouter } from "expo-router";
-import {
-  PanelInicioFamilia34,
-  type DestinoPanelFamilia34,
-} from "../../src/componentes/paneles-inicio";
+import React, { useEffect, useState } from "react";
+import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { PanelInicioFamilia34 } from "../../src/componentes/paneles-inicio";
 import { FlujoTareasPersonales } from "../../src/componentes/tareas-personales";
-import { AgendaAdultoAlumno } from "../../src/componentes/tutor-familia";
+import { inicialesDe } from "../../src/pantalla";
+import { obtenerAlumnosDeFamilia } from "../../src/servicios/agendaAdultoService";
 import { useSesion } from "../../src/sesion";
+import type { Estudiante } from "../../src/tipos/estudiante";
+
+/** Alumno de la demo (sin base de datos), el de los bocetos. */
+const ALUMNO_DEMO = "Alejandro";
 
 export default function FamiliarResumenScreen() {
   const router = useRouter();
+  const { vista } = useLocalSearchParams<{ vista?: string }>();
   const { sesion, cerrarSesion } = useSesion();
-  const [vistaActiva, setVistaActiva] = useState<"34" | DestinoPanelFamilia34>("34");
+  const [vistaActiva, setVistaActiva] = useState<"34" | "31">(vista === "31" ? "31" : "34");
 
   const nombreFamilia = sesion?.user?.fullName ?? "Familia García";
+
+  // Alumno vinculado a la familia en la base (el primero por nombre, si tiene varios).
+  const [alumno, setAlumno] = useState<Estudiante | null>(null);
+  const [sinBase, setSinBase] = useState(false);
+  const familiarId = sesion?.user?.id;
+  useEffect(() => {
+    if (!familiarId) return;
+    let vigente = true;
+    void obtenerAlumnosDeFamilia(familiarId).then((r) => {
+      if (!vigente) return;
+      setSinBase(r.estado === "sin-supabase");
+      setAlumno(r.estado === "ok" ? (r.datos[0] ?? null) : null);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [familiarId]);
 
   const handleLogout = async () => {
     await cerrarSesion();
     router.replace("/login");
   };
-
-  if (vistaActiva === "40") {
-    return (
-      <>
-        <Stack.Screen options={{ title: "Agenda de Alejandro" }} />
-        <AgendaAdultoAlumno
-          rol="familia"
-          nombreAlumno="Alejandro"
-          nombreAdulto={nombreFamilia}
-          alAbrirTarea={() => router.push("/agenda")}
-          alAtras={() => setVistaActiva("34")}
-          alCerrarSesion={handleLogout}
-        />
-      </>
-    );
-  }
 
   if (vistaActiva === "31") {
     return (
@@ -62,17 +71,27 @@ export default function FamiliarResumenScreen() {
       <Stack.Screen options={{ title: "Panel de control · Familia" }} />
       <PanelInicioFamilia34
         nombreFamilia={nombreFamilia}
-        nombreAlumnoVinculado="Alejandro"
+        inicialesFamilia={inicialesDe(nombreFamilia)}
+        // Con la base, nunca el alumno de ejemplo: si aún no se sabe, se dice sin nombre.
+        nombreAlumnoVinculado={alumno?.nombre ?? (sinBase || !familiarId ? ALUMNO_DEMO : "su hijo")}
         alCerrarSesion={handleLogout}
         alNavegar={(destino) => {
-          if (destino === "40" || destino === "31") {
+          if (destino === "40") {
+            // Sin base de datos, la agenda de ejemplo; con ella, solo la de su alumno.
+            if (alumno) router.push(`/agenda?estudiante=${encodeURIComponent(alumno.id)}` as Href);
+            else if (sinBase) router.push("/agenda");
+          } else if (destino === "31") {
             setVistaActiva(destino);
           } else if (destino === "16") {
             router.push("/preferencias");
           } else if (destino === "51") {
             router.push("/biblioteca-pictogramas");
           } else if (destino === "43") {
-            router.push("/progreso");
+            router.push(
+              alumno
+                ? (`/progreso?estudiante=${encodeURIComponent(alumno.id)}` as Href)
+                : "/progreso",
+            );
           }
         }}
       />

@@ -58,7 +58,8 @@ describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-
     // Pasa a Pantalla 37 (Ficha del alumno · Lucas)
     expect(screen.getByTestId("pantalla-37-ficha")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("enlace-ficha-39"));
-    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("39", "luc");
+    // Sin base de datos no se pasa el nombre: la ficha de ejemplo lo saca de sus datos
+    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("39", "luc", undefined);
 
     // Botón salir en Pantalla 37
     await fireEvent.press(screen.getByTestId("boton-salir-37"));

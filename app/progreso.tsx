@@ -19,8 +19,8 @@ import type { UserRole } from "../src/tipos/auth";
 
 /** Panel al que vuelve cada adulto con «Atrás» si no hay pantalla anterior (p. ej. tras recargar). */
 const PANEL_DE: Partial<Record<UserRole, Href>> = {
-  tutor_docente: "/docente/agenda",
-  especialista: "/docente/agenda",
+  tutor_docente: "/docente/panel",
+  especialista: "/docente/panel",
   familiar: "/familiar/resumen",
   admin: "/admin",
 };

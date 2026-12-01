@@ -23,11 +23,13 @@
 // abre todos los pasos a la vez (07f), desde donde también se puede empezar.
 // T-AUTO.2 (SCRUM-266): si se acaba el tiempo con la tarea en curso abierta, sale su 10b («Se acabó
 // el tiempo») en lugar de volver de golpe a la agenda con otra tarea en «Ahora».
+// Pantallas 39 y 40 (SCRUM-305): con `adulto`, la misma agenda vista por el tutor o la familia, con
+// sus opciones (ver AgendaTresBloques) y sin «Preferencias» en la barra (marco.sinAccesibilidad).
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
 import type { EntradaAgenda, RepositorioAgenda } from "./tipos";
 import { useAgendaDia } from "./useAgendaDia";
-import { AgendaTresBloques } from "./AgendaTresBloques";
+import { AgendaTresBloques, type OpcionesAdultoAgenda } from "./AgendaTresBloques";
 import { PantallaTarea, type VistaTarea } from "./PantallaTarea";
 import { PantallaTareaHecha } from "./PantallaTareaHecha";
 import { PantallaTareaPendiente } from "./PantallaTareaPendiente";
@@ -65,6 +67,8 @@ export interface MarcoAgenda {
   conSonido?: boolean;
   /** Etiqueta del alumno arriba a la derecha en 08, 08b, 10 y 10b (p. ej. <ChipAlumno />). */
   alumno?: ReactNode;
+  /** Sin «Preferencias» en la barra de abajo (los adultos, como en los bocetos 39 y 40). */
+  sinAccesibilidad?: boolean;
 }
 
 const MARCO_POR_DEFECTO: MarcoAgenda = { titulo: "Mi agenda", alAtras: null };
@@ -84,6 +88,7 @@ export function AgendaDelDia({
   abrirTareaEnCurso = true,
   marco = MARCO_POR_DEFECTO,
   formatosPermitidos,
+  adulto,
 }: {
   repo: RepositorioAgenda;
   estudianteId: string;
@@ -112,6 +117,8 @@ export function AgendaDelDia({
   marco?: MarcoAgenda;
   /** Formatos que el tutor deja ver en las tareas (pantalla 26d). Sin ellos se ve todo. */
   formatosPermitidos?: readonly FormatoMultimediaAlumno[] | null;
+  /** Pantallas 39 (tutor) y 40 (familia): lo que cambia cuando mira la agenda un adulto. */
+  adulto?: OpcionesAdultoAgenda;
 }) {
   // Se piden las que quiere ver el alumno; la vista enseña las que quepan en la pantalla.
   const {
@@ -457,6 +464,7 @@ export function AgendaDelDia({
       derecha={marco.derecha}
       alAtras={marco.alAtras}
       conSonido={marco.conSonido}
+      sinAccesibilidad={marco.sinAccesibilidad}
     >
       {cargando && entradas.length === 0 ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
@@ -481,6 +489,7 @@ export function AgendaDelDia({
             verReloj={verReloj}
             onAbrir={(e) => setAbiertaId(e.id)}
             onMostrarPasos={(e) => setTodosPasosId(e.id)}
+            adulto={adulto}
           />
           {pieError}
         </View>

@@ -2,7 +2,7 @@
 // «Hecho», «Ahora» y «Después» (RF4.2). T-06.2 añade el avance al confirmar (RF4.3).
 // T-08.1 (HU-08) añade «Empezar» (RF6.1) y guarda las horas reales de inicio y fin (RI6.1).
 // Sin React ni Supabase, para poder probarla aparte.
-import type { BloquesAgenda, EntradaAgenda } from "./tipos";
+import type { BloquesAgenda, EntradaAgenda, LugarTarea } from "./tipos";
 
 /** Normaliza "09:00:00" o "9:00" a "09:00". Una tarea sin hora fija se queda con "". */
 export function normalizarHora(hora: string | null | undefined): string {
@@ -35,6 +35,43 @@ export function franjaHoraria(entrada: EntradaAgenda): string {
 export function horaCorta(entrada: EntradaAgenda): string {
   if (!entrada.hora_inicio) return "Sin hora";
   return deMinutos(aMinutos(entrada.hora_inicio));
+}
+
+/** Pantallas 39 y 40: cómo se escribe cada lugar en las tarjetas («9:00 · Clase»). */
+export const ETIQUETA_LUGAR: Record<LugarTarea, string> = {
+  clase: "Clase",
+  centro: "Tarea centro",
+  casa: "Casa",
+};
+
+/**
+ * Lugar de una tarea según sus columnas en `tareas`: las de casa (ámbito «hogar») son de casa; los
+ * encargos del centro (reprografía, comedor, reparto del menú, visita) son «Tarea centro»; el
+ * resto, de clase.
+ */
+export function lugarDeTarea(fila: {
+  tipo?: string | null;
+  subtipo?: string | null;
+  ambito?: string | null;
+}): LugarTarea {
+  if (fila.ambito === "hogar") return "casa";
+  if (fila.tipo === "encargo" || (fila.subtipo && fila.subtipo !== "general")) return "centro";
+  return "clase";
+}
+
+/** Inicio y fin del horario lectivo (SCRUM-144): de 8:00 a 15:00 pone las tareas el tutor. */
+const INICIO_TRAMO_TUTOR = 8 * 60;
+const FIN_TRAMO_TUTOR = 15 * 60;
+
+/**
+ * Quién gestiona una tarea de la agenda, con la misma regla que la base de datos (SCRUM-144): de
+ * 8:00 a 15:00 el tutor y de 15:00 a 8:00 la familia. Sin hora, manda el lugar: casa es de la
+ * familia y lo demás, del tutor.
+ */
+export function quienGestiona(entrada: EntradaAgenda): "tutor" | "familia" {
+  if (!entrada.hora_inicio) return entrada.tarea.lugar === "casa" ? "familia" : "tutor";
+  const inicio = aMinutos(entrada.hora_inicio);
+  return inicio >= INICIO_TRAMO_TUTOR && inicio < FIN_TRAMO_TUTOR ? "tutor" : "familia";
 }
 
 /**

@@ -60,7 +60,7 @@ describe("authService - HU-01 y HU-02 (Backend JWT, bcrypt & RBAC)", () => {
       expect(getRoleHomeRoute("especialista")).toBe("/especialista/terapias");
       // La ruta tiene que existir en app/: la agenda del alumno es /agenda.
       expect(getRoleHomeRoute("estudiante")).toBe("/agenda");
-      expect(getRoleHomeRoute("tutor_docente")).toBe("/docente/agenda");
+      expect(getRoleHomeRoute("tutor_docente")).toBe("/docente/panel");
     });
 
     it("la ruta de inicio de cada rol existe en app/ (revisión de Álvaro, SCRUM-280)", () => {

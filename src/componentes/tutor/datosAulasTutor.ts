@@ -11,6 +11,10 @@ export interface AulaTutor {
   simbolo: string;
   color: string;
   totalAlumnos: number;
+  /** Forma del aula en la base (ids de FormaClase); si falta, se usa el `id` (aulas de ejemplo). */
+  forma?: string;
+  /** Pictograma o imagen propia del aula (48b); si hay, sustituye a la forma. */
+  iconoUrl?: string | null;
 }
 
 /**
