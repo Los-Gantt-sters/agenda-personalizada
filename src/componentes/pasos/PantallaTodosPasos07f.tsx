@@ -13,6 +13,7 @@ import { PictogramaTarea } from "../agenda/PictogramaTarea";
 import { Pantalla } from "../../pantalla/Pantalla";
 import type { Paleta } from "../../temas";
 import { FORMA, Icono, Texto, colorSobre, useApariencia, useEstilos } from "../../ui";
+import { permisosDeVista } from "../agenda/formatosPermitidos";
 import {
   formatoInicial,
   formatosPermitidos,
@@ -32,6 +33,7 @@ export function PantallaTodosPasos07f({
   alAtras,
   onEmpezar,
   conSonido = false,
+  formatosAlumno,
 }: {
   tarea: Tarea;
   /** «Atrás» (→ 06). */
@@ -39,13 +41,17 @@ export function PantallaTodosPasos07f({
   /** «Empezar tarea» (→ 07). Sin él (familias, tarea ya hecha) no sale el botón. */
   onEmpezar?: () => void;
   conSonido?: boolean;
+  /** Formatos que el tutor deja a este alumno en la 26d (sin nada, todos). */
+  formatosAlumno?: readonly FormatoPaso[] | null;
 }) {
   const { canal, colores } = useApariencia();
   const e = useEstilos(crearEstilos);
   const ventana = useWindowDimensions();
   const [area, setArea] = useState<{ width: number; height: number } | null>(null);
   const pasos = pasosOrdenados(tarea);
-  const permitidos = formatosPermitidos(tarea);
+  const permitidos = formatosPermitidos(tarea, formatosAlumno);
+  // 26d: sin «Texto» para este alumno, las tarjetas no enseñan ni el título ni el texto del paso.
+  const conTexto = permisosDeVista(formatosAlumno).texto;
   const [formato, setFormato] = useState<FormatoPaso>(() => formatoInicial(canal, permitidos));
   const [pagina, setPagina] = useState(0);
   const audio = useAudioPaso();
@@ -135,15 +141,19 @@ export function PantallaTodosPasos07f({
                   <Texto style={e.textoInsignia}>{`Paso ${n}`}</Texto>
                 </View>
                 {medio(p)}
-                <Texto style={e.tituloPaso} numberOfLines={2}>
-                  {tituloDe(p)}
-                </Texto>
-                <Texto
-                  style={[e.textoPaso, formato === "texto" && e.textoPasoGrande]}
-                  numberOfLines={formato === "texto" ? 8 : 4}
-                >
-                  {p.texto}
-                </Texto>
+                {conTexto ? (
+                  <>
+                    <Texto style={e.tituloPaso} numberOfLines={2}>
+                      {tituloDe(p)}
+                    </Texto>
+                    <Texto
+                      style={[e.textoPaso, formato === "texto" && e.textoPasoGrande]}
+                      numberOfLines={formato === "texto" ? 8 : 4}
+                    >
+                      {p.texto}
+                    </Texto>
+                  </>
+                ) : null}
               </View>
             );
           })}

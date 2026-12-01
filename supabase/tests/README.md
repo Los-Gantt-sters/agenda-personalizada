@@ -55,21 +55,30 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/migrations/20261105000000_schema_inicial.sql \
          supabase/migrations/20261110000000_secuencia_dia.sql \
          supabase/migrations/20261123100000_auto_pendiente.sql \
+         supabase/migrations/20261124000000_aulas_configurables.sql \
          supabase/migrations/20261124230000_requiere_inicio_fin.sql \
          supabase/migrations/20261126000000_seguridad_perfiles_vinculos.sql \
          supabase/migrations/20261128000000_progreso_alumno.sql \
          supabase/migrations/20261128100000_agenda_compartida_y_franjas.sql \
+         supabase/migrations/20261129000000_emociones_feedback.sql \
+         supabase/migrations/20261130000000_plan_b_asignaciones.sql \
+         supabase/migrations/20261130100000_acceso_alumnos_sin_sesion.sql \
+         supabase/migrations/20261130200000_cuenta_alumno_al_dar_de_alta.sql \
          supabase/tests/secuencia_dia_test.sql \
          supabase/tests/auto_pendiente_test.sql \
          supabase/tests/seguridad_perfiles_vinculos_test.sql \
          supabase/tests/progreso_alumno_test.sql \
-         supabase/tests/agenda_compartida_y_franjas_test.sql; do
+         supabase/tests/agenda_compartida_y_franjas_test.sql \
+         supabase/tests/emociones_feedback_test.sql \
+         supabase/tests/plan_b_test.sql \
+         supabase/tests/acceso_alumnos_test.sql \
+         supabase/tests/cuenta_alumno_test.sql; do
   docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < "$f" || break
 done
 docker stop pg-prueba
 ```
 
-Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan` `NOTICE: progreso_alumno: las 13 comprobaciones pasan` y `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`.
+Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` y `NOTICE: cuenta_alumno: las 9 comprobaciones pasan`.
 
 ## Caducidad automática (SCRUM-265 · T-AUTO.1, SCRUM-237)
 
@@ -139,3 +148,26 @@ Mismos criterios que `secuencia_dia`: las canceladas no cuentan y `hecho`/`compl
 12. La familia no mueve las suyas a la mañana ni quita las del tutor, pero sí quita las suyas.
 13. La familia no crea tareas de clase.
 14. Administración y el editor SQL no tienen límite de horario.
+
+## Acceso del alumno sin sesión (SCRUM-249 · T-01.7, MOD HU-01)
+
+La pantalla de acceso del alumno (01 y 02) se ve **antes** de iniciar sesión, y las políticas RLS de `aulas` y `alumnos` solo dejan leer a usuarios con sesión. La migración `20261130100000_acceso_alumnos_sin_sesion.sql` crea dos funciones que puede llamar `anon` y que devuelven solo lo que pinta la pantalla:
+
+| Función | Devuelve | Pantalla |
+|---|---|---|
+| `aulas_acceso()` | `id`, `nombre`, `icono_forma`, `icono_url`, `orden` (en el orden de la 48b) | 01 / 01b |
+| `alumnos_acceso(p_aula)` | `id`, `nombre` (de pila), `icono_personal`, `color_identificativo` de los alumnos **activos** del aula | 02 / 02b |
+
+**Protección de datos:** no salen apellidos, expediente, fecha de nacimiento, dieta, método ni secuencia de acceso. La **foto** tampoco, de momento: junto al `id` y con solo 729 contraseñas posibles (3 dibujos de 9) facilitaría intentar entrar a ciegas; queda pendiente de decidir en el equipo cómo protegerla. `acceso_alumnos_test.sql` comprueba el orden, que solo salen las aulas del curso activo (ni las de cursos cerrados ni las del curso siguiente) y los alumnos activos de esas aulas, las columnas exactas que devuelven, los permisos de `anon` y que `anon` sigue sin políticas sobre las tablas. En la app las usa `src/servicios/accesoAlumnosService.ts`. Sin Supabase configurado, la pantalla usa sus datos de prueba; si fallan, avisa y deja «Volver a probar» (nunca enseña los de prueba en su lugar).
+
+## Cuenta del alumno al darlo de alta (MOD HU-01 · SCRUM-231)
+
+El alumno entra con 3 dibujos: la app pide a Supabase Auth entrar con el correo técnico `alu-<id del alumno>@alumnos.agensible` y la contraseña `slug-slug-slug` de sus dibujos (`signInEstudianteConDibujos`). La migración `20261130200000_cuenta_alumno_al_dar_de_alta.sql` pone un disparador en `alumnos` que crea y mantiene esa cuenta sola, venga de donde venga el alta:
+
+- **Alta de un alumno con acceso visual:** crea su usuario en `auth.users` (correo ya confirmado), su identidad en `auth.identities` y su perfil con rol `estudiante`, igual que `auth.admin.createUser`.
+- **Cambio de `secuencia_acceso`:** cambia la contraseña. Guardar la misma secuencia o cambiar otros datos no la toca.
+- **Paso a acceso visual** de un alumno sin cuenta: se la crea.
+- La secuencia guarda los emojis de los 9 dibujos de la pantalla de contraseña (`DIBUJOS_CREDENCIAL_VISUAL`). Con otro emoji el alta o el cambio se rechazan (`check_violation`), porque el alumno no podría entrar nunca.
+- Al aplicarla, crea la cuenta de los alumnos que ya estaban dados de alta sin ella, sin cambiar la contraseña de las cuentas que ya existen.
+
+`asegurar_cuenta_alumno` y la función del disparador escriben en `auth` y se saltan RLS: no las puede llamar la app (ni `anon` ni `authenticated`). `cuenta_alumno_test.sql` comprueba las 9 cosas: la cuenta, la identidad y el perfil del alta; el selector de variante (⭐ + U+FE0F); el cambio de contraseña; que no cambia sin cambiar los dibujos; el rechazo de dibujos que no existen; el paso a acceso visual; las cuentas que ya existían; los permisos, y `contrasena_dibujos`. Para que se pueda cargar en un PostgreSQL normal, `supabase_minimo.sql` tiene las columnas de `auth.users` que rellena y la tabla `auth.identities`. Que la lista de dibujos de la migración coincide con la de la app lo comprueba `src/tipos/__tests__/dibujosCredencialSql.test.ts`.

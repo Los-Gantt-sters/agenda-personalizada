@@ -20,6 +20,7 @@ import { textoTiempoRestante } from "../reloj-visual/textoTiempo";
 import { Pantalla } from "../../pantalla/Pantalla";
 import type { Paleta } from "../../temas";
 import { FORMA, Texto, useApariencia, useEstilos } from "../../ui";
+import { permisosDeVista } from "../agenda/formatosPermitidos";
 import {
   formatoInicial,
   formatosPermitidos,
@@ -53,6 +54,7 @@ export function PantallaPasos07({
   onCambioVista,
   aviso,
   pie,
+  formatosAlumno,
 }: {
   entrada: EntradaAgenda;
   /** «Terminar tarea» del último paso (→ 08). Sin él, el último paso no tiene botón verde. */
@@ -69,6 +71,8 @@ export function PantallaPasos07({
   aviso?: ReactNode;
   /** Aviso discreto de abajo (sin conexión, no se ha guardado). */
   pie?: ReactNode;
+  /** Formatos que el tutor deja a este alumno en la 26d (sin nada, todos). */
+  formatosAlumno?: readonly FormatoPaso[] | null;
 }) {
   const { canal, escalaLetra: L } = useApariencia();
   const e = useEstilos(crearEstilos);
@@ -78,7 +82,9 @@ export function PantallaPasos07({
   const tarea = entrada.tarea;
   const pasos = pasosOrdenados(tarea);
   const total = pasos.length;
-  const permitidos = formatosPermitidos(tarea);
+  const permitidos = formatosPermitidos(tarea, formatosAlumno);
+  // 26d: sin «Texto» para este alumno no se ve ningún texto, tampoco el título (como PantallaTarea).
+  const conTexto = permisosDeVista(formatosAlumno).texto;
   const [indice, setIndice] = useState(() =>
     Math.min(Math.max(0, vistaInicial?.paso ?? 0), Math.max(0, total - 1)),
   );
@@ -163,10 +169,12 @@ export function PantallaPasos07({
     contenido = (
       <>
         {medio}
-        {/* Etiqueta siempre visible debajo del dibujo (cambios 17-11). */}
-        <Texto style={e.tituloPaso} numberOfLines={2} testID="titulo-paso">
-          {titulo}
-        </Texto>
+        {/* Etiqueta siempre visible debajo del dibujo (cambios 17-11), salvo sin texto en la 26d. */}
+        {conTexto ? (
+          <Texto style={e.tituloPaso} numberOfLines={2} testID="titulo-paso">
+            {titulo}
+          </Texto>
+        ) : null}
       </>
     );
   }

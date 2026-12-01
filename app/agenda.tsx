@@ -15,7 +15,10 @@
 // HU-16: con ?aviso=prueba la demo mueve las horas para que el aviso de «Reprografía» salga en menos
 // de un minuto; con ?aviso=visual el aviso es solo visual, sin sonido ni vibración (RNF4.3). Se
 // pueden juntar: ?aviso=prueba,visual.
+// HU-22: con ?planb=prueba la demo trae el Plan B activo (pantalla 08c).
 // T-08.6: con ?pendiente=tiempo o ?pendiente=profesor la demo trae una tarea a medias (pantalla 10b).
+// SCRUM-230: con ?alumnoDemo=1 hace como si hubiera un alumno con sesión (Ayuda y Preferencias),
+// solo en desarrollo (__DEV__).
 // MOD HU-17 (SCRUM-125): con ?vista=semanal (lo pone el inicio de sesión si el alumno tiene
 // «Semana» en Preferencias 24 / Permisos 26d) o con esa preferencia, primero se ve la semana (06b).
 // «Ver hoy», «Adelante» o tocar un día abren la agenda de ese día (06), y en la 06 un único botón
@@ -28,6 +31,7 @@ import {
   AgendaDelDia,
   agendaDemoAviso,
   agendaDemoPendiente,
+  agendaDemoPlanB,
   ESTUDIANTE_DEMO,
   crearRepositorioMemoria,
   hoyISO,
@@ -40,11 +44,16 @@ import {
   aFecha,
   agendaDemoSemana,
 } from "../src/componentes/agenda-semanal";
+import { useFormatosPermitidos } from "../src/componentes/permisos-alumno";
 import { repositorioAgendaSupabase } from "../src/servicios/agendaService";
 import { TAREAS_VISIBLES, usePreferenciasOpcional } from "../src/preferencias";
 import { useSesionOpcional } from "../src/sesion";
-import { PictogramaInterfaz, Texto, fechaDeHoy, useApariencia } from "../src/ui";
+import { activarAlumnoDemo } from "../src/pantalla/useBotonesAlumno";
+import { ChipAlumno, PictogramaInterfaz, Texto, fechaDeHoy, useApariencia } from "../src/ui";
 import type { UserRole } from "../src/tipos/auth";
+
+/** Alumno de la demo (sin ?estudiante=), el mismo de los bocetos. */
+const NOMBRE_ALUMNO_DEMO = "Alejandro";
 
 /** Panel al que vuelve cada adulto con «Atrás» si no hay pantalla anterior (p. ej. tras recargar). */
 const PANEL_DE: Partial<Record<UserRole, Href>> = {
@@ -55,12 +64,19 @@ const PANEL_DE: Partial<Record<UserRole, Href>> = {
 };
 
 export default function PantallaAgenda() {
-  const { estudiante, aviso, pendiente, vista } = useLocalSearchParams<{
+  const { estudiante, aviso, pendiente, alumnoDemo, vista, planb } = useLocalSearchParams<{
     estudiante?: string;
     aviso?: string;
     pendiente?: string;
+    alumnoDemo?: string;
     vista?: string;
+    planb?: string;
   }>();
+  // SCRUM-230: ?alumnoDemo=1 hace como si hubiera un alumno con sesión (salen Ayuda y Preferencias).
+  // Solo en desarrollo: en la app publicada nadie puede saltarse así el inicio de sesión.
+  useEffect(() => {
+    if (__DEV__ && alumnoDemo === "1") activarAlumnoDemo();
+  }, [alumnoDemo]);
   const opcionesAviso = (aviso ?? "").split(",");
   const avisoPrueba = opcionesAviso.includes("prueba");
   const avisoVisual = opcionesAviso.includes("visual");
@@ -82,10 +98,12 @@ export default function PantallaAgenda() {
         ? agendaDemoPendiente(hoyISO(), "tiempo_agotado")
         : pendiente === "profesor"
           ? agendaDemoPendiente(hoyISO(), "profesor")
-          : agendaDemoSemana(hoyISO());
+          : planb === "prueba"
+            ? agendaDemoPlanB(hoyISO())
+            : agendaDemoSemana(hoyISO());
     const demo = crearRepositorioMemoria(datos);
     return { repo: demo.repo, estudianteId: ESTUDIANTE_DEMO, tutorDemo: demo.tutor };
-  }, [estudiante, avisoPrueba, pendiente]);
+  }, [estudiante, avisoPrueba, pendiente, planb]);
 
   // Demo: desde la consola del navegador se puede hacer de tutor, p. ej. __tutorDemo.bloquear("e3").
   useEffect(() => {
@@ -97,11 +115,27 @@ export default function PantallaAgenda() {
   const prefs = usePreferenciasOpcional();
   const tareasVisibles = TAREAS_VISIBLES[prefs?.preferencias.tareasVisibles ?? "tres"].maximo;
   const verReloj = (prefs?.preferencias.reloj ?? "si") === "si";
+  const avisoPrevioHabilitado = (prefs?.preferencias.avisoPrevio ?? "si") === "si";
+  const preferenciasAvisoEfectivas = useMemo<PreferenciasAviso>(
+    () => (!avisoPrevioHabilitado ? { ...preferenciasAviso, activado: false } : preferenciasAviso),
+    [avisoPrevioHabilitado, preferenciasAviso],
+  );
 
   // Permisos según quién mira la agenda (sin sesión de adulto, es el alumno).
-  const rol = useSesionOpcional()?.sesion?.user.role ?? "estudiante";
+  const sesion = useSesionOpcional()?.sesion;
+  const rol = sesion?.user.role ?? "estudiante";
   const esAlumno = rol === "estudiante";
   const soloMirar = rol === "familiar";
+  // Lo que el tutor deja ver al alumno en sus tareas (pantalla 26d). A los adultos, todo.
+  const formatosPermitidos = useFormatosPermitidos(esAlumno ? estudiante : null);
+  // Arriba a la derecha en 08, 08b, 10 y 10b: de quién es la agenda (solo en la del alumno).
+  const nombreAlumno = !esAlumno
+    ? ""
+    : sesion
+      ? sesion.user.fullName.trim().split(/\s+/)[0]
+      : estudiante
+        ? ""
+        : NOMBRE_ALUMNO_DEMO;
 
   // MOD HU-17: semana (06b) si llega ?vista=semanal o si así está en Preferencias.
   const conSemana = vista === "semanal" || prefs?.preferencias.vistaAgenda === "semanal";
@@ -136,13 +170,14 @@ export default function PantallaAgenda() {
         repo={repo}
         estudianteId={estudianteId}
         fecha={dia}
-        preferenciasAviso={preferenciasAviso}
+        preferenciasAviso={preferenciasAvisoEfectivas}
         tareasVisibles={tareasVisibles}
         // Las tareas de otro día se miran, pero solo se empiezan las de hoy.
         soloMirar={soloMirar || !esHoy}
         verReloj={verReloj}
         // El alumno entra directo a su tarea empezada; los adultos ven la agenda entera.
         abrirTareaEnCurso={esAlumno && esHoy}
+        formatosPermitidos={formatosPermitidos}
         marco={{
           titulo: esAlumno ? "Mi agenda" : "Agenda del alumno",
           simbolo: <PictogramaInterfaz nombre="agenda" etiqueta="agenda" tam={44} />,
@@ -162,6 +197,7 @@ export default function PantallaAgenda() {
                 else router.replace(PANEL_DE[rol] ?? "/");
               },
           conSonido: esAlumno,
+          alumno: nombreAlumno ? <ChipAlumno nombre={nombreAlumno} /> : undefined,
         }}
       />
     </>
