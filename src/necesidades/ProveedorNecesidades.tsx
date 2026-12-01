@@ -6,6 +6,8 @@ import React, { createContext, useContext, useState, ReactNode } from "react";
 import { View, StyleSheet } from "react-native";
 import { AYUDAS_POR_DEFECTO, claveBasicaDeAyuda } from "../preferencias/ayudas";
 import { usePreferenciasOpcional } from "../preferencias/PreferenciasProvider";
+import { useSesionOpcional } from "../sesion/SesionProvider";
+import { ChipAlumno } from "../ui/ChipAlumno";
 import { BotonNecesidades } from "./BotonNecesidades";
 import { PantallaNecesidades } from "./PantallaNecesidades";
 import {
@@ -79,6 +81,9 @@ export const ProveedorNecesidades: React.FC<ProveedorNecesidadesProps> = ({
   const [solicitudEnviada, setSolicitudEnviada] = useState<SolicitudAyuda | null>(null);
   // Ayudas que ha elegido el adulto en la 26 (sin proveedor de preferencias, las de por defecto).
   const ayudas = usePreferenciasOpcional()?.preferencias.ayudas ?? AYUDAS_POR_DEFECTO;
+  const sesion = useSesionOpcional()?.sesion;
+  const nombreAlumno =
+    sesion?.user.role === "estudiante" ? sesion.user.fullName.trim().split(/\s+/)[0] : "";
 
   const abrirModalNecesidades = () => {
     setNecesidadEnviada(null);
@@ -157,6 +162,7 @@ export const ProveedorNecesidades: React.FC<ProveedorNecesidadesProps> = ({
           nombreTutora={nombreTutora}
           variante={varianteBoton}
           canal={canalVisual}
+          derecha={nombreAlumno ? <ChipAlumno nombre={nombreAlumno} /> : undefined}
         />
       </View>
     </NecesidadesContext.Provider>

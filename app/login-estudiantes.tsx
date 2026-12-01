@@ -330,6 +330,7 @@ export default function LoginEstudiantesScreen({
         etiquetaAdelante="Adelante: entrar"
         conSonido
         sinAyuda
+        sinAccesibilidad
       >
         <CredencialDibujos
           estudiante={alumno}
@@ -347,12 +348,17 @@ export default function LoginEstudiantesScreen({
   if (clase) {
     return (
       <Pantalla
-        titulo={nombreDeClase(clase)}
+        titulo={
+          paginaAlumnos > 0
+            ? `${nombreDeClase(clase)} (Página ${paginaAlumnos + 1})`
+            : nombreDeClase(clase)
+        }
         simbolo={<SimboloClase clase={clase} tam={40} />}
         alAtras={volverAClases}
         etiquetaAtras="Atrás: elegir otra clase"
         conSonido
         sinAyuda
+        sinAccesibilidad
       >
         <View style={e.paso}>
           {/* Instrucción: texto con dibujo, sin borde ni fondo para que no parezca un botón */}
@@ -382,7 +388,9 @@ export default function LoginEstudiantesScreen({
   // ---- Paso 1: elegir clase (primera pantalla de la app) ----
   return (
     <Pantalla
-      titulo="¿Cuál es tu clase?"
+      titulo={
+        paginaClases > 0 ? `¿Cuál es tu clase? (Página ${paginaClases + 1})` : "¿Cuál es tu clase?"
+      }
       simbolo={<PictogramaInterfaz nombre="colegio" etiqueta="colegio" tam={48} />}
       derecha={<LogoColegio ancho={190} />}
       alAtras={null}
@@ -390,6 +398,7 @@ export default function LoginEstudiantesScreen({
       etiquetaAdelante={claseAnterior ? `Adelante: ${nombreDeClase(claseAnterior)}` : undefined}
       conSonido
       sinAyuda
+      sinAccesibilidad
     >
       <View style={e.paso}>
         {/* Sin clases no hay nada que tocar: no se pide */}
