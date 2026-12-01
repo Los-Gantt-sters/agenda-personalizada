@@ -37,6 +37,7 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
   alCerrar,
   solicitudEnviada = null,
   canal = "ambos",
+  derecha,
 }) => {
   // Los colores salen del tema activo (claro, oscuro, pastel o alto contraste).
   const { colores } = useApariencia();
@@ -57,6 +58,7 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
       encima
       testID="pantalla-necesidades"
       titulo={enviada ? "Aviso enviado" : "¿Qué necesitas?"}
+      derecha={derecha}
       simbolo={
         enviada ? (
           <Icono nombre="check" color={colores.primario} tam={36} grosor={3} />

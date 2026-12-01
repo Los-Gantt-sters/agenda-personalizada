@@ -1,6 +1,7 @@
 // Pantalla 08c «Cambio de actividad · Plan B» (HU-22 · SCRUM-140). Transición calmada cuando el tutor
 // activa el Plan B: lo que tocaba (apagado), una flecha y lo que toca ahora (destacado).
 // «Atrás» está desactivado y «Siguiente» (en la barra, un solo botón) lleva a los pasos (07).
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { Pantalla } from "../../pantalla";
@@ -16,6 +17,7 @@ export function PantallaPlanBActivo({
   nueva,
   onSiguiente,
   conSonido = false,
+  derecha,
 }: {
   /** La tarea que tocaba. */
   original: TareaVista;
@@ -23,6 +25,8 @@ export function PantallaPlanBActivo({
   nueva: TareaVista;
   onSiguiente: () => void;
   conSonido?: boolean;
+  /** Arriba a la derecha: chip del alumno (como en el boceto 08c). */
+  derecha?: ReactNode;
 }) {
   const { colores, canal } = useApariencia();
   const e = useEstilos(crearEstilos);
@@ -32,6 +36,7 @@ export function PantallaPlanBActivo({
   return (
     <Pantalla
       titulo="Cambio de actividad · Plan B"
+      derecha={derecha}
       simbolo={<Icono nombre="campana" color={colores.primario} tam={30} />}
       alAtras={null}
       alAdelante={onSiguiente}
