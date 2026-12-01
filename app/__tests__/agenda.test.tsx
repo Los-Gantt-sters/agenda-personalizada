@@ -663,14 +663,19 @@ describe("Pantalla agenda del día (mejoras de la profesora: permisos y tareas q
 
   it("SCRUM-251: con «Hasta 2» (contador del boceto 24) en Después salen 2", async () => {
     await render(
-      <AgendaDelDia repo={repoDemo()} estudianteId={ESTUDIANTE_DEMO} tareasVisibles={2} />,
+      <AgendaDelDia
+        repo={repoDemo()}
+        estudianteId={ESTUDIANTE_DEMO}
+        tareasVisibles={2}
+        preferenciasAviso={SIN_AVISO}
+      />,
     );
     await screen.findByTestId("bloque-ahora");
     expect(etiqueta("bloque-despues")).toMatch(/^Después: Desayuno, Reprografía( y \d+ más)?$/);
   });
 
   it("SCRUM-251: la barra de abajo no lleva botones fijos de Comedor ni de Visita QR", async () => {
-    await render(<PantallaAgenda />);
+    await render(<PantallaAgendaSinAviso />);
     await screen.findByTestId("bloque-ahora");
     const botones = screen.getAllByRole("button").map((b) => String(b.props.accessibilityLabel));
     expect(botones.some((n) => /comedor|visita|qr/i.test(n))).toBe(false);

@@ -13,6 +13,9 @@ import {
   crearRepositorioMemoria,
   hoyISO,
 } from "../../src/componentes/agenda";
+import { AVISO_POR_DEFECTO } from "../../src/componentes/aviso-anticipado";
+import { PreferenciasProvider } from "../../src/preferencias";
+import { TemaProvider } from "../../src/temas";
 
 jest.setTimeout(20_000);
 
@@ -26,6 +29,17 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => mockParams,
 }));
 
+// Sin el aviso de 5 minutos (08b): con la hora real, justo antes de una tarea de la demo taparía
+// la agenda y las pruebas fallarían según cuándo se pasen (como NC-029).
+const SIN_AVISO = { ...AVISO_POR_DEFECTO, activado: false };
+const PantallaAgendaSinAviso = () => (
+  <TemaProvider>
+    <PreferenciasProvider preferenciasIniciales={{ avisoPrevio: "no" }}>
+      <PantallaAgenda />
+    </PreferenciasProvider>
+  </TemaProvider>
+);
+
 describe("SCRUM-250: agenda del día (06) definitiva", () => {
   afterEach(() => {
     mockParams = {};
@@ -33,7 +47,7 @@ describe("SCRUM-250: agenda del día (06) definitiva", () => {
 
   it("un único botón «Ver semana» arriba a la derecha lleva a la 06b, sin pestañas", async () => {
     mockParams = { vista: "semanal" };
-    await render(<PantallaAgenda />);
+    await render(<PantallaAgendaSinAviso />);
     await screen.findByTestId("dias-semana");
     await fireEvent.press(screen.getByRole("button", { name: "Ver hoy" }));
     await screen.findByTestId("bloque-ahora");
@@ -46,7 +60,7 @@ describe("SCRUM-250: agenda del día (06) definitiva", () => {
   });
 
   it("en «Ahora», «Mostrar pasos» junto a «Empezar» abre todos los pasos (07f)", async () => {
-    await render(<PantallaAgenda />);
+    await render(<PantallaAgendaSinAviso />);
     const ahora = await screen.findByTestId("bloque-ahora");
     expect(within(ahora).getByRole("button", { name: "Empezar" })).toBeTruthy();
 
@@ -58,7 +72,9 @@ describe("SCRUM-250: agenda del día (06) definitiva", () => {
 
   it("una tarea auto-pendiente sale en ámbar en «Hecho» y abre la 10b", async () => {
     const { repo } = crearRepositorioMemoria(agendaDemoPendiente(hoyISO(), "tiempo_agotado"));
-    await render(<AgendaDelDia repo={repo} estudianteId={ESTUDIANTE_DEMO} />);
+    await render(
+      <AgendaDelDia repo={repo} estudianteId={ESTUDIANTE_DEMO} preferenciasAviso={SIN_AVISO} />,
+    );
     const tarjeta = await screen.findByTestId("mini-e2");
 
     expect(within(screen.getByTestId("bloque-hecho")).getByTestId("mini-e2")).toBeTruthy();
