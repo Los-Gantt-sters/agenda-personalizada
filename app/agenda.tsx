@@ -17,6 +17,8 @@
 // pueden juntar: ?aviso=prueba,visual.
 // HU-22: con ?planb=prueba la demo trae el Plan B activo (pantalla 08c).
 // T-08.6: con ?pendiente=tiempo o ?pendiente=profesor la demo trae una tarea a medias (pantalla 10b).
+// SCRUM-230: con ?alumnoDemo=1 hace como si hubiera un alumno con sesión (Ayuda y Preferencias),
+// solo en desarrollo (__DEV__).
 // MOD HU-17 (SCRUM-125): con ?vista=semanal (lo pone el inicio de sesión si el alumno tiene
 // «Semana» en Preferencias 24 / Permisos 26d) o con esa preferencia, primero se ve la semana (06b).
 // «Ver hoy», «Adelante» o tocar un día abren la agenda de ese día (06), y en la 06 un único botón
@@ -46,6 +48,7 @@ import { useFormatosPermitidos } from "../src/componentes/permisos-alumno";
 import { repositorioAgendaSupabase } from "../src/servicios/agendaService";
 import { TAREAS_VISIBLES, usePreferenciasOpcional } from "../src/preferencias";
 import { useSesionOpcional } from "../src/sesion";
+import { activarAlumnoDemo } from "../src/pantalla/useBotonesAlumno";
 import { ChipAlumno, PictogramaInterfaz, Texto, fechaDeHoy, useApariencia } from "../src/ui";
 import type { UserRole } from "../src/tipos/auth";
 
@@ -61,13 +64,19 @@ const PANEL_DE: Partial<Record<UserRole, Href>> = {
 };
 
 export default function PantallaAgenda() {
-  const { estudiante, aviso, pendiente, vista, planb } = useLocalSearchParams<{
+  const { estudiante, aviso, pendiente, alumnoDemo, vista, planb } = useLocalSearchParams<{
     estudiante?: string;
     aviso?: string;
     pendiente?: string;
+    alumnoDemo?: string;
     vista?: string;
     planb?: string;
   }>();
+  // SCRUM-230: ?alumnoDemo=1 hace como si hubiera un alumno con sesión (salen Ayuda y Preferencias).
+  // Solo en desarrollo: en la app publicada nadie puede saltarse así el inicio de sesión.
+  useEffect(() => {
+    if (__DEV__ && alumnoDemo === "1") activarAlumnoDemo();
+  }, [alumnoDemo]);
   const opcionesAviso = (aviso ?? "").split(",");
   const avisoPrueba = opcionesAviso.includes("prueba");
   const avisoVisual = opcionesAviso.includes("visual");

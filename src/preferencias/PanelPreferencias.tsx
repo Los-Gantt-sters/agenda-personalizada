@@ -205,6 +205,8 @@ export function PanelPreferencias() {
       <Pantalla
         titulo="Preferencias · Alejandro"
         simbolo={<Icono nombre="paleta" color={colores.primario} tam={32} />}
+        // SCRUM-230: ya estamos en el menú 16; «Atrás» vuelve a la pantalla de antes.
+        sinAccesibilidad
       >
         <View style={e.menu}>
           <View style={e.cabeceraMenu16}>
@@ -274,6 +276,7 @@ export function PanelPreferencias() {
       simbolo={<Icono nombre={actual.icono} color={colores.primario} tam={32} />}
       alAtras={cancelarYVolverAlMenu16}
       etiquetaAtras="Atrás: volver sin guardar cambios"
+      sinAccesibilidad
       alAdelante={guardarCambiosYVolverAlMenu16}
       textoAdelante="Guardar cambios"
       etiquetaAdelante="Guardar cambios y volver a Preferencias"
