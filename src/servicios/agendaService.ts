@@ -12,6 +12,7 @@ import { supabase } from "../lib/supabaseClient";
 import type { EntradaAgenda, RepositorioAgenda, Tarea } from "../componentes/agenda/tipos";
 import { normalizarHora } from "../componentes/agenda/logica";
 import type { Emocion } from "../componentes/ejecucion-tarea/emociones";
+import { firmarMultimediaPasos } from "./pasosService";
 
 /** RF4.1: entradas del día del estudiante, ya en orden cronológico y sin las canceladas. */
 export async function obtenerSecuenciaDia(
@@ -27,7 +28,7 @@ export async function obtenerSecuenciaDia(
   const ids = filas.map((f) => f.id);
   const marcas = await obtenerMarcasTiempo(ids);
   const planesB = await obtenerPlanesB(filas);
-  return filas.map((fila) =>
+  const entradas = filas.map((fila) =>
     aplicarPlanB(planesB.get(fila.id), {
       ...fila,
       hora_inicio: normalizarHora(fila.hora_inicio),
@@ -38,6 +39,10 @@ export async function obtenerSecuenciaDia(
       fin_real: fila.fin_real ?? marcas.get(fila.id)?.fin ?? null,
     }),
   );
+  // HU-10: la foto, el vídeo y el audio de los pasos están en un bucket privado; se ven con URL
+  // firmada (pasosService). Se firma después del Plan B, para firmar los pasos que se van a ver.
+  const pasos = await Promise.all(entradas.map((e) => firmarMultimediaPasos(e.tarea.pasos ?? [])));
+  return entradas.map((e, i) => ({ ...e, tarea: { ...e.tarea, pasos: pasos[i] } }));
 }
 
 /**
