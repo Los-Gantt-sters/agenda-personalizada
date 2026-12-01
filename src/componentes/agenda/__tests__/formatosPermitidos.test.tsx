@@ -15,11 +15,18 @@ jest.setTimeout(20_000);
 
 jest.mock("../../../servicios/sonidos", () => ({ reproducirSonido: jest.fn() }));
 // Con voz, para que salga «Escuchar» (en Jest no hay síntesis de voz).
-jest.mock("../../../servicios/voz", () => ({ puedeLeer: true, leer: jest.fn() }));
+jest.mock("../../../servicios/voz", () => ({
+  puedeLeer: true,
+  leer: jest.fn(),
+  detenerVoz: jest.fn(),
+}));
 
 const TITULO = "Lavarse las manos";
 
-/** El alumno está haciendo «Lavarse las manos» (e2), que tiene vídeo. */
+/**
+ * El alumno está haciendo «Lavarse las manos» (e2), que tiene vídeo. Sin pasos, para que se abra
+ * PantallaTarea (con pasos se abre la 07, que tiene sus propias pruebas).
+ */
 const conE2EnCurso = (): EntradaAgenda[] =>
   agendaDemo(hoyISO()).map((e) =>
     e.id === "e2"
@@ -27,7 +34,7 @@ const conE2EnCurso = (): EntradaAgenda[] =>
           ...e,
           estado: "en_curso" as const,
           inicio_real: new Date().toISOString(),
-          tarea: { ...e.tarea, video_url: "https://example.org/manos.mp4" },
+          tarea: { ...e.tarea, video_url: "https://example.org/manos.mp4", pasos: [] },
         }
       : e,
   );

@@ -20,6 +20,7 @@ import {
 } from "../componentes/barrido-pulsadores/tiposBarrido";
 import { Pantalla } from "../pantalla/Pantalla";
 import { useSesionOpcional } from "../sesion/SesionProvider";
+import { guardarVistaAgendaDeSesion } from "../servicios/destinoAgendaAlumno";
 import { TEMAS, type NombreTema, type Paleta } from "../temas";
 import { Icono, type NombreIcono } from "../ui/Icono";
 import { Texto as Text } from "../ui/Texto";
@@ -47,6 +48,7 @@ import {
   ORDEN_TAREAS_VISIBLES,
   ORDEN_VER_RELOJ,
   ORDEN_VISTAS_AGENDA,
+  PREFERENCIAS_POR_DEFECTO,
   TAMANOS_BOTON,
   TAMANOS_LETRA,
   TAREAS_VISIBLES,
@@ -196,6 +198,9 @@ export function PanelPreferencias() {
   const guardarCambiosYVolverAlMenu16 = () => {
     if (borrador) {
       cambiar(borrador);
+      // MOD HU-17: con la sesión del alumno, la «Pantalla al entrar» se guarda también en Supabase.
+      if (borrador.vistaAgenda !== preferencias.vistaAgenda)
+        void guardarVistaAgendaDeSesion(borrador.vistaAgenda);
     }
     setBorrador(null);
     setAbierto(null);
@@ -207,6 +212,7 @@ export function PanelPreferencias() {
       <Pantalla
         titulo={`Preferencias · ${nombreAlumno}`}
         simbolo={<Icono nombre="paleta" color={colores.primario} tam={32} />}
+        // SCRUM-230: ya estamos en el menú 16; «Atrás» vuelve a la pantalla de antes.
         sinAccesibilidad
         sinAyuda={!esAlumno}
       >
@@ -251,7 +257,11 @@ export function PanelPreferencias() {
             testID="btn-restablecer-preferencias"
             accessibilityRole="button"
             accessibilityLabel="Volver a lo de siempre"
-            onPress={restablecer}
+            onPress={() => {
+              restablecer();
+              // «Volver a lo de siempre» también vuelve a «Hoy» en Supabase (revisión de Jaime).
+              void guardarVistaAgendaDeSesion(PREFERENCIAS_POR_DEFECTO.vistaAgenda);
+            }}
             style={({ pressed }) => [e.botonVolverSiempre, pressed && e.pulsado]}
           >
             <Text style={e.textoVolverSiempre}>↺ Volver a lo de siempre</Text>
@@ -274,10 +284,10 @@ export function PanelPreferencias() {
       simbolo={<Icono nombre={actual.icono} color={colores.primario} tam={32} />}
       alAtras={cancelarYVolverAlMenu16}
       etiquetaAtras="Atrás: volver sin guardar cambios"
+      sinAccesibilidad
       alAdelante={guardarCambiosYVolverAlMenu16}
       textoAdelante="Guardar cambios"
       etiquetaAdelante="Guardar cambios y volver a Preferencias"
-      sinAccesibilidad
       sinAyuda={!esAlumno}
     >
       {abierto === "ayuda26" ? (
