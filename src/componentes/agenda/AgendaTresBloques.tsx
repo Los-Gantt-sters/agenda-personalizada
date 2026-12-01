@@ -12,10 +12,32 @@
 // RF3.1: «Qué se ve» (botón Accesibilidad o preferencias): solo dibujos, solo texto o los dos. La
 // ayuda de voz sigue leyendo el nombre de cada tarea aunque no se vea escrito.
 // T-08.6 (SCRUM-264): tarjeta ámbar mínima en «Hecho» para las tareas que hay que retomar.
-import { useEffect, useState } from "react";
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+// Pantallas 39 (tutor) y 40 (familia), SCRUM-305: con `adulto` es la agenda del alumno vista por un
+// adulto, como en los bocetos (mismo AgendaView que la 06):
+// - «Hecho» y «Después» enseñan todas las tareas, con scroll (a los adultos se les permite), y cada
+//   tarjeta dice dónde se hace («9:00 · Clase»).
+// - Al pie de «Hecho», «Progreso e historial»; al pie de «Después», el tutor lee que lo general se
+//   asigna desde su panel y la familia tiene «Nueva tarea».
+// - En «Ahora», en lugar de «Empezar», una píldora dice si el adulto puede personalizar la tarea
+//   (es de su tramo horario, SCRUM-144) o solo mirarla, y «Abrir tarea» abre su detalle.
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import type { BloquesAgenda, EntradaAgenda } from "./tipos";
-import { esPendienteRetomar, franjaHoraria, horaCorta, necesitaEmpezar } from "./logica";
+import {
+  ETIQUETA_LUGAR,
+  esPendienteRetomar,
+  franjaHoraria,
+  horaCorta,
+  necesitaEmpezar,
+  quienGestiona,
+} from "./logica";
 import { RADIO } from "./colores";
 import { PictogramaTarea } from "./PictogramaTarea";
 import { BotonAccionTarea } from "../ejecucion-tarea/BotonAccionTarea";
@@ -92,6 +114,15 @@ export function calcularMedidas(width: number, height: number, maxTareas = 3): M
 /** Alto de la tarjeta compacta (a escala 1). */
 const ALTO_COMPACTA = 78;
 
+/** Pantallas 39 (tutor) y 40 (familia): lo que cambia cuando la agenda la mira un adulto. */
+export interface OpcionesAdultoAgenda {
+  rol: "tutor" | "familia";
+  /** «Progreso e historial», al pie de «Hecho» (pantalla 43). */
+  alProgreso?: () => void;
+  /** Familia: «Nueva tarea», al pie de «Después» (su biblioteca de tareas). */
+  alNuevaTarea?: () => void;
+}
+
 export function AgendaTresBloques({
   bloques,
   onEmpezar = () => {},
@@ -101,6 +132,7 @@ export function AgendaTresBloques({
   soloMirar = false,
   verReloj = true,
   onMostrarPasos,
+  adulto,
 }: {
   bloques: BloquesAgenda;
   /** Cuántas tareas enseñar en «Hecho» y en «Después» (preferencia «Tareas que se ven»). */
@@ -115,6 +147,8 @@ export function AgendaTresBloques({
   verReloj?: boolean;
   /** HU-10: «Mostrar pasos» junto a «Empezar» (→ 07f), si la tarea de «Ahora» tiene pasos. */
   onMostrarPasos?: (entrada: EntradaAgenda) => void;
+  /** Pantallas 39 y 40: la agenda la mira un adulto (tutor o familia). */
+  adulto?: OpcionesAdultoAgenda;
 }) {
   const ventana = useWindowDimensions();
   // Se mide el hueco real (puede no ser toda la ventana: márgenes seguros, etc.).
@@ -122,10 +156,52 @@ export function AgendaTresBloques({
   const m = calcularMedidas(
     area?.width ?? ventana.width,
     area?.height ?? ventana.height,
-    maxTareas,
+    // Los adultos ven todas las tareas con scroll: el tamaño de las tarjetas es el normal.
+    adulto ? 3 : maxTareas,
   );
-  const { horizontal, escala, maxLado, compacta } = m;
+  const { horizontal, escala, compacta } = m;
+  // Con scroll caben todas; sin él, solo las que entran en la pantalla.
+  const maxLado = adulto ? Number.POSITIVE_INFINITY : m.maxLado;
   const estilos = useEstilos(crearEstilos);
+  const { colores } = useApariencia();
+
+  // Pie de «Hecho» y de «Después» en las pantallas 39 y 40.
+  const pieHecho = adulto?.alProgreso ? (
+    <Pressable
+      testID="btn-progreso-agenda"
+      accessibilityRole="button"
+      accessibilityLabel="Progreso e historial"
+      onPress={adulto.alProgreso}
+      style={({ pressed }) => [estilos.botonPie, pressed && estilos.pulsado]}
+    >
+      <Icono nombre="grafica" color={colores.texto} tam={20} />
+      <Texto style={estilos.textoBotonPie}>Progreso e historial</Texto>
+    </Pressable>
+  ) : null;
+  const pieDespues = !adulto ? null : adulto.rol === "familia" ? (
+    adulto.alNuevaTarea ? (
+      <Pressable
+        testID="btn-nueva-tarea-agenda"
+        accessibilityRole="button"
+        accessibilityLabel="Nueva tarea"
+        onPress={adulto.alNuevaTarea}
+        style={({ pressed }) => [
+          estilos.botonPie,
+          estilos.botonPiePrimario,
+          pressed && estilos.pulsado,
+        ]}
+      >
+        <Icono nombre="mas" color={colores.textoSobrePrimario} tam={20} />
+        <Texto style={[estilos.textoBotonPie, { color: colores.textoSobrePrimario }]}>
+          Nueva tarea
+        </Texto>
+      </Pressable>
+    ) : null
+  ) : (
+    <Texto style={[estilos.subTexto, estilos.centrado]} testID="texto-asignacion-panel">
+      Asignación general desde el panel
+    </Texto>
+  );
 
   return (
     <View
@@ -143,10 +219,13 @@ export function AgendaTresBloques({
         ocultas={Math.max(0, bloques.hecho.length - maxLado)}
         vacio={{ texto: "Todavía nada", pictograma: "esperar" }}
         horizontal={horizontal}
-        compacta={compacta}
+        // Como en los bocetos 39 y 40: en «Hecho», el dibujo arriba y el texto debajo.
+        compacta={adulto ? false : compacta}
         escala={escala}
         tam={m.lado}
         onAbrir={onAbrir}
+        conScroll={Boolean(adulto)}
+        pie={pieHecho}
       />
       <BloqueAhora
         bloques={bloques}
@@ -158,6 +237,7 @@ export function AgendaTresBloques({
         soloMirar={soloMirar}
         verReloj={verReloj}
         onMostrarPasos={onMostrarPasos}
+        adulto={adulto}
       />
       <Bloque
         tipo="despues"
@@ -166,10 +246,13 @@ export function AgendaTresBloques({
         ocultas={Math.max(0, bloques.despues.length - maxLado)}
         vacio={{ texto: "Nada más hoy", pictograma: "terminar" }}
         horizontal={horizontal}
-        compacta={compacta}
+        // En «Después», tarjetas bajas (dibujo y nombre en una fila), como en los bocetos.
+        compacta={adulto ? true : compacta}
         escala={escala}
         tam={m.lado}
         onAbrir={onAbrir}
+        conScroll={Boolean(adulto)}
+        pie={pieDespues}
       />
     </View>
   );
@@ -186,6 +269,8 @@ function Bloque({
   escala,
   tam,
   onAbrir,
+  conScroll = false,
+  pie,
 }: {
   tipo: "hecho" | "despues";
   etiqueta: string;
@@ -198,9 +283,35 @@ function Bloque({
   escala: number;
   tam: { width: number; height: number };
   onAbrir: (e: EntradaAgenda) => void;
+  /** Pantallas 39 y 40: todas las tareas, con scroll (solo para adultos). */
+  conScroll?: boolean;
+  /** Pantallas 39 y 40: botón o texto al pie del bloque. */
+  pie?: ReactNode;
 }) {
   const nombre = tipo === "hecho" ? "Hecho" : "Después";
   const estilos = useEstilos(crearEstilos);
+  const direccion = horizontal ? "column" : "row";
+  // Los adultos pueden hacer scroll; el alumno, nunca (RNF4.1).
+  const contenido =
+    entradas.length === 0 ? (
+      <View style={estilos.vacio}>
+        <PictogramaInterfaz nombre={vacio.pictograma} etiqueta={vacio.texto} tam={72 * escala} />
+        <Texto style={[estilos.subTexto, estilos.centrado, { fontSize: 18 * escala }]}>
+          {vacio.texto}
+        </Texto>
+      </View>
+    ) : (
+      entradas.map((e) => (
+        <Mini
+          key={e.id}
+          entrada={e}
+          escala={escala}
+          horizontal={horizontal}
+          compacta={compacta}
+          onAbrir={onAbrir}
+        />
+      ))
+    );
   return (
     <View
       testID={`bloque-${tipo}`}
@@ -209,31 +320,19 @@ function Bloque({
       style={[estilos.bloque, tam]}
     >
       <Texto style={[estilos.etiqueta, { fontSize: 22 * escala }]}>{etiqueta}</Texto>
-      <View style={[estilos.lista, { flexDirection: horizontal ? "column" : "row" }]}>
-        {entradas.length === 0 ? (
-          <View style={estilos.vacio}>
-            <PictogramaInterfaz
-              nombre={vacio.pictograma}
-              etiqueta={vacio.texto}
-              tam={72 * escala}
-            />
-            <Texto style={[estilos.subTexto, estilos.centrado, { fontSize: 18 * escala }]}>
-              {vacio.texto}
-            </Texto>
-          </View>
-        ) : (
-          entradas.map((e) => (
-            <Mini
-              key={e.id}
-              entrada={e}
-              escala={escala}
-              horizontal={horizontal}
-              compacta={compacta}
-              onAbrir={onAbrir}
-            />
-          ))
-        )}
-      </View>
+      {/* Los adultos pueden hacer scroll (39 y 40); el alumno, nunca (RNF4.1). */}
+      {conScroll ? (
+        <ScrollView
+          testID={`scroll-${tipo}`}
+          style={estilos.lista}
+          horizontal={!horizontal}
+          contentContainerStyle={[estilos.listaScroll, { flexDirection: direccion }]}
+        >
+          {contenido}
+        </ScrollView>
+      ) : (
+        <View style={[estilos.lista, { flexDirection: direccion }]}>{contenido}</View>
+      )}
       {ocultas > 0 ? (
         <Texto
           style={[estilos.subTexto, estilos.centrado, estilos.mas, { fontSize: 17 * escala }]}
@@ -242,6 +341,7 @@ function Bloque({
           {tipo === "hecho" ? `y ${ocultas} antes` : `y ${ocultas} más`}
         </Texto>
       ) : null}
+      {pie}
     </View>
   );
 }
@@ -270,6 +370,8 @@ function Mini({
   const porRetomar = esPendienteRetomar(entrada);
   // Pantalla 06 (SCRUM-266): si se le pasó la hora, la tarjeta lo dice.
   const tiempoAgotado = porRetomar && entrada.pendiente_motivo === "tiempo_agotado";
+  // Pantallas 39 y 40: dónde se hace la tarea («9:00 · Clase»).
+  const lugar = entrada.tarea.lugar ? ETIQUETA_LUGAR[entrada.tarea.lugar] : null;
   const estilos = useEstilos(crearEstilos);
   const { colores, canal } = useApariencia();
   const verDibujo = canal !== "soloTexto";
@@ -291,7 +393,7 @@ function Mini({
     <Pressable
       testID={`mini-${entrada.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${entrada.tarea.titulo}, ${entrada.hora_inicio ? `a las ${horaCorta(entrada)}` : "sin hora fija"}${hecha ? ", hecha" : ""}${bloqueada ? ", hoy no toca" : ""}${porRetomar ? `, pendiente de retomar${tiempoAgotado ? " porque se acabó el tiempo" : ""}` : ""}`}
+      accessibilityLabel={`${entrada.tarea.titulo}, ${entrada.hora_inicio ? `a las ${horaCorta(entrada)}` : "sin hora fija"}${hecha ? ", hecha" : ""}${bloqueada ? ", hoy no toca" : ""}${porRetomar ? `, pendiente de retomar${tiempoAgotado ? " porque se acabó el tiempo" : ""}` : ""}${lugar ? `, ${lugar}` : ""}`}
       accessibilityHint="Abre la tarea"
       onPress={() => onAbrir(entrada)}
       style={({ pressed }) => [
@@ -350,13 +452,14 @@ function Mini({
             ]}
             // «Pendiente (tiempo agotado)» no cabe en una línea en la columna estrecha de «Hecho»; con
             // letra extra grande en la tableta necesita tres.
-            numberOfLines={tiempoAgotado ? 3 : 1}
+            numberOfLines={tiempoAgotado ? 3 : lugar ? 2 : 1}
           >
             {bloqueada
               ? "Hoy no toca"
               : porRetomar
                 ? `${horaCorta(entrada)} · Pendiente${tiempoAgotado ? " (tiempo agotado)" : ""}`
                 : horaCorta(entrada)}
+            {lugar ? ` · ${lugar}` : ""}
           </Texto>
         </View>
       ) : null}
@@ -374,6 +477,7 @@ function BloqueAhora({
   soloMirar,
   verReloj,
   onMostrarPasos,
+  adulto,
 }: {
   bloques: BloquesAgenda;
   escala: number;
@@ -384,6 +488,7 @@ function BloqueAhora({
   soloMirar: boolean;
   verReloj: boolean;
   onMostrarPasos?: (entrada: EntradaAgenda) => void;
+  adulto?: OpcionesAdultoAgenda;
 }) {
   const ahora = bloques.ahora;
   const estilos = useEstilos(crearEstilos);
@@ -421,9 +526,14 @@ function BloqueAhora({
     : tamPicto;
   const accion = ahora && necesitaEmpezar(ahora) ? "empezar" : "terminar";
   // Sin tarea en «Ahora» puede que aún quede alguna a medias: entonces el día no ha terminado.
+  // A los adultos se les habla del alumno, no de tú.
   const finDelDia = bloques.diaTerminado
-    ? "Has terminado todo por hoy"
-    : "Tienes tareas por retomar";
+    ? adulto
+      ? "Ha terminado todo por hoy"
+      : "Has terminado todo por hoy"
+    : adulto
+      ? "Tiene tareas por retomar"
+      : "Tienes tareas por retomar";
 
   return (
     <View
@@ -480,7 +590,14 @@ function BloqueAhora({
                 </>
               ) : null}
             </Pressable>
-            {soloMirar ? (
+            {adulto ? (
+              <OpcionesAhoraAdulto
+                entrada={ahora}
+                rol={adulto.rol}
+                escala={escala}
+                onAbrir={() => onAbrir(ahora)}
+              />
+            ) : soloMirar ? (
               <View style={estilos.soloMirar} testID="aviso-solo-mirar">
                 <Icono nombre="ojo" color={colores.textoSecundario} tam={26} />
                 <Texto style={[estilos.subTexto, { fontSize: 18 * escala }]}>
@@ -523,11 +640,72 @@ function BloqueAhora({
               tam={tamPicto * 0.8}
             />
             <Texto style={[estilos.ahoraTitulo, { fontSize: 40 * escala }]}>
-              {bloques.diaTerminado ? "¡Has terminado todo por hoy!" : finDelDia}
+              {bloques.diaTerminado && !adulto ? "¡Has terminado todo por hoy!" : finDelDia}
             </Texto>
           </View>
         )}
       </Animated.View>
+    </View>
+  );
+}
+
+/**
+ * Pantallas 39 y 40: en «Ahora», si el adulto puede personalizar la tarea o solo mirarla, y
+ * «Abrir tarea». Quién la gestiona sale de su hora, con la regla de la base de datos (SCRUM-144):
+ * de 8:00 a 15:00 el tutor y de 15:00 a 8:00 la familia.
+ */
+function OpcionesAhoraAdulto({
+  entrada,
+  rol,
+  escala,
+  onAbrir,
+}: {
+  entrada: EntradaAgenda;
+  rol: OpcionesAdultoAgenda["rol"];
+  escala: number;
+  onAbrir: () => void;
+}) {
+  const estilos = useEstilos(crearEstilos);
+  const { colores } = useApariencia();
+  const gestiona = quienGestiona(entrada);
+  const propia = gestiona === rol;
+  const permiso = propia
+    ? "Personalizar tarea del alumno"
+    : gestiona === "tutor"
+      ? "En clase · Solo lectura (gestiona tutor)"
+      : "En casa · Solo lectura (gestiona familia)";
+  return (
+    <View style={estilos.opcionesAdulto}>
+      <View
+        testID="pildora-permiso-ahora"
+        style={[estilos.pildora, propia ? estilos.pildoraPropia : estilos.pildoraAjena]}
+      >
+        <Texto
+          style={[
+            estilos.textoPildora,
+            { fontSize: 15 * escala, color: propia ? colores.primario : colores.aviso },
+          ]}
+        >
+          {permiso}
+        </Texto>
+      </View>
+      <Pressable
+        testID="btn-abrir-tarea"
+        accessibilityRole="button"
+        accessibilityLabel={`Abrir tarea ${entrada.tarea.titulo}`}
+        onPress={onAbrir}
+        style={({ pressed }) => [estilos.botonAbrir, pressed && estilos.pulsado]}
+      >
+        <Icono nombre={propia ? "lapiz" : "ojo"} color={colores.textoSobrePrimario} tam={24} />
+        <Texto
+          style={[
+            estilos.textoBotonAbrir,
+            { fontSize: 20 * escala, color: colores.textoSobrePrimario },
+          ]}
+        >
+          Abrir tarea
+        </Texto>
+      </Pressable>
     </View>
   );
 }
@@ -633,4 +811,40 @@ const crearEstilos = (c: Paleta) =>
       backgroundColor: c.superficie,
     },
     textoBotonPasos: { fontWeight: "700", color: c.primario },
+    // Pantallas 39 y 40
+    listaScroll: { gap: 12, paddingBottom: 4, paddingRight: 4 },
+    botonPie: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: c.borde,
+      backgroundColor: c.superficie,
+    },
+    botonPiePrimario: { backgroundColor: c.primario, borderColor: c.primario },
+    textoBotonPie: { fontSize: 16, fontWeight: "700", color: c.texto, textAlign: "center" },
+    opcionesAdulto: { alignItems: "center", gap: 14 },
+    pildora: {
+      paddingVertical: 6,
+      paddingHorizontal: 14,
+      borderRadius: 999,
+      borderWidth: 2,
+    },
+    pildoraPropia: { backgroundColor: c.superficie, borderColor: c.primario },
+    pildoraAjena: { backgroundColor: c.resalteSuave, borderColor: c.aviso },
+    textoPildora: { fontWeight: "700", textAlign: "center" },
+    botonAbrir: {
+      minHeight: 60,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: 28,
+      borderRadius: 16,
+      backgroundColor: c.primario,
+    },
+    textoBotonAbrir: { fontWeight: "700" },
   });

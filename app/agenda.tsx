@@ -23,8 +23,11 @@
 // «Semana» en Preferencias 24 / Permisos 26d) o con esa preferencia, primero se ve la semana (06b).
 // «Ver hoy», «Adelante» o tocar un día abren la agenda de ese día (06), y en la 06 un único botón
 // «Ver semana» vuelve a la 06b. Con «Hoy» no hay semana ni «Ver semana».
+// Pantallas 39 (tutor) y 40 (familia), SCRUM-305: con ?estudiante=<id>, el tutor o la familia ven la
+// misma agenda con sus opciones, como en los bocetos: «Agenda de <alumno>», «Ver semana» siempre,
+// su chip y «Salir»; el lugar de cada tarea, «Progreso e historial» y, la familia, «Nueva tarea».
 import { useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -46,6 +49,8 @@ import {
 } from "../src/componentes/agenda-semanal";
 import { useFormatosPermitidos } from "../src/componentes/permisos-alumno";
 import { repositorioAgendaSupabase } from "../src/servicios/agendaService";
+import { obtenerAlumno, repositorioAgendaAdulto } from "../src/servicios/agendaAdultoService";
+import { UsuarioYSalir } from "../src/pantalla/UsuarioYSalir";
 import { TAREAS_VISIBLES, usePreferenciasOpcional } from "../src/preferencias";
 import { useSesionOpcional } from "../src/sesion";
 import { activarAlumnoDemo } from "../src/pantalla/useBotonesAlumno";
@@ -62,6 +67,16 @@ const PANEL_DE: Partial<Record<UserRole, Href>> = {
   familiar: "/familiar/resumen",
   admin: "/admin",
 };
+
+/** Pantallas 39 y 40: qué opciones de la agenda ve cada adulto. */
+const VISTA_ADULTO: Partial<Record<UserRole, "tutor" | "familia">> = {
+  tutor_docente: "tutor",
+  especialista: "tutor",
+  familiar: "familia",
+};
+
+/** Desde este ancho, el chip de los adultos lleva también el nombre (en la tableta, solo iniciales). */
+const ANCHO_CHIP_COMPLETO = 1200;
 
 /**
  * Adónde lleva «Atrás» a un adulto si no hay pantalla anterior. El tutor que mira la agenda de un
@@ -99,9 +114,24 @@ export default function PantallaAgenda() {
   // T-06.4: sin barras de scroll ni elementos de distracción mientras la agenda está abierta.
   useModoSinDistracciones();
 
+  // Permisos según quién mira la agenda (sin sesión de adulto, es el alumno).
+  const valorSesion = useSesionOpcional();
+  const sesion = valorSesion?.sesion;
+  const rol = sesion?.user.role ?? "estudiante";
+  const esAlumno = rol === "estudiante";
+  const soloMirar = rol === "familiar";
+  // Pantallas 39 y 40: el tutor o la familia mirando la agenda de un alumno de la base.
+  const rolAdulto = estudiante ? VISTA_ADULTO[rol] : undefined;
+  const { width: anchoVentana } = useWindowDimensions();
+
   const { repo, estudianteId, tutorDemo } = useMemo(() => {
     if (estudiante) {
-      return { repo: repositorioAgendaSupabase, estudianteId: estudiante, tutorDemo: null };
+      return {
+        // Los adultos ven además dónde se hace cada tarea («9:00 · Clase»).
+        repo: rolAdulto ? repositorioAgendaAdulto : repositorioAgendaSupabase,
+        estudianteId: estudiante,
+        tutorDemo: null,
+      };
     }
     const datos = avisoPrueba
       ? agendaDemoAviso(hoyISO())
@@ -114,7 +144,7 @@ export default function PantallaAgenda() {
             : agendaDemoSemana(hoyISO());
     const demo = crearRepositorioMemoria(datos);
     return { repo: demo.repo, estudianteId: ESTUDIANTE_DEMO, tutorDemo: demo.tutor };
-  }, [estudiante, avisoPrueba, pendiente, planb]);
+  }, [estudiante, rolAdulto, avisoPrueba, pendiente, planb]);
 
   // Demo: desde la consola del navegador se puede hacer de tutor, p. ej. __tutorDemo.bloquear("e3").
   useEffect(() => {
@@ -124,7 +154,10 @@ export default function PantallaAgenda() {
   const { colores } = useApariencia();
   const router = useRouter();
   const prefs = usePreferenciasOpcional();
-  const tareasVisibles = TAREAS_VISIBLES[prefs?.preferencias.tareasVisibles ?? "tres"].maximo;
+  // Los adultos ven todas las tareas (con scroll); el alumno, las de sus preferencias.
+  const tareasVisibles = rolAdulto
+    ? Number.POSITIVE_INFINITY
+    : TAREAS_VISIBLES[prefs?.preferencias.tareasVisibles ?? "tres"].maximo;
   const verReloj = (prefs?.preferencias.reloj ?? "si") === "si";
   const avisoPrevioHabilitado = (prefs?.preferencias.avisoPrevio ?? "si") === "si";
   const preferenciasAvisoEfectivas = useMemo<PreferenciasAviso>(
@@ -132,11 +165,6 @@ export default function PantallaAgenda() {
     [avisoPrevioHabilitado, preferenciasAviso],
   );
 
-  // Permisos según quién mira la agenda (sin sesión de adulto, es el alumno).
-  const sesion = useSesionOpcional()?.sesion;
-  const rol = sesion?.user.role ?? "estudiante";
-  const esAlumno = rol === "estudiante";
-  const soloMirar = rol === "familiar";
   // Lo que el tutor deja ver al alumno en sus tareas (pantalla 26d). A los adultos, todo.
   const formatosPermitidos = useFormatosPermitidos(esAlumno ? estudiante : null);
   // Arriba a la derecha en 08, 08b, 10 y 10b: de quién es la agenda (solo en la del alumno).
@@ -148,12 +176,28 @@ export default function PantallaAgenda() {
         ? ""
         : NOMBRE_ALUMNO_DEMO;
 
-  // MOD HU-17: semana (06b) si llega ?vista=semanal o si así está en Preferencias.
-  const conSemana = vista === "semanal" || prefs?.preferencias.vistaAgenda === "semanal";
+  // Pantallas 39 y 40: nombre del alumno para «Agenda de Alejandro».
+  const [nombreAgenda, setNombreAgenda] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rolAdulto || !estudiante) return;
+    let vigente = true;
+    void obtenerAlumno(estudiante).then((r) => {
+      if (vigente && r.estado === "ok" && r.datos[0]) setNombreAgenda(r.datos[0].nombre);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [rolAdulto, estudiante]);
+
+  // MOD HU-17: semana (06b) si llega ?vista=semanal o si así está en las Preferencias del alumno.
+  const conSemana =
+    vista === "semanal" || (!rolAdulto && prefs?.preferencias.vistaAgenda === "semanal");
+  // Los adultos tienen siempre «Ver semana» (bocetos 39 y 40).
+  const semanaDisponible = conSemana || Boolean(rolAdulto);
   const hoy = hoyISO();
   // Día abierto en la 06; null = se está viendo la semana (06b).
   const [diaAbierto, setDiaAbierto] = useState<string | null>(() => (conSemana ? null : hoy));
-  const dia = conSemana ? diaAbierto : hoy;
+  const dia = semanaDisponible ? diaAbierto : hoy;
 
   if (dia === null) {
     return (
@@ -189,17 +233,61 @@ export default function PantallaAgenda() {
         // El alumno entra directo a su tarea empezada; los adultos ven la agenda entera.
         abrirTareaEnCurso={esAlumno && esHoy}
         formatosPermitidos={formatosPermitidos}
+        adulto={
+          rolAdulto && estudiante
+            ? {
+                rol: rolAdulto,
+                alProgreso: () =>
+                  router.push(`/progreso?estudiante=${encodeURIComponent(estudiante)}` as Href),
+                // La familia pone sus tareas desde su biblioteca (31 en su panel).
+                alNuevaTarea:
+                  rolAdulto === "familia"
+                    ? () => router.push("/familiar/resumen?vista=31" as Href)
+                    : undefined,
+              }
+            : undefined
+        }
         marco={{
-          titulo: esAlumno ? "Mi agenda" : "Agenda del alumno",
+          titulo: rolAdulto
+            ? nombreAgenda
+              ? `Agenda de ${nombreAgenda}`
+              : "Agenda del alumno"
+            : esAlumno
+              ? "Mi agenda"
+              : "Agenda del alumno",
           simbolo: <PictogramaInterfaz nombre="agenda" etiqueta="agenda" tam={44} />,
           derecha: (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Texto style={{ fontSize: 20, fontWeight: "700", color: colores.textoSecundario }}>
+              <Texto
+                style={{
+                  fontSize: rolAdulto ? 16 : 20,
+                  fontWeight: "700",
+                  color: colores.textoSecundario,
+                }}
+              >
                 {fechaDeHoy(aFecha(dia))}
               </Texto>
-              {conSemana ? <BotonVerSemana onPress={() => setDiaAbierto(null)} /> : null}
+              {semanaDisponible ? <BotonVerSemana onPress={() => setDiaAbierto(null)} /> : null}
+              {rolAdulto && sesion ? (
+                <UsuarioYSalir
+                  nombreUsuario={sesion.user.fullName}
+                  alCerrarSesion={() => {
+                    void (async () => {
+                      await valorSesion?.cerrarSesion();
+                      router.replace("/login");
+                    })();
+                  }}
+                  idChip="chip-usuario-agenda"
+                  idSalir="boton-salir-agenda"
+                  // En la tableta (1024) no cabrían el título, la fecha, «Ver semana», el nombre y
+                  // «Salir»: el chip se queda con las iniciales.
+                  compacto={anchoVentana < ANCHO_CHIP_COMPLETO}
+                />
+              ) : null}
             </View>
           ),
+          // Sin «Preferencias» abajo para los adultos, como en los bocetos 39 y 40.
+          sinAccesibilidad: Boolean(rolAdulto),
           // El alumno no sale de su agenda por error; los adultos vuelven a su panel.
           alAtras: esAlumno
             ? null

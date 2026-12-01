@@ -59,7 +59,15 @@ export interface Tarea {
   pasos?: PasoTarea[] | null;
   /** HU-10: formatos que el profesor deja elegir al alumno en 07. Si falta, los 5. */
   formatos_permitidos?: FormatoPaso[] | null;
+  /**
+   * Pantallas 39 y 40 (SCRUM-305): dónde se hace la tarea, para las tarjetas que ven los adultos
+   * («9:00 · Clase»). Solo lo trae la agenda de los adultos; la del alumno no lo enseña.
+   */
+  lugar?: LugarTarea | null;
 }
+
+/** Dónde se hace una tarea: en clase, como tarea del centro (reprografía, comedor...) o en casa. */
+export type LugarTarea = "clase" | "centro" | "casa";
 
 export interface EntradaAgenda {
   id: string;

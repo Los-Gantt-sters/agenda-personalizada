@@ -10,6 +10,7 @@ import { useApariencia, useEstilos } from "../ui/apariencia";
 import { Icono, type NombreIcono } from "../ui/Icono";
 import { Texto } from "../ui/Texto";
 import { Pantalla } from "./Pantalla";
+import { UsuarioYSalir, inicialesDe } from "./UsuarioYSalir";
 
 export interface AccesoPanel {
   id?: string;
@@ -25,15 +26,7 @@ export interface AccesoPanel {
   alPulsar: () => void;
 }
 
-/** Iniciales del nombre y el primer apellido: «Pablo Ruiz Alarcón» → «PR»; «Ana» → «A». */
-export function inicialesDe(nombre: string): string {
-  return nombre
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("");
-}
+export { inicialesDe };
 
 export interface PanelAdultoProps {
   /** Nombre de la pantalla en la cabecera («Panel de control · Tutor» o «Panel de control · Familia»). */
@@ -76,26 +69,15 @@ export function PanelAdulto({
   const dosColumnas = width >= 700 || width === 0;
 
   const derecha = (
-    <View style={e.cabeceraDerecha}>
-      {nombreUsuario ? (
-        <View style={e.chipUsuario} testID="chip-usuario-panel-adulto">
-          <View style={e.avatarUsuario}>
-            <Texto style={e.avatarTexto}>{inicialesUsuario ?? inicialesDe(nombreUsuario)}</Texto>
-          </View>
-          <Texto style={e.nombreUsuarioTexto}>{nombreUsuario}</Texto>
-        </View>
-      ) : null}
-      <TouchableOpacity
-        testID="boton-salir-panel-adulto"
-        style={e.salir}
-        onPress={alCerrarSesion}
-        accessibilityRole="button"
-        accessibilityLabel={etiquetaCerrarSesion}
-      >
-        <Icono nombre="salir" color={colores.texto} tam={18} />
-        <Texto style={e.salirTexto}>{textoCerrarSesion}</Texto>
-      </TouchableOpacity>
-    </View>
+    <UsuarioYSalir
+      nombreUsuario={nombreUsuario}
+      inicialesUsuario={inicialesUsuario}
+      alCerrarSesion={alCerrarSesion}
+      etiquetaCerrarSesion={etiquetaCerrarSesion}
+      textoCerrarSesion={textoCerrarSesion}
+      idChip="chip-usuario-panel-adulto"
+      idSalir="boton-salir-panel-adulto"
+    />
   );
 
   return (
@@ -253,56 +235,5 @@ const crearEstilos = (c: Paleta) =>
     },
     textoPildoraInsigniaAlerta: {
       color: c.peligro,
-    },
-    cabeceraDerecha: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-    },
-    chipUsuario: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      height: 46,
-      paddingLeft: 5,
-      paddingRight: 14,
-      borderRadius: 23,
-      borderWidth: 1,
-      borderColor: c.borde,
-      backgroundColor: c.superficie,
-    },
-    avatarUsuario: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.superficieDestacada,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarTexto: {
-      fontSize: 13,
-      fontWeight: "700",
-      color: c.primario,
-    },
-    nombreUsuarioTexto: {
-      fontSize: 15,
-      fontWeight: "700",
-      color: c.texto,
-    },
-    salir: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      minHeight: 44,
-      paddingHorizontal: 12,
-      borderRadius: 12,
-      borderWidth: 2,
-      borderColor: c.borde,
-      backgroundColor: c.superficie,
-    },
-    salirTexto: {
-      fontSize: 15,
-      fontWeight: "700",
-      color: c.texto,
     },
   });

@@ -39,7 +39,8 @@ export type NombreIcono =
   | "arriba"
   | "siguiente"
   | "repetir"
-  | "retomar";
+  | "retomar"
+  | "lapiz";
 
 const TRAZOS: Record<NombreIcono, React.ReactNode> = {
   llave: (
@@ -181,6 +182,7 @@ const TRAZOS: Record<NombreIcono, React.ReactNode> = {
   cubiertos: <Path d="M5 3v7a3 3 0 006 0V3M8 3v18M16 3v18M16 3c2.5 1 3 4 3 7h-3" />,
   mas: <Path d="M12 5v14M5 12h14" />,
   grafica: <Path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  lapiz: <Path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />,
   abajo: <Path d="M6 9l6 6 6-6" />,
   arriba: <Path d="M6 15l6-6 6 6" />,
   siguiente: <Path d="M9 5l7 7-7 7" />,

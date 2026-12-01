@@ -34,7 +34,7 @@ interface FilaAula {
   alumnos: { id: string; activo: boolean | null }[] | null;
 }
 
-interface FilaAlumno {
+export interface FilaAlumno {
   id: string;
   nombre: string | null;
   apellidos: string | null;

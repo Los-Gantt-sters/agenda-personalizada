@@ -5,3 +5,5 @@ export { ALTO_BOTON_BARRA, Pantalla } from "./Pantalla";
 export type { PantallaProps } from "./Pantalla";
 export { PanelAdulto, inicialesDe } from "./PanelAdulto";
 export type { AccesoPanel } from "./PanelAdulto";
+export { UsuarioYSalir } from "./UsuarioYSalir";
+export type { UsuarioYSalirProps } from "./UsuarioYSalir";
