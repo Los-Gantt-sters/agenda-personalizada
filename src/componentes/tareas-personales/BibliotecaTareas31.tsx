@@ -42,6 +42,10 @@ export interface BibliotecaTareas31Props {
   alCrearNuevaTarea?: () => void;
   /** Se invoca al pulsar «Editar» en una tarjeta (-> Pantalla 28). */
   alEditarTarea?: (tarea: TareaBiblioteca31) => void;
+  /** Se invoca al pulsar «Eliminar» en una tarjeta. */
+  alEliminarTarea?: (tarea: TareaBiblioteca31) => void;
+  /** Mensaje de error opcional (por ejemplo si falla la carga o el borrado en Supabase). */
+  avisoError?: string | null;
   /** Se invoca al pulsar el botón inferior «Asignar» (-> Pantalla 28b). */
   alAsignar?: (tarea: TareaBiblioteca31 | null) => void;
   /** Se invoca al cambiar la tarea seleccionada. */
@@ -65,6 +69,8 @@ export function BibliotecaTareas31({
   tareaSeleccionadaInicialId,
   alCrearNuevaTarea,
   alEditarTarea,
+  alEliminarTarea,
+  avisoError = null,
   alAsignar,
   alSeleccionarTarea,
   alAtras = null,
@@ -187,6 +193,12 @@ export function BibliotecaTareas31({
           </Pressable>
         </View>
 
+        {avisoError ? (
+          <View style={estilos.avisoError} testID="aviso-error-31">
+            <Texto style={estilos.textoAvisoError}>{avisoError}</Texto>
+          </View>
+        ) : null}
+
         {/* Rejilla de 2 columnas con las tareas del rol activo */}
         <View style={estilos.rejilla} testID="rejilla-tareas-31">
           {tareasVisibles.map((tarea) => {
@@ -229,19 +241,33 @@ export function BibliotecaTareas31({
                   <Texto style={estilos.subtituloTarea}>{tarea.subtitulo}</Texto>
                 </View>
 
-                <Pressable
-                  testID={`btn-31-editar-${tarea.id}`}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Editar ${tarea.titulo}`}
-                  onPress={() => {
-                    manejarSeleccion(tarea);
-                    alEditarTarea?.(tarea);
-                  }}
-                  style={({ pressed }) => [estilos.botonEditar, pressed && estilos.pulsado]}
-                >
-                  <Icono nombre="lista" tam={16} color={colores.texto} />
-                  <Texto style={estilos.textoBotonEditar}>Editar</Texto>
-                </Pressable>
+                <View style={estilos.accionesTarjeta}>
+                  <Pressable
+                    testID={`btn-31-editar-${tarea.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Editar ${tarea.titulo}`}
+                    onPress={() => {
+                      manejarSeleccion(tarea);
+                      alEditarTarea?.(tarea);
+                    }}
+                    style={({ pressed }) => [estilos.botonEditar, pressed && estilos.pulsado]}
+                  >
+                    <Icono nombre="lista" tam={16} color={colores.texto} />
+                    <Texto style={estilos.textoBotonEditar}>Editar</Texto>
+                  </Pressable>
+                  {alEliminarTarea ? (
+                    <Pressable
+                      testID={`btn-31-eliminar-${tarea.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Eliminar ${tarea.titulo}`}
+                      onPress={() => alEliminarTarea(tarea)}
+                      style={({ pressed }) => [estilos.botonEliminar, pressed && estilos.pulsado]}
+                    >
+                      <Icono nombre="cerrar" tam={16} color={colores.peligro} />
+                      <Texto style={estilos.textoBotonEliminar}>Eliminar</Texto>
+                    </Pressable>
+                  ) : null}
+                </View>
               </Pressable>
             );
           })}
@@ -445,6 +471,41 @@ const crearEstilos = (c: Paleta) =>
       fontSize: 14,
       fontWeight: "700",
       color: c.texto,
+    },
+    accionesTarjeta: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    botonEliminar: {
+      minHeight: 38,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: FORMA.radioPequeno,
+      backgroundColor: c.fondo,
+      borderWidth: 1,
+      borderColor: c.peligro,
+    },
+    textoBotonEliminar: {
+      fontSize: 14,
+      fontWeight: "700",
+      color: c.peligro,
+    },
+    avisoError: {
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: FORMA.radioPequeno,
+      backgroundColor: c.superficie,
+      borderWidth: 1,
+      borderColor: c.peligro,
+    },
+    textoAvisoError: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: c.peligro,
     },
     pulsado: {
       backgroundColor: c.superficieDestacada,

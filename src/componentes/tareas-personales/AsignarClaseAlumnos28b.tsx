@@ -112,6 +112,8 @@ export interface AsignarClaseAlumnos28bProps {
   clases?: ClaseAsignacion28b[];
   /** Lista de alumnos de la clase (todos marcados por defecto). */
   alumnos?: AlumnoAsignacion28b[];
+  /** Mapa opcional de alumnos por ID de clase cuando los datos vienen de Supabase. */
+  alumnosPorClase?: Record<string, AlumnoAsignacion28b[]>;
   /** Clase seleccionada inicialmente (`"tri"` por defecto). */
   claseInicialId?: string;
   /** Se invoca al pulsar el botón inferior «Horario» (-> Pantalla 28c). */
@@ -134,6 +136,7 @@ export function AsignarClaseAlumnos28b({
   pictogramaTareaId = 2443,
   clases = CLASES_ASIGNACION_28B,
   alumnos = ALUMNOS_ASIGNACION_28B,
+  alumnosPorClase,
   claseInicialId = "tri",
   alContinuarHorario,
   alAtras = null,
@@ -142,41 +145,68 @@ export function AsignarClaseAlumnos28b({
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
 
-  const todosLosIdsAlumnos = useMemo(() => alumnos.map((a) => a.id), [alumnos]);
-
   const [claseActivaId, setClaseActivaId] = useState<string>(claseInicialId);
   const [todasLasClases, setTodasLasClases] = useState<boolean>(false);
-  // Por especificación de 28b.html: TODOS los alumnos vienen marcados por defecto
-  const [alumnosMarcadosIds, setAlumnosMarcadosIds] = useState<string[]>(todosLosIdsAlumnos);
 
   const claseActiva = useMemo(
     () => clases.find((c) => c.id === claseActivaId) ?? clases[0],
     [clases, claseActivaId],
+  );
+  const idClaseEfectiva = claseActiva?.id ?? claseActivaId;
+
+  const alumnosVisibles = useMemo(() => {
+    if (!alumnosPorClase) return alumnos;
+    if (todasLasClases) {
+      const vistos = new Map<string, AlumnoAsignacion28b>();
+      for (const lista of Object.values(alumnosPorClase)) {
+        for (const a of lista) {
+          if (!vistos.has(a.id)) vistos.set(a.id, a);
+        }
+      }
+      const unicos = Array.from(vistos.values());
+      return unicos.length > 0 ? unicos : alumnos;
+    }
+    return alumnosPorClase[idClaseEfectiva] ?? alumnos;
+  }, [alumnosPorClase, todasLasClases, idClaseEfectiva, alumnos]);
+
+  const todosLosIdsAlumnos = useMemo(() => alumnosVisibles.map((a) => a.id), [alumnosVisibles]);
+
+  // Por especificación de 28b.html: TODOS los alumnos vienen marcados por defecto (`null` = todos)
+  const [alumnosMarcadosState, setAlumnosMarcadosState] = useState<string[] | null>(null);
+  const alumnosMarcadosIds = useMemo(
+    () =>
+      alumnosMarcadosState === null
+        ? todosLosIdsAlumnos
+        : alumnosMarcadosState.filter((id) => todosLosIdsAlumnos.includes(id)),
+    [alumnosMarcadosState, todosLosIdsAlumnos],
   );
 
   // Al seleccionar una clase se marcan automáticamente todos sus alumnos por defecto
   const manejarSeleccionClase = (idClase: string) => {
     setClaseActivaId(idClase);
     setTodasLasClases(false);
-    setAlumnosMarcadosIds(todosLosIdsAlumnos);
+    setAlumnosMarcadosState(null);
   };
 
   const manejarTodasLasClases = () => {
     setTodasLasClases(true);
-    setAlumnosMarcadosIds(todosLosIdsAlumnos);
+    setAlumnosMarcadosState(null);
   };
 
   const manejarMarcarTodos = () => {
-    setAlumnosMarcadosIds(todosLosIdsAlumnos);
+    setAlumnosMarcadosState(null);
   };
 
   const alternarAlumno = (alumnoId: string) => {
-    setAlumnosMarcadosIds((prev) =>
-      prev.includes(alumnoId) ? prev.filter((id) => id !== alumnoId) : [...prev, alumnoId],
-    );
+    setAlumnosMarcadosState((prev) => {
+      const actual = prev === null ? todosLosIdsAlumnos : prev;
+      return actual.includes(alumnoId)
+        ? actual.filter((id) => id !== alumnoId)
+        : [...actual, alumnoId];
+    });
   };
 
-  const estanTodosMarcados = alumnosMarcadosIds.length === alumnos.length;
+  const estanTodosMarcados = alumnosMarcadosIds.length === alumnosVisibles.length;
   const textoClases = todasLasClases ? `${clases.length} clases` : "1 clase";
   const textoAlumnos = `${alumnosMarcadosIds.length} ${
     alumnosMarcadosIds.length === 1 ? "alumno" : "alumnos"
@@ -315,7 +345,7 @@ export function AsignarClaseAlumnos28b({
           </View>
 
           <View style={estilos.rejillaOpciones} testID="rejilla-alumnos-28b">
-            {alumnos.map((alumno) => {
+            {alumnosVisibles.map((alumno) => {
               const marcado = alumnosMarcadosIds.includes(alumno.id);
               const subtituloAlumno = `${claseActiva.nombre} · ${
                 marcado ? "Marcado" : "Sin marcar"

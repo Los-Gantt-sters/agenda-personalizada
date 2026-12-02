@@ -15,6 +15,7 @@ import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { PanelInicioFamilia34 } from "../../src/componentes/paneles-inicio";
 import { FlujoTareasPersonales } from "../../src/componentes/tareas-personales";
 import { inicialesDe } from "../../src/pantalla";
+import { supabaseConfigurado } from "../../src/lib/supabaseClient";
 import { obtenerAlumnosDeFamilia } from "../../src/servicios/agendaAdultoService";
 import { useSesion } from "../../src/sesion";
 import type { Estudiante } from "../../src/tipos/estudiante";
@@ -59,6 +60,8 @@ export default function FamiliarResumenScreen() {
         <FlujoTareasPersonales
           rol="familia"
           nombreUsuario={nombreFamilia}
+          usarBaseDeDatos={!sinBase && supabaseConfigurado && Boolean(familiarId)}
+          usuarioId={familiarId ?? null}
           alVolverPanel={() => setVistaActiva("34")}
           alCerrarSesion={handleLogout}
         />
@@ -83,7 +86,14 @@ export default function FamiliarResumenScreen() {
           } else if (destino === "31") {
             setVistaActiva(destino);
           } else if (destino === "16") {
-            router.push("/preferencias");
+            if (alumno) {
+              router.push({
+                pathname: "/preferencias",
+                params: { alumnoId: alumno.id, nombre: alumno.nombre },
+              });
+            } else {
+              router.push("/preferencias");
+            }
           } else if (destino === "51") {
             router.push("/biblioteca-pictogramas");
           } else if (destino === "43") {
