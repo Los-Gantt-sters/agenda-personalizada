@@ -8,3 +8,5 @@ export * from "./datosAlertasSos";
 export * from "./PantallaAlertasSos47";
 export * from "./BotonAuxilioUnToque";
 export * from "./FlujoAlertasSosTutor";
+export * from "./VentanaAvisoSos";
+export * from "./VigilanteAlertasSosTutor";

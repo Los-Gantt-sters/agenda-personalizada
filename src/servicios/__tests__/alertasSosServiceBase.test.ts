@@ -10,6 +10,7 @@ import {
   conectarAlertasSosSupabase,
   marcarAlertaSosAtendida,
   obtenerAlertasSosActivas,
+  suscribirAlertasSosNuevas,
 } from "../alertasSosService";
 import * as servicioSonidos from "../sonidos";
 
@@ -26,12 +27,20 @@ interface Actualizacion {
 }
 
 const mockFrom = jest.fn();
+/** Lo que haría Supabase Realtime al cambiar la tabla: volver a leer los avisos. */
+let mockCambioEnLaTabla: () => void = () => {};
 jest.mock("../../lib/supabaseClient", () => ({
   supabaseConfigurado: true,
   supabase: {
     from: (...args: unknown[]) => mockFrom(...args),
     channel: () => {
-      const canal = { on: () => canal, subscribe: () => canal };
+      const canal = {
+        on: (_evento: string, _filtro: unknown, alCambiar: () => void) => {
+          mockCambioEnLaTabla = alCambiar;
+          return canal;
+        },
+        subscribe: () => canal,
+      };
       return canal;
     },
     removeChannel: jest.fn(),
@@ -162,6 +171,41 @@ describe("alertasSosService con la base de datos", () => {
     await esperar();
 
     expect(obtenerAlertasSosActivas()[0].atendida).toBe(false);
+  });
+
+  it("avisa de las alertas que llegan después de conectarse, no de las que ya había", async () => {
+    const nuevas: string[][] = [];
+    const dejarDeEscuchar = suscribirAlertasSosNuevas((lista) =>
+      nuevas.push(lista.map((a) => a.nombreAlumno)),
+    );
+    desconectar = conectarAlertasSosSupabase(TUTOR);
+    await esperar();
+    expect(nuevas).toEqual([]);
+
+    filas = [
+      {
+        ...filaElena(false),
+        id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1",
+        necesidad: "agua",
+        urgencia: false,
+        alumnos: {
+          id: "e1",
+          nombre: "Mario",
+          apellidos: null,
+          aulas: { nombre: "Aula Triángulo" },
+        },
+      },
+      filaElena(false),
+    ];
+    mockCambioEnLaTabla();
+    await esperar();
+    expect(nuevas).toEqual([["Mario"]]);
+
+    // Volver a leer lo mismo no avisa otra vez
+    mockCambioEnLaTabla();
+    await esperar();
+    expect(nuevas).toEqual([["Mario"]]);
+    dejarDeEscuchar();
   });
 
   it("al desconectarse no deja los avisos de este tutor para el siguiente", async () => {
