@@ -104,7 +104,7 @@ describe("ProveedorNecesidades", () => {
     expect(screen.getByTestId("ultima-necesidad", oculto)).toHaveTextContent("bano");
     expect(screen.getByText("Solicitud enviada")).toBeTruthy();
 
-    await user.press(screen.getByTestId("btn-cerrar-necesidades"));
+    await user.press(screen.getByTestId("btn-vale-confirmacion"));
     expect(screen.queryByTestId("modal-necesidades-abierto", oculto)).toBeNull();
     // Al volver, la pantalla de debajo sigue ahí y se puede leer otra vez.
     expect(screen.getByText("Pantalla Principal")).toBeTruthy();
@@ -133,7 +133,7 @@ describe("ProveedorNecesidades", () => {
     expect(onSolicitarAyuda).toHaveBeenCalledWith(CASA);
     expect(onSolicitarNecesidad).not.toHaveBeenCalled();
 
-    await user.press(screen.getByTestId("btn-cerrar-necesidades"));
+    await user.press(screen.getByTestId("btn-vale-confirmacion"));
     await user.press(screen.getByRole("button", { name: /necesito ayuda/i }));
     await user.press(screen.getByTestId("opcion-necesidad-urgencia"));
     expect(onSolicitarAyuda).toHaveBeenLastCalledWith("urgencia");

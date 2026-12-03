@@ -8,8 +8,9 @@
 // - Salen las 1-3 ayudas que el adulto eligió en la 26 (de ARASAAC o de Mi biblioteca), cada una
 //   con su imagen y su texto guardados, y debajo «Urgencia» siempre, a todo lo ancho.
 // - Baño, agua y descanso llevan los textos del boceto 14 («Quiero ir al baño»...).
-// - Al pedir algo, la 14b solo enseña un tick verde grande y «Solicitud enviada»; «Adelante» queda
-//   apagado y se vuelve con «Atrás».
+// - Al pedir algo, la 14b solo enseña un tick verde grande y «Solicitud enviada».
+// SCRUM-301: en la 14b se sale con «Adelante» (en verde), que es lo intuitivo una vez enviado el
+//   aviso; «Atrás» queda apagado.
 import React, { useState } from "react";
 import { Image, Platform, StyleSheet, TouchableOpacity, View } from "react-native";
 
@@ -67,9 +68,11 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
           <PictogramaInterfaz nombre="ayuda" etiqueta="Ayuda" tam={44} />
         )
       }
-      atras={alCerrar}
+      atras={enviada ? null : alCerrar}
       etiquetaAtras={enviada ? "Atrás" : "Atrás: volver sin avisar"}
-      adelante={null}
+      adelante={enviada ? alCerrar : null}
+      etiquetaAdelante={enviada ? "Adelante: seguir" : undefined}
+      adelanteVerde={enviada}
       idTitulo="titulo-necesidades"
       idAtras="btn-cerrar-necesidades"
       idAdelante="btn-vale-confirmacion"
