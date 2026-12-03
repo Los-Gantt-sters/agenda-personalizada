@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabaseClient";
+import { subirMultimedia } from "../pasosService";
 import {
   calcularHoraFinSql,
   eliminarTareaDeBiblioteca,
@@ -7,6 +8,10 @@ import {
   listarTareasBiblioteca,
   programarAsignacionesEnSupabase,
 } from "../tareasBibliotecaService";
+
+jest.mock("../pasosService", () => ({
+  subirMultimedia: jest.fn(),
+}));
 
 type Respuesta = { data: unknown; error: unknown };
 
@@ -20,7 +25,17 @@ function mockSiguienteRespuesta(): Respuesta {
 
 function mockConsulta() {
   const consulta: Record<string, unknown> = {};
-  for (const metodo of ["select", "insert", "update", "delete", "eq", "in", "order", "single"]) {
+  for (const metodo of [
+    "select",
+    "insert",
+    "update",
+    "delete",
+    "eq",
+    "in",
+    "order",
+    "limit",
+    "single",
+  ]) {
     consulta[metodo] = (...args: unknown[]) => {
       mockLlamadas.push([metodo, args]);
       return consulta;
@@ -57,6 +72,7 @@ beforeEach(() => {
   mockLlamadas.length = 0;
   (supabase.from as jest.Mock).mockClear();
   (supabase.rpc as jest.Mock).mockClear();
+  (subirMultimedia as jest.Mock).mockReset();
 });
 
 describe("tareasBibliotecaService", () => {
@@ -176,5 +192,124 @@ describe("tareasBibliotecaService", () => {
 
     expect(res).toEqual({ estado: "ok", datos: 1 });
     expect(mockLlamadas).toContainEqual(["from", ["asignaciones"]]);
+  });
+
+  it("reintenta con alumnoRespaldoId ante error RLS 42501 y sube multimedia pendiente", async () => {
+    mockColaRespuestas.push({
+      data: null,
+      error: {
+        code: "42501",
+        message: 'new row violates row-level security policy for table "tareas"',
+      },
+    });
+    mockColaRespuestas.push({ data: { id: UUID_TAREA }, error: null }); // retry insert tareas
+    mockColaRespuestas.push({ data: [], error: null }); // rpc guardar_pasos
+
+    (subirMultimedia as jest.Mock).mockResolvedValueOnce({
+      ruta: `${UUID_TAREA}/foto/subida.jpg`,
+      url: "https://signed.example/subida.jpg",
+      tipo_mime: "image/jpeg",
+      tamano_bytes: 2048,
+    });
+
+    const archivosPendientes = new Map([
+      [
+        "nueva/foto/local.jpg",
+        {
+          tipo: "foto" as const,
+          archivo: {
+            blob: new Blob(["img"], { type: "image/jpeg" }),
+            tipoMime: "image/jpeg",
+            tamanoBytes: 2048,
+            duracionSegundos: null,
+          },
+        },
+      ],
+    ]);
+
+    const res = await guardarTareaEnBiblioteca({
+      rol: "tutor",
+      usuarioId: UUID_TUTOR,
+      alumnoRespaldoId: UUID_ALUMNO,
+      archivosPendientes,
+      tarea: {
+        id: "",
+        owner: "tutor",
+        mine: true,
+        titulo: "Escuchar música",
+        descripcion: "Con auriculares",
+        pictogramaId: 2443,
+        pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+        pasosCount: 1,
+        subtitulo: "1 paso",
+      },
+      pasos: [
+        {
+          orden: 1,
+          titulo: "Ponerse auriculares",
+          texto: "Con cuidado",
+          pictograma_id: 2443,
+          foto: { ruta: "nueva/foto/local.jpg", url: "blob:local-preview" },
+        },
+      ],
+    });
+
+    expect(res.estado).toBe("ok");
+    if (res.estado === "ok") {
+      expect(res.datos.id).toBe(UUID_TAREA);
+    }
+    expect(subirMultimedia).toHaveBeenCalledWith(
+      UUID_TAREA,
+      "foto",
+      expect.objectContaining({ tipoMime: "image/jpeg", tamanoBytes: 2048 }),
+    );
+    const llamadaGuardar = mockLlamadas.find(
+      ([fn, args]) => fn === "rpc" && args[0] === "guardar_pasos",
+    );
+    expect(llamadaGuardar).toBeTruthy();
+    const payload = (llamadaGuardar?.[1]?.[1] as { p_pasos: Record<string, unknown>[] }).p_pasos;
+    expect(payload[0].foto).toEqual({
+      ruta: `${UUID_TAREA}/foto/subida.jpg`,
+      url: null,
+      tipo_mime: "image/jpeg",
+      tamano_bytes: 2048,
+      duracion_segundos: null,
+      descripcion: null,
+    });
+  });
+
+  it("consulta vinculos_alumno_supervisor como respaldo si no se pasa alumnoRespaldoId ante RLS 42501", async () => {
+    mockColaRespuestas.push({
+      data: null,
+      error: { code: "42501", message: "row-level security policy" },
+    });
+    mockColaRespuestas.push({ data: [{ alumno_id: UUID_ALUMNO }], error: null }); // vinculos
+    mockColaRespuestas.push({ data: { id: UUID_TAREA }, error: null }); // retry insert tareas
+    mockColaRespuestas.push({ data: [], error: null }); // rpc guardar_pasos
+
+    const res = await guardarTareaEnBiblioteca({
+      rol: "tutor",
+      usuarioId: UUID_TUTOR,
+      tarea: {
+        id: "",
+        owner: "tutor",
+        mine: true,
+        titulo: "Escuchar música",
+        descripcion: "Paso único",
+        pictogramaId: 2443,
+        pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+        pasosCount: 1,
+        subtitulo: "1 paso",
+      },
+      pasos: [{ orden: 1, titulo: "Paso 1", texto: "Texto 1", pictograma_id: 2443 }],
+    });
+
+    expect(res.estado).toBe("ok");
+    expect(mockLlamadas).toContainEqual(["from", ["vinculos_alumno_supervisor"]]);
+    expect(mockLlamadas).toContainEqual(["limit", [1]]);
+    expect(mockLlamadas).toContainEqual([
+      "insert",
+      [expect.objectContaining({ alumno_id: UUID_ALUMNO, titulo: "Escuchar música" })],
+    ]);
   });
 });

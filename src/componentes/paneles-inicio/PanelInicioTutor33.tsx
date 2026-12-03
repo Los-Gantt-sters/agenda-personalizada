@@ -84,8 +84,8 @@ export function PanelInicioTutor33({
       testID: "tarjeta-tutor-33-alertas-sos",
       icono: "alerta",
       titulo: "Alertas SOS (Push)",
-      descripcion: "Borde rojo si hay push sin leer; márcalos como atendidos.",
-      etiquetaAccesible: "Alertas SOS Push: avisos de tus alumnos",
+      descripcion: "Borde rojo si hay push sin leer; activa Plan B o revisa agenda.",
+      etiquetaAccesible: "Alertas SOS Push: activa Plan B o revisa agenda",
       alertaActiva: haySosSinLeer,
       insigniaTexto: haySosSinLeer
         ? `Push · ${alertasSosSinLeer} sin leer`

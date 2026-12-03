@@ -4,13 +4,15 @@
  */
 
 import { urlImagenPictograma } from "../arasaac/urls";
-import type { PasoTarea } from "../componentes/agenda/tipos";
+import type { PasoTarea, RecursoPaso } from "../componentes/agenda/tipos";
 import type {
   PasoTareaEditor28,
   RolBibliotecaAdulto,
   TareaBiblioteca31,
 } from "../componentes/tareas-personales/datosTareasPersonales";
 import { supabase, supabaseConfigurado } from "../lib/supabaseClient";
+import type { ArchivoPreparado, TipoMultimedia } from "./compresionMultimedia";
+import { subirMultimedia } from "./pasosService";
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -184,11 +186,108 @@ export async function listarTareasBiblioteca(
   }
 }
 
+export interface ArchivoPendientePaso {
+  tipo: TipoMultimedia;
+  archivo: ArchivoPreparado;
+}
+
 export interface GuardarTareaBibliotecaParams {
   rol: RolBibliotecaAdulto;
   usuarioId?: string | null;
   tarea: TareaBiblioteca31;
   pasos: PasoTarea[];
+  alumnoRespaldoId?: string | null;
+  archivosPendientes?: ReadonlyMap<string, ArchivoPendientePaso>;
+}
+
+const SLOTS_MULTIMEDIA = ["foto", "video", "audio"] as const;
+
+function esErrorRls(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+): boolean {
+  return Boolean(
+    error && (error.code === "42501" || /row-level security/i.test(error.message ?? "")),
+  );
+}
+
+async function resolverAlumnoRespaldo(
+  rol: RolBibliotecaAdulto,
+  usuarioId?: string | null,
+  preferido?: string | null,
+): Promise<string | null> {
+  if (esUuidValido(preferido)) return preferido.trim();
+  if (!esUuidValido(usuarioId)) return null;
+
+  const consulta = supabase
+    .from("vinculos_alumno_supervisor")
+    .select("alumno_id")
+    .eq("supervisor_id", usuarioId)
+    .eq("activo", true);
+
+  const { data: vinculos } = await (
+    rol === "tutor"
+      ? consulta.in("tipo_vinculo", ["aula", "especialista_pt"])
+      : consulta.eq("tipo_vinculo", "familiar")
+  ).limit(1);
+
+  const vinculoId = (vinculos as { alumno_id?: string | null }[] | null)?.[0]?.alumno_id;
+  if (esUuidValido(vinculoId)) return vinculoId.trim();
+
+  if (rol === "tutor") {
+    const { data: aulas } = await supabase
+      .from("aulas")
+      .select("id, alumnos(id, activo)")
+      .eq("tutor_titular_id", usuarioId)
+      .limit(5);
+
+    for (const aula of (aulas ?? []) as {
+      alumnos?: { id?: string | null; activo?: boolean | null }[] | null;
+    }[]) {
+      const activo = (aula.alumnos ?? []).find((a) => a.activo !== false && esUuidValido(a.id));
+      if (activo?.id) return activo.id.trim();
+    }
+  }
+
+  return null;
+}
+
+function serializarRecursoPasoBd(
+  recurso: RecursoPaso | null | undefined,
+  tareaId: string,
+): { enviar: true; valor: Record<string, unknown> | null } | { enviar: false } {
+  if (recurso === null) {
+    return { enviar: true, valor: null };
+  }
+  if (!recurso) {
+    return { enviar: false };
+  }
+  if (recurso.ruta && recurso.ruta.startsWith(`${tareaId}/`)) {
+    return {
+      enviar: true,
+      valor: {
+        ruta: recurso.ruta,
+        url: null,
+        tipo_mime: recurso.tipo_mime ?? null,
+        tamano_bytes: recurso.tamano_bytes ?? null,
+        duracion_segundos: recurso.duracion_segundos ?? null,
+        descripcion: recurso.descripcion ?? null,
+      },
+    };
+  }
+  if (!recurso.ruta && recurso.url && /^https:\/\//i.test(recurso.url.trim())) {
+    return {
+      enviar: true,
+      valor: {
+        ruta: null,
+        url: recurso.url.trim(),
+        tipo_mime: recurso.tipo_mime ?? null,
+        tamano_bytes: recurso.tamano_bytes ?? null,
+        duracion_segundos: recurso.duracion_segundos ?? null,
+        descripcion: recurso.descripcion ?? null,
+      },
+    };
+  }
+  return { enviar: false };
 }
 
 /**
@@ -200,6 +299,8 @@ export async function guardarTareaEnBiblioteca({
   usuarioId,
   tarea,
   pasos,
+  alumnoRespaldoId,
+  archivosPendientes,
 }: GuardarTareaBibliotecaParams): Promise<ResultadoBiblioteca<TareaBiblioteca31>> {
   if (!supabaseConfigurado) return { estado: "sin-supabase" };
   try {
@@ -245,11 +346,22 @@ export async function guardarTareaEnBiblioteca({
         insercion.creado_por = usuarioId;
       }
 
-      const { data: creada, error: errorInsert } = await supabase
+      let { data: creada, error: errorInsert } = await supabase
         .from("tareas")
         .insert(insercion)
         .select("id")
         .single();
+
+      if (errorInsert && esErrorRls(errorInsert)) {
+        const respaldoId = await resolverAlumnoRespaldo(rol, usuarioId, alumnoRespaldoId);
+        if (respaldoId) {
+          ({ data: creada, error: errorInsert } = await supabase
+            .from("tareas")
+            .insert({ ...insercion, alumno_id: respaldoId })
+            .select("id")
+            .single());
+        }
+      }
 
       if (errorInsert || !creada?.id) {
         return {
@@ -260,11 +372,13 @@ export async function guardarTareaEnBiblioteca({
       tareaId = String(creada.id);
     }
 
-    const pasosPayload = pasos.map((p, idx) => {
+    const pasosPayload: Record<string, unknown>[] = [];
+    for (let idx = 0; idx < pasos.length; idx += 1) {
+      const p = pasos[idx];
       const tituloPaso = (p.titulo ?? p.texto ?? `Paso ${idx + 1}`).trim() || `Paso ${idx + 1}`;
       const textoPaso = (p.texto ?? tituloPaso).trim() || tituloPaso;
       const picUrl = urlPictogramaSegura(p.pictograma_id, p.pictograma_url);
-      return {
+      const entradaPaso: Record<string, unknown> = {
         id: esUuidValido(p.id) ? p.id : null,
         titulo: tituloPaso.slice(0, 80),
         texto: textoPaso,
@@ -273,7 +387,22 @@ export async function guardarTareaEnBiblioteca({
         pictograma_url: picUrl,
         pictograma_origen: p.pictograma_origen === "propio" ? "propio" : "arasaac",
       };
-    });
+
+      for (const slot of SLOTS_MULTIMEDIA) {
+        let recursoActual = p[slot];
+        const rutaLocal = recursoActual?.ruta;
+        if (rutaLocal && archivosPendientes?.has(rutaLocal)) {
+          const pendiente = archivosPendientes.get(rutaLocal)!;
+          recursoActual = await subirMultimedia(tareaId, pendiente.tipo, pendiente.archivo);
+        }
+        const serializado = serializarRecursoPasoBd(recursoActual, tareaId);
+        if (serializado.enviar) {
+          entradaPaso[slot] = serializado.valor;
+        }
+      }
+
+      pasosPayload.push(entradaPaso);
+    }
 
     const { error: errorPasos } = await supabase.rpc("guardar_pasos", {
       p_tarea: tareaId,

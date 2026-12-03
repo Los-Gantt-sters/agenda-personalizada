@@ -51,77 +51,6 @@ export interface PanelAdultoProps {
   testID?: string;
 }
 
-export interface CuadriculaAccesosProps {
-  /** El primero es el acceso principal y va destacado en color primario. */
-  accesos: AccesoPanel[];
-  /** Identificador de prueba de la cuadrícula. */
-  testID?: string;
-}
-
-/**
- * Cuadrícula de accesos de los adultos: dos columnas (una en pantallas estrechas), con el icono a la
- * izquierda y el primer acceso en color primario. La usan los paneles 33 y 34 y la ficha del alumno 37.
- * @param props Accesos que se muestran, en orden
- * @returns Cuadrícula de accesos
- */
-export function CuadriculaAccesos({ accesos, testID }: CuadriculaAccesosProps) {
-  const { colores } = useApariencia();
-  const e = useEstilos(crearEstilos);
-  const { width } = useWindowDimensions();
-  const dosColumnas = width >= 700 || width === 0;
-
-  return (
-    <View style={e.lista} testID={testID}>
-      {accesos.map((a, i) => {
-        const principal = i === 0;
-        const enAlerta = Boolean(a.alertaActiva);
-        const colorIcono = principal
-          ? colores.textoSobrePrimario
-          : enAlerta
-            ? colores.peligro
-            : colores.primario;
-        return (
-          <TouchableOpacity
-            key={a.id ?? a.titulo}
-            testID={a.testID}
-            style={[
-              e.acceso,
-              dosColumnas ? e.accesoMitad : null,
-              principal && e.accesoPrincipal,
-              enAlerta && e.accesoAlerta,
-            ]}
-            onPress={a.alPulsar}
-            accessibilityRole="button"
-            accessibilityLabel={a.etiquetaAccesible}
-          >
-            <Icono nombre={a.icono} color={colorIcono} tam={32} />
-            <View style={e.textos}>
-              <View style={e.filaTitulo}>
-                <Texto style={[e.accesoTitulo, principal && e.textoPrincipal]}>{a.titulo}</Texto>
-                {a.insigniaTexto ? (
-                  <View
-                    style={[e.pildoraInsignia, enAlerta && e.pildoraInsigniaAlerta]}
-                    testID={a.testID ? `${a.testID}-badge` : undefined}
-                  >
-                    <Texto
-                      style={[e.textoPildoraInsignia, enAlerta && e.textoPildoraInsigniaAlerta]}
-                    >
-                      {a.insigniaTexto}
-                    </Texto>
-                  </View>
-                ) : null}
-              </View>
-              <Texto style={[e.accesoDescripcion, principal && e.textoPrincipal]} numberOfLines={2}>
-                {a.descripcion}
-              </Texto>
-            </View>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
-
 export function PanelAdulto({
   titulo,
   saludo,
@@ -136,6 +65,8 @@ export function PanelAdulto({
 }: PanelAdultoProps) {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
+  const { width } = useWindowDimensions();
+  const dosColumnas = width >= 700 || width === 0;
 
   const derecha = (
     <UsuarioYSalir
@@ -159,7 +90,59 @@ export function PanelAdulto({
     >
       <View style={e.columna} testID={testID}>
         <Texto style={e.saludo}>{saludo}</Texto>
-        <CuadriculaAccesos accesos={accesos} />
+        <View style={e.lista}>
+          {accesos.map((a, i) => {
+            const principal = i === 0;
+            const enAlerta = Boolean(a.alertaActiva);
+            const colorIcono = principal
+              ? colores.textoSobrePrimario
+              : enAlerta
+                ? colores.peligro
+                : colores.primario;
+            return (
+              <TouchableOpacity
+                key={a.id ?? a.titulo}
+                testID={a.testID}
+                style={[
+                  e.acceso,
+                  dosColumnas ? e.accesoMitad : null,
+                  principal && e.accesoPrincipal,
+                  enAlerta && e.accesoAlerta,
+                ]}
+                onPress={a.alPulsar}
+                accessibilityRole="button"
+                accessibilityLabel={a.etiquetaAccesible}
+              >
+                <Icono nombre={a.icono} color={colorIcono} tam={32} />
+                <View style={e.textos}>
+                  <View style={e.filaTitulo}>
+                    <Texto style={[e.accesoTitulo, principal && e.textoPrincipal]}>
+                      {a.titulo}
+                    </Texto>
+                    {a.insigniaTexto ? (
+                      <View
+                        style={[e.pildoraInsignia, enAlerta && e.pildoraInsigniaAlerta]}
+                        testID={a.testID ? `${a.testID}-badge` : undefined}
+                      >
+                        <Texto
+                          style={[e.textoPildoraInsignia, enAlerta && e.textoPildoraInsigniaAlerta]}
+                        >
+                          {a.insigniaTexto}
+                        </Texto>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Texto
+                    style={[e.accesoDescripcion, principal && e.textoPrincipal]}
+                    numberOfLines={2}
+                  >
+                    {a.descripcion}
+                  </Texto>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
       </View>
     </Pantalla>
   );

@@ -10,15 +10,17 @@
  * - Pantalla 28c: Programar horario único (08:00–15:00 Tutor vs 15:00–08:00 Familia).
  */
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { urlImagenPictograma } from "../../arasaac/urls";
 import { obtenerAlumnosDeFamilia } from "../../servicios/agendaAdultoService";
 import { obtenerAlumnosDelAula, obtenerAulasDelTutor } from "../../servicios/aulasTutorService";
 import {
   eliminarTareaDeBiblioteca,
+  esUuidValido,
   guardarTareaEnBiblioteca,
   listarTareasBiblioteca,
   programarAsignacionesEnSupabase,
+  type ArchivoPendientePaso,
 } from "../../servicios/tareasBibliotecaService";
 import {
   aplicarGuardadoTarea28,
@@ -44,7 +46,7 @@ import { EditorTarea28, type DatosGeneralesTarea28 } from "./EditorTarea28";
 import { EditorPasos28s } from "../pasos/EditorPasos28s";
 import { crearRepositorioPasosMemoria } from "../pasos/repositorioPasosMemoria";
 import type { PasoTarea } from "../agenda/tipos";
-import type { RepositorioPasos } from "../../servicios/pasosService";
+import { repositorioPasosSupabase, type RepositorioPasos } from "../../servicios/pasosService";
 import { ProgramarHorario28c, type DatosGuardadoHorario28c } from "./ProgramarHorario28c";
 
 export type PantallaFlujoTareas = "31" | "28" | "28p" | "28s" | "28ok" | "28b" | "28c";
@@ -140,7 +142,45 @@ export function FlujoTareasPersonales({
 }: FlujoTareasPersonalesProps) {
   const [pantalla, setPantalla] = useState<PantallaFlujoTareas>(pantallaInicial);
   const repoMemoria = useMemo(() => crearRepositorioPasosMemoria(), []);
-  const repo = repoPasos ?? repoMemoria;
+  const archivosPendientesRef = useRef<Map<string, ArchivoPendientePaso>>(new Map());
+  const repo = useMemo<RepositorioPasos>(() => {
+    if (repoPasos) return repoPasos;
+    if (!usarBaseDeDatos) return repoMemoria;
+    return {
+      async obtenerPasos(id) {
+        if (esUuidValido(id)) return repositorioPasosSupabase.obtenerPasos(id);
+        return repoMemoria.obtenerPasos(id);
+      },
+      async guardarPasos(_id, pasos) {
+        if (pasos.some((p) => !(p.titulo ?? p.texto).trim())) {
+          throw new Error("Todos los pasos necesitan un título");
+        }
+        return pasos.map((p, i) => {
+          const titulo = (p.titulo ?? p.texto).trim();
+          const texto = p.texto.trim() || titulo;
+          return { ...p, orden: i + 1, titulo, texto };
+        });
+      },
+      async subirMultimedia(id, tipo, archivo) {
+        if (esUuidValido(id)) return repositorioPasosSupabase.subirMultimedia(id, tipo, archivo);
+        const recurso = await repoMemoria.subirMultimedia(id, tipo, archivo);
+        if (recurso.ruta) {
+          archivosPendientesRef.current.set(recurso.ruta, { tipo, archivo });
+        }
+        return recurso;
+      },
+      async borrarMultimedia(rutas) {
+        const rutasBd: string[] = [];
+        for (const r of rutas) {
+          archivosPendientesRef.current.delete(r);
+          if (esUuidValido(r.split("/")[0])) rutasBd.push(r);
+        }
+        if (rutasBd.length > 0) {
+          await repositorioPasosSupabase.borrarMultimedia(rutasBd);
+        }
+      },
+    };
+  }, [repoPasos, usarBaseDeDatos, repoMemoria]);
   // Pasos ya guardados en esta sesión, por tarea, para volver a abrir 28s con ellos.
   const [pasosPorTarea, setPasosPorTarea] = useState<Record<string, PasoTarea[]>>({});
   const [catalogo, setCatalogo] = useState<TareaBiblioteca31[]>(catalogoInicial);
@@ -247,7 +287,18 @@ export function FlujoTareasPersonales({
     tarea: TareaBiblioteca31;
   } | null>(null);
 
+  const primerAlumnoRespaldoId = useMemo(() => {
+    if (!alumnosPorClase28b) return null;
+    for (const lista of Object.values(alumnosPorClase28b)) {
+      const encontrado = lista.find((al) => esUuidValido(al.id));
+      if (encontrado) return encontrado.id;
+    }
+    return null;
+  }, [alumnosPorClase28b]);
+
   const abrirCrearNuevaTarea = () => {
+    archivosPendientesRef.current.clear();
+    setAvisoError(null);
     setTareaActivaId(null);
     setAlumnoEditado(null);
     setBorrador28({
@@ -261,12 +312,15 @@ export function FlujoTareasPersonales({
   };
 
   const abrirEditarTareaBiblioteca = (tarea: TareaBiblioteca31) => {
+    archivosPendientesRef.current.clear();
+    setAvisoError(null);
     setTareaActivaId(tarea.id);
     setAlumnoEditado(null);
     setBorrador28({
       titulo: tarea.titulo,
       descripcion: tarea.descripcion,
       pictogramaId: tarea.pictogramaId,
+      pictogramaUrl: tarea.pictogramaUrl,
       pictogramaNombre: tarea.titulo,
       pasosCount: tarea.pasosCount,
     });
@@ -274,12 +328,14 @@ export function FlujoTareasPersonales({
   };
 
   const abrirAsignarTarea = (tarea: TareaBiblioteca31 | null) => {
+    setAvisoError(null);
     if (tarea) {
       setTareaActivaId(tarea.id);
       setBorrador28({
         titulo: tarea.titulo,
         descripcion: tarea.descripcion,
         pictogramaId: tarea.pictogramaId,
+        pictogramaUrl: tarea.pictogramaUrl,
         pictogramaNombre: tarea.titulo,
         pasosCount: tarea.pasosCount,
       });
@@ -310,50 +366,63 @@ export function FlujoTareasPersonales({
     setAvisoError(null);
     const datos = { ...borrador28, pasosCount: Math.max(1, pasos.length) };
     setBorrador28(datos);
-    const claveLocal = tareaActivaId ?? TAREA_NUEVA;
-    setPasosPorTarea((prev) => ({ ...prev, [claveLocal]: pasos }));
-    const resultado = aplicarGuardadoTarea28(
-      catalogo,
-      rol,
-      {
-        titulo: datos.titulo,
-        descripcion: datos.descripcion,
-        pictogramaId: datos.pictogramaId,
-        pictogramaUrl: datos.pictogramaUrl || urlImagenPictograma(datos.pictogramaId),
-        pasosCount: datos.pasosCount,
-      },
-      tareaActivaId,
-      alumnoEditado,
-    );
-    setCatalogo(resultado.catalogoActualizado);
-    setUltimoOverrideAlumno(resultado.overrideAlumno);
 
-    const tareaGuardada =
-      resultado.overrideAlumno?.tarea ??
-      (tareaActivaId
-        ? resultado.catalogoActualizado.find((t) => t.id === tareaActivaId && t.owner === rol)
-        : resultado.catalogoActualizado[0]) ??
-      resultado.catalogoActualizado[0];
-
-    if (!usarBaseDeDatos || !tareaGuardada) {
+    const aplicarGuardadoLocal = () => {
+      const claveLocal = tareaActivaId ?? TAREA_NUEVA;
+      setPasosPorTarea((prev) => ({ ...prev, [claveLocal]: pasos }));
+      const resultado = aplicarGuardadoTarea28(
+        catalogo,
+        rol,
+        {
+          titulo: datos.titulo,
+          descripcion: datos.descripcion,
+          pictogramaId: datos.pictogramaId,
+          pictogramaUrl: datos.pictogramaUrl || urlImagenPictograma(datos.pictogramaId),
+          pasosCount: datos.pasosCount,
+        },
+        tareaActivaId,
+        alumnoEditado,
+      );
+      setCatalogo(resultado.catalogoActualizado);
+      setUltimoOverrideAlumno(resultado.overrideAlumno);
       setPantalla("28ok");
+    };
+
+    if (!usarBaseDeDatos) {
+      aplicarGuardadoLocal();
       return;
     }
+
+    const pictogramaUrlFinal = datos.pictogramaUrl || urlImagenPictograma(datos.pictogramaId);
+    const tareaAEnviar: TareaBiblioteca31 = {
+      id: esUuidValido(tareaActivaId) ? tareaActivaId : "",
+      owner: rol,
+      mine: true,
+      titulo: datos.titulo,
+      descripcion: datos.descripcion,
+      pictogramaId: datos.pictogramaId,
+      pictogramaUrl: pictogramaUrlFinal,
+      pasosCount: datos.pasosCount,
+      subtitulo: `${datos.pasosCount} ${datos.pasosCount === 1 ? "paso" : "pasos"}`,
+    };
 
     void guardarTareaEnBiblioteca({
       rol,
       usuarioId,
-      tarea: {
-        ...tareaGuardada,
-        id: tareaActivaId ?? "",
-      },
+      tarea: tareaAEnviar,
       pasos,
+      alumnoRespaldoId: primerAlumnoRespaldoId,
+      archivosPendientes: archivosPendientesRef.current,
     }).then((res) => {
       if (res.estado === "ok") {
+        archivosPendientesRef.current.clear();
         setAvisoError(null);
-        setCatalogo((prev) =>
-          prev.map((t) => (t.id === tareaGuardada.id || t.id === tareaActivaId ? res.datos : t)),
-        );
+        setCatalogo((prev) => {
+          const existe = prev.some((t) => t.id === res.datos.id || t.id === tareaActivaId);
+          return existe
+            ? prev.map((t) => (t.id === res.datos.id || t.id === tareaActivaId ? res.datos : t))
+            : [res.datos, ...prev];
+        });
         setTareaActivaId(res.datos.id);
         setPasosPorTarea((prev) => ({ ...prev, [res.datos.id]: pasos }));
         setPantalla("28ok");
@@ -361,7 +430,7 @@ export function FlujoTareasPersonales({
         setAvisoError(res.mensaje);
         setPantalla("31");
       } else {
-        setPantalla("28ok");
+        aplicarGuardadoLocal();
       }
     });
   };
@@ -422,12 +491,17 @@ export function FlujoTareasPersonales({
   if (pantalla === "28s") {
     const clave = tareaActivaId ?? TAREA_NUEVA;
     const tarea = catalogo.find((t) => t.id === tareaActivaId);
+    const pasosIniciales28s =
+      pasosPorTarea[clave] ??
+      (usarBaseDeDatos && esUuidValido(clave)
+        ? undefined
+        : pasosInicialesDe28(tarea, borrador28.pasosCount));
     return (
       <EditorPasos28s
         key={clave}
         tareaId={clave}
         repo={repo}
-        pasosIniciales={pasosPorTarea[clave] ?? pasosInicialesDe28(tarea, borrador28.pasosCount)}
+        pasosIniciales={pasosIniciales28s}
         nombreAdulto={nombreUsuario}
         alSalir={alCerrarSesion}
         alAtras={() => setPantalla("28")}
@@ -527,6 +601,7 @@ export function FlujoTareasPersonales({
               duracionMinutos: horario.duracionMinutos,
             }).then((res) => {
               if (res.estado === "error") setAvisoError(res.mensaje);
+              else if (res.estado === "ok") setAvisoError(null);
             });
           }
           if (alumnoEditado) {
