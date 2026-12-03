@@ -162,3 +162,60 @@ describe("useAgendaDia (SCRUM-70: T-06.2 Lógica reactiva de avance automático 
     await waitFor(() => expect(result.current.bloques.ahora?.id).toBe("1"));
   });
 });
+
+describe("useAgendaDia: cargas a la vez (rendimiento al abrir la agenda del alumno)", () => {
+  /** Repositorio cuyas lecturas se contestan a mano, en el orden que elija la prueba. */
+  function repoConRespuestasAMano(datos: EntradaAgenda[]) {
+    const { repo } = crearRepositorioMemoria(datos);
+    const pendientes: { fecha: string; soltar: (r: EntradaAgenda[]) => void }[] = [];
+    repo.obtenerSecuenciaDia = (_id, fecha) =>
+      new Promise((ok) => pendientes.push({ fecha, soltar: ok }));
+    return { repo, pendientes };
+  }
+
+  it("enseña la primera respuesta sin esperar a la segunda carga", async () => {
+    const { repo, pendientes } = repoConRespuestasAMano([]);
+    const { result } = await renderHook(() => useAgendaDia(repo, "al1", F));
+    // Al abrir llegan dos cargas (la del principio y la de Realtime al conectarse).
+    await act(async () => {
+      void result.current.recargar();
+    });
+    expect(pendientes).toHaveLength(2);
+    expect(result.current.cargando).toBe(true);
+
+    await act(async () => pendientes[0].soltar([e("1", "09:00")]));
+    expect(result.current.cargando).toBe(false);
+    expect(result.current.bloques.ahora?.id).toBe("1");
+
+    await act(async () => pendientes[1].soltar([e("1", "09:00"), e("2", "10:00")]));
+    expect(result.current.bloques.despues.map((x: EntradaAgenda) => x.id)).toEqual(["2"]);
+  });
+
+  it("una respuesta vieja que llega tarde no tapa a la nueva", async () => {
+    const { repo, pendientes } = repoConRespuestasAMano([]);
+    const { result } = await renderHook(() => useAgendaDia(repo, "al1", F));
+    await act(async () => {
+      void result.current.recargar();
+    });
+
+    await act(async () => pendientes[1].soltar([e("1", "09:00"), e("2", "10:00")]));
+    await act(async () => pendientes[0].soltar([e("1", "09:00")]));
+    expect(result.current.entradas.map((x: EntradaAgenda) => x.id)).toEqual(["1", "2"]);
+  });
+
+  it("al cambiar de día no se cuela la respuesta del día de antes", async () => {
+    const { repo, pendientes } = repoConRespuestasAMano([]);
+    const { result, rerender } = await renderHook(
+      ({ fecha }: { fecha: string }) => useAgendaDia(repo, "al1", fecha),
+      { initialProps: { fecha: F } },
+    );
+    await rerender({ fecha: "2026-11-06" });
+    const deAntes = pendientes.find((p) => p.fecha === F)!;
+    const deAhora = pendientes.find((p) => p.fecha === "2026-11-06")!;
+
+    await act(async () => deAntes.soltar([e("1", "09:00")]));
+    expect(result.current.entradas).toEqual([]);
+    await act(async () => deAhora.soltar([{ ...e("6", "10:00"), fecha: "2026-11-06" }]));
+    expect(result.current.entradas.map((x: EntradaAgenda) => x.id)).toEqual(["6"]);
+  });
+});

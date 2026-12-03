@@ -14,6 +14,15 @@ import { normalizarHora } from "../componentes/agenda/logica";
 import type { Emocion } from "../componentes/ejecucion-tarea/emociones";
 import { firmarMultimediaPasos } from "./pasosService";
 
+/**
+ * Fila de secuencia_dia. Desde 20261203190000_rendimiento_agenda_alumno.sql trae también si el Plan B
+ * está activo y cuál es; con una base anterior no viene y se pide aparte.
+ */
+type FilaSecuencia = EntradaAgenda & {
+  plan_b_activado?: boolean | null;
+  plan_b_tarea_id?: string | null;
+};
+
 /** RF4.1: entradas del día del estudiante, ya en orden cronológico y sin las canceladas. */
 export async function obtenerSecuenciaDia(
   estudianteId: string,
@@ -24,21 +33,7 @@ export async function obtenerSecuenciaDia(
     p_fecha: fecha,
   });
   if (error) throw error;
-  const filas = (data ?? []) as EntradaAgenda[];
-  const ids = filas.map((f) => f.id);
-  const marcas = await obtenerMarcasTiempo(ids);
-  const planesB = await obtenerPlanesB(filas);
-  const entradas = filas.map((fila) =>
-    aplicarPlanB(planesB.get(fila.id), {
-      ...fila,
-      hora_inicio: normalizarHora(fila.hora_inicio),
-      tarea: { ...fila.tarea, pasos: fila.tarea?.pasos ?? [] },
-      // RI6.1: la hora real de inicio y de fin está en ejecuciones (secuencia_dia no la trae). Sin
-      // ella, al recargar después de «Empezar» se perderían el reloj y «Empezaste a las...».
-      inicio_real: fila.inicio_real ?? marcas.get(fila.id)?.inicio ?? null,
-      fin_real: fila.fin_real ?? marcas.get(fila.id)?.fin ?? null,
-    }),
-  );
+  const entradas = await completarEntradas((data ?? []) as FilaSecuencia[]);
   // HU-10: la foto, el vídeo y el audio de los pasos están en un bucket privado; se ven con URL
   // firmada (pasosService). Se firma después del Plan B, para firmar los pasos que se van a ver.
   const pasos = await Promise.all(entradas.map((e) => firmarMultimediaPasos(e.tarea.pasos ?? [])));
@@ -46,13 +41,34 @@ export async function obtenerSecuenciaDia(
 }
 
 /**
- * Horas reales de inicio y fin (RI6.1) de las asignaciones del día. Si no se pueden leer, la agenda
- * se enseña igual, solo que sin esas horas.
+ * Deja las filas de la base como entradas de la agenda: hora en HH:MM, pasos siempre en lista, horas
+ * reales (RI6.1) y Plan B (HU-22). Lo que la base no trae se pide aparte, las dos cosas a la vez.
+ */
+async function completarEntradas(filas: FilaSecuencia[]): Promise<EntradaAgenda[]> {
+  const [marcas, planesB] = await Promise.all([obtenerMarcasTiempo(filas), obtenerPlanesB(filas)]);
+  return filas.map(({ plan_b_activado: _activado, plan_b_tarea_id: _planB, ...fila }) =>
+    aplicarPlanB(planesB.get(fila.id), {
+      ...fila,
+      hora_inicio: normalizarHora(fila.hora_inicio),
+      tarea: { ...fila.tarea, pasos: fila.tarea?.pasos ?? [] },
+      // RI6.1: la hora real de inicio y de fin. Sin ella, al recargar después de «Empezar» se
+      // perderían el reloj y «Empezaste a las...».
+      inicio_real: fila.inicio_real ?? marcas.get(fila.id)?.inicio ?? null,
+      fin_real: fila.fin_real ?? marcas.get(fila.id)?.fin ?? null,
+    }),
+  );
+}
+
+/**
+ * Horas reales de inicio y fin (RI6.1) de las asignaciones del día. secuencia_dia las trae desde
+ * 20261124230000_requiere_inicio_fin.sql: solo se leen de ejecuciones para las filas que no las
+ * traen. Si no se pueden leer, la agenda se enseña igual, solo que sin esas horas.
  */
 async function obtenerMarcasTiempo(
-  ids: string[],
+  filas: FilaSecuencia[],
 ): Promise<Map<string, { inicio: string | null; fin: string | null }>> {
   const marcas = new Map<string, { inicio: string | null; fin: string | null }>();
+  const ids = filas.filter((f) => !("inicio_real" in f)).map((f) => f.id);
   if (ids.length === 0) return marcas;
   try {
     const { data, error } = await supabase
@@ -73,47 +89,22 @@ async function obtenerMarcasTiempo(
 }
 
 /**
- * HU-22 (08c): tarea Plan B de las entradas que lo tienen activo. secuencia_dia no lo trae. El
- * vínculo es el de la asignación y, si no tiene, el de la tarea. Si algo falla, la agenda sigue
- * enseñando las tareas de siempre.
+ * HU-22 (08c): tarea Plan B de las entradas que lo tienen activo. El vínculo es el de la asignación
+ * y, si no tiene, el de la tarea. Si algo falla, la agenda sigue enseñando las tareas de siempre.
  */
-async function obtenerPlanesB(filas: EntradaAgenda[]): Promise<Map<string, Tarea>> {
+async function obtenerPlanesB(filas: FilaSecuencia[]): Promise<Map<string, Tarea>> {
   const planes = new Map<string, Tarea>();
   if (filas.length === 0) return planes;
   try {
-    const { data } = await supabase
-      .from("asignaciones")
-      .select("id, tarea_id, plan_b_activado, plan_b_tarea_id")
-      .in(
-        "id",
-        filas.map((f) => f.id),
-      );
-    const activas = (
-      (data ?? []) as {
-        id: string;
-        tarea_id: string;
-        plan_b_activado: boolean | null;
-        plan_b_tarea_id: string | null;
-      }[]
-    ).filter((a) => a.plan_b_activado);
-    if (activas.length === 0) return planes;
-
-    const sinVinculo = activas.filter((a) => !a.plan_b_tarea_id).map((a) => a.tarea_id);
-    const porDefecto = new Map<string, string>();
-    if (sinVinculo.length > 0) {
-      const { data: tareas } = await supabase
-        .from("tareas")
-        .select("id, plan_b_tarea_id")
-        .in("id", sinVinculo);
-      for (const t of (tareas ?? []) as { id: string; plan_b_tarea_id: string | null }[]) {
-        if (t.plan_b_tarea_id) porDefecto.set(t.id, t.plan_b_tarea_id);
-      }
-    }
-    const planDe = new Map<string, string>();
-    for (const a of activas) {
-      const plan = a.plan_b_tarea_id ?? porDefecto.get(a.tarea_id);
-      if (plan) planDe.set(a.id, plan);
-    }
+    // Desde 20261203190000 secuencia_dia ya dice qué entradas tienen el Plan B activo y cuál es: sin
+    // ninguno activo (lo normal) no hace falta ninguna consulta más.
+    const planDe = filas.every((f) => "plan_b_activado" in f)
+      ? new Map(
+          filas
+            .filter((f) => f.plan_b_activado && f.plan_b_tarea_id)
+            .map((f) => [f.id, f.plan_b_tarea_id as string] as const),
+        )
+      : await planesBActivos(filas);
     const idsPlan = [...new Set(planDe.values())];
     if (idsPlan.length === 0) return planes;
 
@@ -145,6 +136,47 @@ async function obtenerPlanesB(filas: EntradaAgenda[]): Promise<Map<string, Tarea
     // Sin el Plan B la agenda sigue funcionando.
   }
   return planes;
+}
+
+/**
+ * Con una base anterior a 20261203190000 (secuencia_dia sin columnas de Plan B): qué entradas tienen
+ * el Plan B activo y con qué tarea, preguntando a asignaciones y, si hace falta, a tareas.
+ */
+async function planesBActivos(filas: FilaSecuencia[]): Promise<Map<string, string>> {
+  const planDe = new Map<string, string>();
+  const { data } = await supabase
+    .from("asignaciones")
+    .select("id, tarea_id, plan_b_activado, plan_b_tarea_id")
+    .in(
+      "id",
+      filas.map((f) => f.id),
+    );
+  const activas = (
+    (data ?? []) as {
+      id: string;
+      tarea_id: string;
+      plan_b_activado: boolean | null;
+      plan_b_tarea_id: string | null;
+    }[]
+  ).filter((a) => a.plan_b_activado);
+  if (activas.length === 0) return planDe;
+
+  const sinVinculo = activas.filter((a) => !a.plan_b_tarea_id).map((a) => a.tarea_id);
+  const porDefecto = new Map<string, string>();
+  if (sinVinculo.length > 0) {
+    const { data: tareas } = await supabase
+      .from("tareas")
+      .select("id, plan_b_tarea_id")
+      .in("id", sinVinculo);
+    for (const t of (tareas ?? []) as { id: string; plan_b_tarea_id: string | null }[]) {
+      if (t.plan_b_tarea_id) porDefecto.set(t.id, t.plan_b_tarea_id);
+    }
+  }
+  for (const a of activas) {
+    const plan = a.plan_b_tarea_id ?? porDefecto.get(a.tarea_id);
+    if (plan) planDe.set(a.id, plan);
+  }
+  return planDe;
 }
 
 /** Cambia la tarea de la entrada por su Plan B y recuerda la que tocaba. */

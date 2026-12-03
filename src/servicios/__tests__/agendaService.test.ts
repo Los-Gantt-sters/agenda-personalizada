@@ -219,6 +219,70 @@ describe("agendaService (SCRUM-70: T-06.2 Supabase y Realtime)", () => {
     expect(entrada.plan_b?.original.titulo).toBe("Recreo");
   });
 
+  it("rendimiento: si secuencia_dia ya trae las horas reales y el Plan B, no hace más consultas", async () => {
+    sb.rpc.mockResolvedValue({
+      data: [
+        {
+          id: "a1",
+          hora_inicio: "09:30:00",
+          estado: "en_curso",
+          inicio_real: "2026-11-05T09:31:00.000Z",
+          fin_real: null,
+          plan_b_activado: false,
+          plan_b_tarea_id: "juegos",
+          tarea: { id: "t1", titulo: "Desayuno" },
+        },
+      ],
+      error: null,
+    });
+
+    const [entrada] = await obtenerSecuenciaDia("al1", "2026-11-05");
+
+    expect(sb.from).not.toHaveBeenCalled();
+    expect(entrada).toMatchObject({ inicio_real: "2026-11-05T09:31:00.000Z", fin_real: null });
+    expect(entrada.tarea.titulo).toBe("Desayuno");
+    expect(entrada.plan_b).toBeUndefined();
+    // Las columnas del Plan B solo sirven para buscarlo: no pasan a la agenda.
+    expect(entrada).not.toHaveProperty("plan_b_activado");
+    expect(entrada).not.toHaveProperty("plan_b_tarea_id");
+  });
+
+  it("rendimiento: con el Plan B activo según secuencia_dia, solo pide la tarea Plan B y sus pasos", async () => {
+    sb.rpc.mockResolvedValue({
+      data: [
+        {
+          id: "a1",
+          hora_inicio: "11:30:00",
+          inicio_real: null,
+          fin_real: null,
+          plan_b_activado: true,
+          plan_b_tarea_id: "juegos",
+          tarea: { id: "recreo", titulo: "Recreo", pictograma_url: null },
+        },
+      ],
+      error: null,
+    });
+    sb.from.mockImplementation((t: string) =>
+      consultaFalsa({
+        error: null,
+        data:
+          t === "tareas"
+            ? [{ id: "juegos", titulo: "Juegos en clase", pictograma_url: null }]
+            : t === "pasos_tarea"
+              ? [{ tarea_id: "juegos", orden: 1, texto: "Elige un juego.", imagen_url: null }]
+              : [],
+      }),
+    );
+
+    const [entrada] = await obtenerSecuenciaDia("al1", "2026-11-26");
+
+    expect(sb.from).not.toHaveBeenCalledWith("asignaciones");
+    expect(sb.from).not.toHaveBeenCalledWith("ejecuciones");
+    expect(entrada.tarea.titulo).toBe("Juegos en clase");
+    expect(entrada.tarea.pasos).toHaveLength(1);
+    expect(entrada.plan_b?.original.titulo).toBe("Recreo");
+  });
+
   it("SCRUM-136: guarda la emoción en la ejecución de la tarea", async () => {
     const ejec = consultaFalsa({ data: [{ id: "ej1" }], error: null });
     sb.from.mockReturnValue(ejec);
