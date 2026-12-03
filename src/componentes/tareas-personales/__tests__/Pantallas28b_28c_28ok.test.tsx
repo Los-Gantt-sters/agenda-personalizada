@@ -62,50 +62,23 @@ describe("SCRUM-91 · Pantallas 28b, 28c y 28ok", () => {
       expect(screen.getByTestId("pantalla-28c-horario")).toBeTruthy();
       expect(screen.getByText("Franja Tutor: 08:00 a 15:00")).toBeTruthy();
       expect(screen.getByText("Permitido: 08:00 – 15:00")).toBeTruthy();
-      // Hora por defecto del Tutor: 11:00
-      expect(screen.getByTestId("texto-hora-inicio-28c")).toHaveTextContent("11:00");
+      expect(screen.getByTestId("btn-hora-28c-08:00")).toBeTruthy();
+      expect(screen.getByTestId("btn-hora-28c-14:00")).toBeTruthy();
+      // Horas de tarde/noche NO aparecen en perfil Tutor
+      expect(screen.queryByTestId("btn-hora-28c-17:30")).toBeNull();
 
-      // Seleccionar Sábado, hora 10:35 (hora −1, minutos +7 de 5 en 5) y duración 25 min (45 − 4×5)
+      // Seleccionar Sábado, hora 09:30 y duración 30 min
       await fireEvent.press(screen.getByTestId("btn-dia-28c-Sábado"));
-      await fireEvent.press(screen.getByTestId("selector-hora-28c-bajar"));
-      for (let i = 0; i < 7; i++) {
-        await fireEvent.press(screen.getByTestId("selector-minutos-28c-subir"));
-      }
-      for (let i = 0; i < 4; i++) {
-        await fireEvent.press(screen.getByTestId("selector-duracion-28c-bajar"));
-      }
-      expect(screen.getByTestId("texto-hora-inicio-28c")).toHaveTextContent("10:35");
-      expect(screen.getByTestId("selector-duracion-28c-valor")).toHaveTextContent("25 min");
+      await fireEvent.press(screen.getByTestId("btn-hora-28c-09:30"));
+      await fireEvent.press(screen.getByTestId("btn-duracion-28c-30"));
 
       await fireEvent.press(screen.getByLabelText("Guardar"));
       expect(alGuardar).toHaveBeenCalledWith({
         rol: "tutor",
         diasSeleccionados: ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"],
-        horaInicio: "10:35",
-        duracionMinutos: 25,
+        horaInicio: "09:30",
+        duracionMinutos: 30,
       });
-    });
-
-    it("no deja bajar la hora del Tutor de las 08 ni subirla de las 14", async () => {
-      await render(<ProgramarHorario28c rol="tutor" horaInicial="08:00" />);
-      expect(screen.getByTestId("selector-hora-28c-bajar")).toBeDisabled();
-
-      for (let i = 0; i < 10; i++) {
-        await fireEvent.press(screen.getByTestId("selector-hora-28c-subir"));
-      }
-      expect(screen.getByTestId("texto-hora-inicio-28c")).toHaveTextContent("14:00");
-      expect(screen.getByTestId("selector-hora-28c-subir")).toBeDisabled();
-    });
-
-    it("mantiene los atajos de duración de 15, 30, 45 y 60 min", async () => {
-      const alGuardar = jest.fn();
-      await render(<ProgramarHorario28c rol="tutor" alGuardarHorario={alGuardar} />);
-
-      await fireEvent.press(screen.getByTestId("btn-duracion-28c-30"));
-      expect(screen.getByTestId("selector-duracion-28c-valor")).toHaveTextContent("30 min");
-
-      await fireEvent.press(screen.getByLabelText("Guardar"));
-      expect(alGuardar).toHaveBeenCalledWith(expect.objectContaining({ duracionMinutos: 30 }));
     });
 
     it("utiliza exactamente la misma interfaz para Familia adaptando las horas a 15:00–08:00", async () => {
@@ -115,16 +88,18 @@ describe("SCRUM-91 · Pantallas 28b, 28c y 28ok", () => {
 
       expect(screen.getByText("Franja Familia: 15:00 a 08:00")).toBeTruthy();
       expect(screen.getByText("Permitido: 15:00 – 08:00")).toBeTruthy();
-      // Hora por defecto de Familia: 17:30
-      expect(screen.getByTestId("texto-hora-inicio-28c")).toHaveTextContent("17:30");
+      expect(screen.getByTestId("btn-hora-28c-16:00")).toBeTruthy();
+      expect(screen.getByTestId("btn-hora-28c-17:30")).toBeTruthy();
+      expect(screen.getByTestId("btn-hora-28c-07:30")).toBeTruthy();
+      // Horas lectivas de mañana NO aparecen en perfil Familia
+      expect(screen.queryByTestId("btn-hora-28c-11:00")).toBeNull();
 
-      await fireEvent.press(screen.getByTestId("selector-hora-28c-subir"));
-      await fireEvent.press(screen.getByTestId("selector-hora-28c-subir"));
+      await fireEvent.press(screen.getByTestId("btn-hora-28c-19:00"));
       await fireEvent.press(screen.getByLabelText("Guardar"));
       expect(alGuardar).toHaveBeenCalledWith(
         expect.objectContaining({
           rol: "familia",
-          horaInicio: "19:30",
+          horaInicio: "19:00",
         }),
       );
     });

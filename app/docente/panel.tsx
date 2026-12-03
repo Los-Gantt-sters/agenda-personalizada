@@ -11,8 +11,7 @@
  *     su agenda si se ha recargado la página (y ya no hay pantalla anterior).
  *   - Biblioteca de tareas: 31 -> 28 -> 28b -> 28c.
  *   - Mi biblioteca de pictogramas: `/biblioteca-pictogramas`.
- *   - Alertas SOS (Push): pantalla 47, solo con los avisos de los alumnos de sus aulas. Lleva
- *     `?vista=alertas` en la dirección para seguir en ella si se recarga la página.
+ *   - Alertas SOS (Push): pantalla 47.
  *   - Plan B del día: `/docente/plan-b`.
  */
 
@@ -25,7 +24,6 @@ import { FichaAlumnoTutor } from "../../src/componentes/tutor/FichaAlumnoTutor";
 import { NavegacionTutor } from "../../src/componentes/tutor/NavegacionTutor";
 import { inicialesDe } from "../../src/pantalla";
 import {
-  alertasSosCargadasDe,
   conectarAlertasSosSupabase,
   contarAlertasSosSinLeer,
   marcarAlertaSosAtendida,
@@ -37,22 +35,13 @@ import { usaBaseDatosTutor } from "../../src/servicios/aulasTutorService";
 
 type VistaPanelTutor = "33" | "35" | "31" | "47";
 
-/** Valor de `?vista=` con el que se abre (o se recarga) directamente la 47. */
-const VISTA_ALERTAS = "alertas";
-
 export default function PanelTutorScreen() {
   const router = useRouter();
   const { sesion, cargando, cerrarSesion } = useSesion();
-  const { alumno: alumnoParam, vista: vistaParam } = useLocalSearchParams<{
-    alumno?: string;
-    vista?: string;
-  }>();
+  const { alumno: alumnoParam } = useLocalSearchParams<{ alumno?: string }>();
   // Alumno cuya ficha (37) se abre al entrar, al volver de su agenda tras recargar
   const [fichaInicial, setFichaInicial] = useState(() => alumnoParam || null);
-  const [vista, setVista] = useState<VistaPanelTutor>(() => {
-    if (fichaInicial) return "35";
-    return vistaParam === VISTA_ALERTAS ? "47" : "33";
-  });
+  const [vista, setVista] = useState<VistaPanelTutor>(fichaInicial ? "35" : "33");
   const [alertas, setAlertas] = useState(() => obtenerAlertasSosActivas());
 
   // La tarjeta «Alertas SOS» y la 47 se actualizan cuando llega o se atiende un aviso
@@ -77,19 +66,9 @@ export default function PanelTutorScreen() {
   const nombreTutor = usuario?.fullName || usuario?.email || "Tutor";
   const inicialesTutor = inicialesDe(nombreTutor);
   const sinLeer = contarAlertasSosSinLeer(alertas);
-  // Con la base, la 47 espera a la sesión y a la primera lectura de los avisos
-  const cargandoAlertas =
-    usaBaseDatosTutor() &&
-    (cargando || (Boolean(tutorIdSesion) && !alertasSosCargadasDe(tutorIdSesion)));
-
-  // La 47 se apunta en la dirección para seguir en ella al recargar; las demás vistas, no
-  const abrirVista = (destino: VistaPanelTutor) => {
-    setVista(destino);
-    navigation.setParams({ vista: destino === "47" ? VISTA_ALERTAS : undefined } as never);
-  };
   const volverAlPanel = () => {
     setFichaInicial(null);
-    abrirVista("33");
+    setVista("33");
   };
 
   const handleLogout = async () => {
@@ -169,7 +148,6 @@ export default function PanelTutorScreen() {
           nombreTutor={nombreTutor}
           inicialesTutor={inicialesTutor}
           alertasIniciales={alertas}
-          cargando={cargandoAlertas}
           alMarcarAtendida={(alertaId) => {
             marcarAlertaSosAtendida(alertaId);
           }}
@@ -190,7 +168,7 @@ export default function PanelTutorScreen() {
         alCerrarSesion={handleLogout}
         alNavegar={(destino) => {
           if (destino === "35" || destino === "31" || destino === "47") {
-            abrirVista(destino);
+            setVista(destino);
           } else if (destino === "51") {
             router.push("/biblioteca-pictogramas");
           } else if (destino === "47c") {

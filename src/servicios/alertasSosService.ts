@@ -55,16 +55,9 @@ const CONTEXTOS_POR_DEFECTO: Record<string, ContextoActivoAlumnoSos> = {
 let contextosAlumnos = new Map<string, ContextoActivoAlumnoSos>(
   Object.entries(CONTEXTOS_POR_DEFECTO),
 );
-// Con la base de datos, el tutor solo ve los avisos reales de sus alumnos: sin los de ejemplo
-let alertasEnMemoria: AlertaSosTutor[] = supabaseConfigurado ? [] : [...ALERTAS_SOS_INICIALES_47];
+let alertasEnMemoria: AlertaSosTutor[] = [...ALERTAS_SOS_INICIALES_47];
 const suscriptores = new Set<ListenerAlertasSos>();
 let temporizadorAlarma: ReturnType<typeof setInterval> | null = null;
-/** Tutor conectado a `avisos_peticiones` (quien atiende los avisos). */
-let tutorConectadoId: string | null = null;
-/** Tutor cuyos avisos ya se han leído de la base al menos una vez. */
-let tutorConAvisosCargados: string | null = null;
-/** Avisos marcados como atendidos que la base todavía no devuelve como tales. */
-const atendidasSinConfirmar = new Set<string>();
 
 /**
  * Registra la última sala/aula y la tarea activa que está realizando un alumno,
@@ -234,51 +227,27 @@ export function emitirAlertaSosPush(
 /**
  * Marca una alerta SOS como atendida (`atendida: true`), notifica a los suscriptores
  * en tiempo real y silencia automáticamente la alarma acústica persistente si ya no
- * quedan alertas sin leer. Si el aviso es de la base, lo guarda como atendido (con quién y
- * cuándo); si no se puede guardar, vuelve a salir sin leer.
+ * quedan alertas sin leer.
  * @param alertaId Identificador de la alerta atendida
  * @returns Lista actualizada de alertas SOS
  */
 export function marcarAlertaSosAtendida(alertaId: string): AlertaSosTutor[] {
-  cambiarAtendida(alertaId, true);
+  alertasEnMemoria = alertasEnMemoria.map((a) =>
+    a.id === alertaId ? { ...a, atendida: true } : a,
+  );
   if (contarAlertasSosSinLeer() === 0) {
     detenerAlarmaAcusticaSos();
   }
+  notificarSuscriptores();
 
   if (supabaseConfigurado && esUuidSos(alertaId)) {
-    atendidasSinConfirmar.add(alertaId);
-    void guardarAtendidaEnBase(alertaId);
+    void supabase
+      .from("avisos_peticiones")
+      .update({ atendido: true, atendido_en: new Date().toISOString() })
+      .eq("id", alertaId);
   }
 
   return [...alertasEnMemoria];
-}
-
-function cambiarAtendida(alertaId: string, atendida: boolean): void {
-  alertasEnMemoria = alertasEnMemoria.map((a) => (a.id === alertaId ? { ...a, atendida } : a));
-  notificarSuscriptores();
-}
-
-async function guardarAtendidaEnBase(alertaId: string): Promise<void> {
-  let guardada = false;
-  try {
-    // `select` devuelve la fila cambiada: sin ella, la base no ha dejado guardarla
-    const { data, error } = await supabase
-      .from("avisos_peticiones")
-      .update({
-        atendido: true,
-        atendido_en: new Date().toISOString(),
-        ...(tutorConectadoId ? { atendido_por_id: tutorConectadoId } : {}),
-      })
-      .eq("id", alertaId)
-      .select("id");
-    guardada = !error && Array.isArray(data) && data.length > 0;
-  } catch {
-    guardada = false;
-  }
-  if (!guardada) {
-    atendidasSinConfirmar.delete(alertaId);
-    cambiarAtendida(alertaId, false);
-  }
 }
 
 interface FilaAvisoBd {
@@ -289,14 +258,10 @@ interface FilaAvisoBd {
   sala_actual: string | null;
   atendido: boolean;
   creado_en: string;
-  alumnos?: FilaAlumnoAviso | FilaAlumnoAviso[] | null;
-}
-
-interface FilaAlumnoAviso {
-  id: string;
-  nombre: string | null;
-  apellidos: string | null;
-  aulas?: { nombre: string | null } | { nombre: string | null }[] | null;
+  alumnos?:
+    | { id: string; nombre: string | null; apellidos: string | null }
+    | { id: string; nombre: string | null; apellidos: string | null }[]
+    | null;
 }
 
 function tiempoRelativoAviso(iso: string, atendido: boolean): string {
@@ -308,7 +273,6 @@ function tiempoRelativoAviso(iso: string, atendido: boolean): string {
 
 function filaBdAAlertaSos(fila: FilaAvisoBd): AlertaSosTutor {
   const alumnoRel = Array.isArray(fila.alumnos) ? fila.alumnos[0] : fila.alumnos;
-  const aulaRel = Array.isArray(alumnoRel?.aulas) ? alumnoRel.aulas[0] : alumnoRel?.aulas;
   const nombreAlumno = alumnoRel?.nombre?.trim() || "Alumno";
   const clave: ClaveNecesidad =
     fila.necesidad === "bano" ||
@@ -334,7 +298,7 @@ function filaBdAAlertaSos(fila: FilaAvisoBd): AlertaSosTutor {
     pictogramaId: meta.pictogramaId,
     pictogramaUrl: urlImagenPictograma(meta.pictogramaId),
     tareaActiva: "En su agenda",
-    salaActual: fila.sala_actual?.trim() || aulaRel?.nombre?.trim() || "Aula",
+    salaActual: fila.sala_actual?.trim() || "Aula",
     tiempoTexto: tiempoRelativoAviso(fila.creado_en, fila.atendido),
     atendida: Boolean(fila.atendido),
     esUrgencia,
@@ -404,30 +368,13 @@ export async function enviarAvisoAyudaSupabase(params: {
 }
 
 /**
- * Indica si ya se han leído de la base los avisos de `tutorId` (hasta entonces, la 47 dice
- * «Cargando avisos…» en lugar de enseñar una lista vacía).
- * @param tutorId Identificador del tutor con sesión
- * @returns `true` tras la primera lectura de sus avisos
- */
-export function alertasSosCargadasDe(tutorId: string): boolean {
-  return tutorConAvisosCargados === tutorId;
-}
-
-/**
  * Conecta el panel del tutor con `public.avisos_peticiones` (carga inicial + Realtime +
- * respaldo cada 5 s) para recibir los avisos reales de sus alumnos: los de las aulas de las
- * que es tutor titular, los mismos que ve en «Mis alumnos».
+ * respaldo cada 5 s) para recibir avisos reales de sus alumnos vinculados.
  */
 export function conectarAlertasSosSupabase(tutorId: string): () => void {
   if (!supabaseConfigurado || !esUuidSos(tutorId)) {
     return () => {};
   }
-
-  // Nada de lo que hubiera antes (avisos de ejemplo u otra sesión) es de este tutor
-  tutorConectadoId = tutorId;
-  tutorConAvisosCargados = null;
-  alertasEnMemoria = [];
-  notificarSuscriptores();
 
   let vigente = true;
   let cargaInicial = true;
@@ -438,23 +385,14 @@ export function conectarAlertasSosSupabase(tutorId: string): () => void {
       const { data, error } = await supabase
         .from("avisos_peticiones")
         .select(
-          "id, estudiante_id, necesidad, urgencia, sala_actual, atendido, creado_en, alumnos!inner(id, nombre, apellidos, aulas!inner(nombre, tutor_titular_id))",
+          "id, estudiante_id, necesidad, urgencia, sala_actual, atendido, creado_en, alumnos(id, nombre, apellidos)",
         )
-        .eq("alumnos.aulas.tutor_titular_id", tutorId)
         .order("creado_en", { ascending: false })
         .limit(30);
 
       if (!vigente || error || !Array.isArray(data)) return;
 
-      // Lo que el tutor acaba de atender sigue atendido aunque esta lectura empezara antes
-      const remotas = (data as unknown as FilaAvisoBd[]).map(filaBdAAlertaSos).map((alerta) => {
-        if (!atendidasSinConfirmar.has(alerta.id)) return alerta;
-        if (alerta.atendida) {
-          atendidasSinConfirmar.delete(alerta.id);
-          return alerta;
-        }
-        return { ...alerta, atendida: true };
-      });
+      const remotas = (data as unknown as FilaAvisoBd[]).map(filaBdAAlertaSos);
       let hayNuevaSinLeer = false;
       let algunaEsUrgencia = false;
 
@@ -469,7 +407,6 @@ export function conectarAlertasSosSupabase(tutorId: string): () => void {
       }
 
       alertasEnMemoria = remotas;
-      tutorConAvisosCargados = tutorId;
       notificarSuscriptores();
 
       if (hayNuevaSinLeer || (cargaInicial && remotas.some((a) => !a.atendida))) {
@@ -499,10 +436,6 @@ export function conectarAlertasSosSupabase(tutorId: string): () => void {
     clearInterval(intervalo);
     detenerAlarmaAcusticaSos();
     void supabase.removeChannel(canal);
-    // Si después entra otro tutor en esta pestaña, no ve los avisos de este
-    tutorConectadoId = null;
-    tutorConAvisosCargados = null;
-    alertasEnMemoria = [];
   };
 }
 
@@ -517,7 +450,6 @@ export function reiniciarAlertasSosDemo(
   contextosAlumnos = new Map<string, ContextoActivoAlumnoSos>(
     Object.entries(CONTEXTOS_POR_DEFECTO),
   );
-  atendidasSinConfirmar.clear();
   alertasEnMemoria = [...iniciales];
   notificarSuscriptores();
 }
