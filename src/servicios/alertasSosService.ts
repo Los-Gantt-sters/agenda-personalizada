@@ -343,8 +343,12 @@ function filaBdAAlertaSos(fila: FilaAvisoBd): AlertaSosTutor {
 }
 
 /**
- * Emite el aviso localmente y lo persiste en `public.avisos_peticiones` cuando el alumno
- * tiene sesión real en Supabase para que llegue en tiempo real a su tutor.
+ * Envía el aviso del alumno a su tutor:
+ * - Con sesión real en Supabase, solo lo guarda en `public.avisos_peticiones`: al tutor le llega
+ *   por Realtime y es SU panel el que pita. No se emite en la tablet del alumno, porque allí nadie
+ *   lo marca como atendido y la alarma no pararía nunca (SCRUM-302).
+ * - Sin base de datos (modo demostración, alumno y tutor en el mismo dispositivo), lo emite en
+ *   memoria para que el panel del tutor lo vea y suene.
  */
 export async function enviarAvisoAyudaSupabase(params: {
   alumnoId?: string | null;
@@ -359,15 +363,14 @@ export async function enviarAvisoAyudaSupabase(params: {
     params.claveNecesidad === "ayuda" ? "agua" : params.claveNecesidad;
   const nombre = params.nombreAlumno?.trim() || "Alumno";
 
-  emitirAlertaSosPush({
-    alumnoId: params.alumnoId ?? "alu",
-    nombreAlumno: nombre,
-    claveNecesidad: claveLocal,
-    tareaActiva: params.tareaActiva,
-    salaActual: params.salaActual,
-  });
-
   if (!supabaseConfigurado || !esUuidSos(params.alumnoId)) {
+    emitirAlertaSosPush({
+      alumnoId: params.alumnoId ?? "alu",
+      nombreAlumno: nombre,
+      claveNecesidad: claveLocal,
+      tareaActiva: params.tareaActiva,
+      salaActual: params.salaActual,
+    });
     return false;
   }
 
