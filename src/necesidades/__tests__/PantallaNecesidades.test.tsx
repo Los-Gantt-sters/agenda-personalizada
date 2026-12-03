@@ -156,14 +156,14 @@ describe("Pantalla 14b «Aviso enviado» (MOD HU-18)", () => {
     expect(screen.queryByTestId("opcion-necesidad-urgencia")).toBeNull();
   });
 
-  it("«Atrás» cierra y «Adelante» está desactivado", async () => {
+  it("«Adelante» cierra y «Atrás» está desactivado", async () => {
     const user = userEvent.setup();
     const alCerrar = jest.fn();
     await montar({ solicitudEnviada: BANO, alCerrar });
-    expect(screen.getByTestId("btn-vale-confirmacion").props.accessibilityState).toMatchObject({
+    expect(screen.getByTestId("btn-cerrar-necesidades").props.accessibilityState).toMatchObject({
       disabled: true,
     });
-    await user.press(screen.getByTestId("btn-cerrar-necesidades"));
+    await user.press(screen.getByTestId("btn-vale-confirmacion"));
     expect(alCerrar).toHaveBeenCalledTimes(1);
   });
 });
