@@ -1,28 +1,37 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { AgendaSemanal06b } from "../AgendaSemanal06b";
 import { agendaDemoSemana } from "../datosDemoSemana";
 import { crearRepositorioMemoria } from "../../agenda/repositorioMemoria";
 import { ESTUDIANTE_DEMO } from "../../agenda/datosDemo";
 import type { EntradaAgenda } from "../../agenda/tipos";
+import { PreferenciasProvider, type PreferenciasApariencia } from "../../../preferencias";
+import { TemaProvider } from "../../../temas";
 
 jest.mock("../../../servicios/sonidos", () => ({ reproducirSonido: jest.fn() }));
 
 // Jueves 12 de noviembre de 2026, como en el boceto 06b (semana del 9 al 15).
 const HOY = "2026-11-12";
 
-async function abrir(datos: EntradaAgenda[] = agendaDemoSemana(HOY)) {
+async function abrir(
+  datos: EntradaAgenda[] = agendaDemoSemana(HOY),
+  preferencias: Partial<PreferenciasApariencia> = {},
+) {
   const { repo, tutor } = crearRepositorioMemoria(datos);
   const alAbrirDia = jest.fn();
   const alVerHoy = jest.fn();
   await render(
-    <AgendaSemanal06b
-      repo={repo}
-      estudianteId={ESTUDIANTE_DEMO}
-      hoy={HOY}
-      alAbrirDia={alAbrirDia}
-      alVerHoy={alVerHoy}
-    />,
+    <TemaProvider>
+      <PreferenciasProvider preferenciasIniciales={preferencias}>
+        <AgendaSemanal06b
+          repo={repo}
+          estudianteId={ESTUDIANTE_DEMO}
+          hoy={HOY}
+          alAbrirDia={alAbrirDia}
+          alVerHoy={alVerHoy}
+        />
+      </PreferenciasProvider>
+    </TemaProvider>,
   );
   await screen.findByTestId("dias-semana");
   return { alAbrirDia, alVerHoy, tutor };
@@ -61,6 +70,26 @@ describe("Pantalla 06b: agenda semanal (SCRUM-124: T-17.1)", () => {
     });
     expect(colores).not.toContain(undefined);
     expect(new Set(colores).size).toBe(7);
+  });
+
+  it("cada día con tareas lleva el dibujo de la primera; un día sin tareas, no", async () => {
+    const datos = agendaDemoSemana(HOY).filter((e) => e.fecha !== "2026-11-13");
+    await abrir(datos);
+    for (let i = 0; i < 7; i++) {
+      const dibujo = within(screen.getByTestId(`dibujo-dia-${i}`));
+      if (i === 4) {
+        expect(dibujo.queryByLabelText(/^Dibujo de/)).toBeNull();
+        continue;
+      }
+      const primera = datos.find((e) => e.fecha === `2026-11-${String(9 + i).padStart(2, "0")}`);
+      expect(dibujo.getByLabelText(`Dibujo de ${primera?.tarea.titulo}`)).toBeTruthy();
+    }
+  });
+
+  it("con «solo texto» no hay dibujos, pero sí las letras", async () => {
+    await abrir(undefined, { canal: "soloTexto" });
+    expect(screen.queryByLabelText(/^Dibujo de/)).toBeNull();
+    expect(screen.getByTestId("letra-dia-0")).toHaveTextContent("L");
   });
 
   it("tocar un día abre su agenda; «Adelante» abre la de hoy y «Ver hoy» también", async () => {
