@@ -12,7 +12,7 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockSetParams = jest.fn();
 const mockCerrarSesion = jest.fn().mockResolvedValue(undefined);
-let mockParams: { alumno?: string } = {};
+let mockParams: { alumno?: string; vista?: string } = {};
 let mockCargando = false;
 let mockConBase = false;
 jest.mock("expo-router", () => ({
@@ -81,6 +81,34 @@ describe("/docente/panel (pantalla 33)", () => {
 
     await fireEvent.press(screen.getByTestId("btn-barra-atras"));
     expect(screen.getByTestId("pantalla-33-panel-tutor")).toBeTruthy();
+  });
+
+  it("la 47 queda en la dirección (?vista=alertas) y «Atrás» la quita", async () => {
+    await render(<PanelTutorScreen />);
+
+    await fireEvent.press(screen.getByTestId("tarjeta-tutor-33-alertas-sos"));
+    expect(mockSetParams).toHaveBeenLastCalledWith({ vista: "alertas" });
+
+    await fireEvent.press(screen.getByTestId("btn-barra-atras"));
+    expect(mockSetParams).toHaveBeenLastCalledWith({ vista: undefined });
+  });
+
+  it("al recargar con ?vista=alertas sigue en la 47", async () => {
+    mockParams = { vista: "alertas" };
+    await render(<PanelTutorScreen />);
+
+    expect(screen.getByTestId("pantalla-47-alertas-sos")).toBeTruthy();
+    expect(screen.queryByTestId("pantalla-33-panel-tutor")).toBeNull();
+  });
+
+  it("con la base, la 47 dice «Cargando avisos…» mientras se carga la sesión", async () => {
+    mockParams = { vista: "alertas" };
+    mockConBase = true;
+    mockCargando = true;
+    await render(<PanelTutorScreen />);
+
+    expect(screen.getByText("Cargando avisos…")).toBeTruthy();
+    expect(screen.queryByText(/Alejandro/)).toBeNull();
   });
 
   it("«Mis alumnos» abre la 35, «Atrás» vuelve al panel y el progreso del alumno va a /progreso", async () => {

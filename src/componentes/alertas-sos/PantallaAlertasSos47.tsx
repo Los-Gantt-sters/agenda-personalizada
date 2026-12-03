@@ -6,18 +6,15 @@
  * Características clave del boceto definitivo (`47.html`):
  * - Cabecera: «Alertas SOS · Push en tiempo real», icono de alerta, chip de usuario
  *   (`CR · Carmen Ruiz`) y botón «Salir» (-> 05).
- * - Fila superior con texto explicativo:
- *   «Notificación push al tutor con acceso directo a Plan B o cambio de agenda del alumno.»
- *   y píldora contadora `N push sin leer` (`data-sos-count`).
+ * - Fila superior con texto explicativo y píldora contadora `N push sin leer` (`data-sos-count`).
  * - Tarjetas de alerta sin leer (`atendida === false`):
  *   - Borde rojo de 3px (`#B42318`) y fondo rosado (`#FDECEC`).
  *   - Pictograma, título `<Alumno> · <Tiempo>`, píldora roja `Sin leer`,
  *     detalle `Ha pulsado: <Necesidad> desde «<Tarea>».` y botón `Marcar atendida`.
- *   - Fila inferior de acciones rápidas:
- *     - «Activar Plan B de <Alumno>» (-> 47b)
- *     - «Cambiar agenda» (-> 39)
- * - Tarjetas de alerta atendidas (`atendida === true`):
- *   - Borde gris estándar, píldora verde `Atendida` y botón `Ver agenda` (-> 39).
+ * - Tarjetas de alerta atendidas (`atendida === true`): borde gris estándar, solo el nombre del
+ *   alumno (sin el tiempo) y la marca verde «Atendida» donde estaba el botón.
+ * - Sin acciones rápidas de Plan B ni de cambio de agenda.
+ * - Sin alertas: «No hay avisos de tus alumnos.»; mientras se leen de la base, «Cargando avisos…».
  * - Barra inferior (`MarcoPantalla`): botón «Atrás» (-> 33) y «Adelante» deshabilitado.
  */
 
@@ -37,10 +34,8 @@ export interface PantallaAlertasSos47Props {
   alertasIniciales?: AlertaSosTutor[];
   /** Se invoca al pulsar «Marcar atendida» en una alerta sin leer. */
   alMarcarAtendida?: (alertaId: string, alertasActualizadas: AlertaSosTutor[]) => void;
-  /** Se invoca al pulsar «Activar Plan B de <Alumno>» (-> Pantalla 47b). */
-  alActivarPlanBAlumno?: (alerta: AlertaSosTutor) => void;
-  /** Se invoca al pulsar «Cambiar agenda» o «Ver agenda» (-> Pantalla 39). */
-  alAbrirAgendaAlumno?: (alerta: AlertaSosTutor) => void;
+  /** `true` mientras se leen los avisos de la base: enseña «Cargando avisos…». */
+  cargando?: boolean;
   /** Acción del botón inferior «Atrás» (-> Pantalla 33 Panel Tutor). */
   alAtras?: (() => void) | null;
   /** Acción del botón «Salir» en cabecera (-> Pantalla 05 `/login`). */
@@ -57,8 +52,7 @@ export function PantallaAlertasSos47({
   inicialesTutor = "CR",
   alertasIniciales = ALERTAS_SOS_INICIALES_47,
   alMarcarAtendida,
-  alActivarPlanBAlumno,
-  alAbrirAgendaAlumno,
+  cargando = false,
   alAtras = null,
   alCerrarSesion,
 }: PantallaAlertasSos47Props) {
@@ -110,7 +104,7 @@ export function PantallaAlertasSos47({
         {/* Fila superior: descripción y contador de push sin leer */}
         <View style={estilos.barraSuperior}>
           <Texto style={estilos.textoExplicativo}>
-            Notificación push al tutor con acceso directo a Plan B o cambio de agenda del alumno.
+            Avisos de tus alumnos. Cuando atiendas uno, pulsa «Marcar atendida».
           </Texto>
           <View
             style={[
@@ -130,9 +124,15 @@ export function PantallaAlertasSos47({
           </View>
         </View>
 
+        {cargando || alertas.length === 0 ? (
+          <Texto style={estilos.textoSinAlertas} testID="sin-alertas-47">
+            {cargando ? "Cargando avisos…" : "No hay avisos de tus alumnos."}
+          </Texto>
+        ) : null}
+
         {/* Listado de tarjetas de alerta SOS */}
         <View style={estilos.listaAlertas} testID="lista-alertas-sos-47">
-          {alertas.map((alerta) => {
+          {(cargando ? [] : alertas).map((alerta) => {
             const sinLeer = !alerta.atendida;
             return (
               <View
@@ -149,25 +149,22 @@ export function PantallaAlertasSos47({
 
                   <View style={estilos.infoAlerta}>
                     <View style={estilos.filaCabeceraAlerta}>
+                      {/* Una vez atendida, ya no importa hace cuánto lo pidió */}
                       <Texto style={[estilos.tituloAlerta, sinLeer && estilos.tituloAlertaSinLeer]}>
-                        {`${alerta.nombreAlumno} · ${alerta.tiempoTexto}`}
+                        {sinLeer
+                          ? `${alerta.nombreAlumno} · ${alerta.tiempoTexto}`
+                          : alerta.nombreAlumno}
                       </Texto>
-                      <View
-                        style={[
-                          estilos.pildoraEstado,
-                          sinLeer ? estilos.pildoraPeligro : estilos.pildoraExito,
-                        ]}
-                        testID={`estado-alerta-47-${alerta.id}`}
-                      >
-                        <Texto
-                          style={[
-                            estilos.textoPildora,
-                            sinLeer ? estilos.textoPildoraPeligro : estilos.textoPildoraExito,
-                          ]}
+                      {sinLeer ? (
+                        <View
+                          style={[estilos.pildoraEstado, estilos.pildoraPeligro]}
+                          testID={`estado-alerta-47-${alerta.id}`}
                         >
-                          {sinLeer ? "Sin leer" : "Atendida"}
-                        </Texto>
-                      </View>
+                          <Texto style={[estilos.textoPildora, estilos.textoPildoraPeligro]}>
+                            Sin leer
+                          </Texto>
+                        </View>
+                      ) : null}
                       {alerta.esUrgencia ? (
                         <View
                           style={[estilos.pildoraEstado, estilos.pildoraPeligro]}
@@ -201,62 +198,16 @@ export function PantallaAlertasSos47({
                       <Texto style={estilos.textoBotonAccionTarjeta}>Marcar atendida</Texto>
                     </Pressable>
                   ) : (
-                    <Pressable
-                      testID={`btn-47-ver-agenda-${alerta.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Ver agenda de ${alerta.nombreAlumno}`}
-                      onPress={() => alAbrirAgendaAlumno?.(alerta)}
-                      style={({ pressed }) => [
-                        estilos.botonAccionTarjeta,
-                        pressed && estilos.pulsado,
-                      ]}
+                    <View
+                      testID={`estado-alerta-47-${alerta.id}`}
+                      accessibilityLabel={`Alerta de ${alerta.nombreAlumno} atendida`}
+                      style={estilos.marcaAtendida}
                     >
-                      <Texto style={estilos.textoBotonAccionTarjeta}>Ver agenda</Texto>
-                    </Pressable>
+                      <Icono nombre="check" tam={18} color={colores.exito} />
+                      <Texto style={estilos.textoMarcaAtendida}>Atendida</Texto>
+                    </View>
                   )}
                 </View>
-
-                {/* Fila de acciones rápidas (valor añadido) en alertas sin leer */}
-                {sinLeer ? (
-                  <View
-                    style={estilos.filaAccionesRapidas}
-                    testID={`acciones-rapidas-47-${alerta.id}`}
-                  >
-                    <Texto style={estilos.etiquetaAccionesRapidas}>
-                      Acciones rápidas (valor añadido):
-                    </Texto>
-
-                    <Pressable
-                      testID={`btn-47-activar-plan-b-${alerta.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Activar Plan B de ${alerta.nombreAlumno}`}
-                      onPress={() => alActivarPlanBAlumno?.(alerta)}
-                      style={({ pressed }) => [
-                        estilos.botonAccionTarjeta,
-                        pressed && estilos.pulsado,
-                      ]}
-                    >
-                      <Icono nombre="reloj" tam={16} color={colores.primario} />
-                      <Texto style={estilos.textoBotonAccionTarjeta}>
-                        {`Activar Plan B de ${alerta.nombreAlumno}`}
-                      </Texto>
-                    </Pressable>
-
-                    <Pressable
-                      testID={`btn-47-cambiar-agenda-${alerta.id}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Cambiar agenda de ${alerta.nombreAlumno}`}
-                      onPress={() => alAbrirAgendaAlumno?.(alerta)}
-                      style={({ pressed }) => [
-                        estilos.botonCambiarAgenda,
-                        pressed && estilos.pulsadoPrimario,
-                      ]}
-                    >
-                      <Icono nombre="calendario" tam={16} color="#FFFFFF" />
-                      <Texto style={estilos.textoBotonCambiarAgenda}>Cambiar agenda</Texto>
-                    </Pressable>
-                  </View>
-                ) : null}
               </View>
             );
           })}
@@ -371,6 +322,11 @@ const crearEstilos = (c: Paleta) =>
     listaAlertas: {
       gap: 13,
     },
+    textoSinAlertas: {
+      fontSize: 18,
+      color: c.textoSecundario,
+      textAlign: "center",
+    },
     tarjetaAlerta: {
       backgroundColor: c.superficie,
       borderWidth: 2,
@@ -447,43 +403,25 @@ const crearEstilos = (c: Paleta) =>
       fontWeight: "700",
       color: c.texto,
     },
-    filaAccionesRapidas: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      gap: 10,
-      borderTopWidth: 1,
-      borderTopColor: "#F3B7B2",
-      paddingTop: 10,
-      flexWrap: "wrap",
-    },
-    etiquetaAccionesRapidas: {
-      fontSize: 13,
-      color: c.textoSecundario,
-      marginRight: "auto",
-    },
-    botonCambiarAgenda: {
+    marcaAtendida: {
       minHeight: 42,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
-      paddingHorizontal: 16,
+      paddingHorizontal: 14,
       borderRadius: 12,
-      backgroundColor: c.peligro,
       borderWidth: 2,
-      borderColor: c.peligro,
+      borderColor: c.exito,
+      backgroundColor: "#E6F4EC",
     },
-    textoBotonCambiarAgenda: {
+    textoMarcaAtendida: {
       fontSize: 14,
       fontWeight: "700",
-      color: "#FFFFFF",
+      color: c.exito,
     },
     pulsado: {
       backgroundColor: c.superficieDestacada,
       borderColor: c.primario,
-    },
-    pulsadoPrimario: {
-      opacity: 0.88,
     },
   });
