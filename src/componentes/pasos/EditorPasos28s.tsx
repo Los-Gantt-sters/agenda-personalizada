@@ -450,7 +450,7 @@ export function EditorPasos28s({
                       value={actual.paso.titulo ?? ""}
                       maxLength={MAX_TITULO_PASO}
                       onChangeText={(titulo) => cambiarPaso({ titulo })}
-                      placeholder="Abre el grifo"
+                      placeholder="Escribe el título"
                       placeholderTextColor={colores.textoSecundario}
                       style={[e.campo, e.campoTitulo]}
                     />
@@ -465,7 +465,7 @@ export function EditorPasos28s({
                       accessibilityLabel="Texto del paso en Lectura Fácil"
                       value={actual.paso.texto}
                       onChangeText={(texto) => cambiarPaso({ texto })}
-                      placeholder="Gira el grifo despacio para que salga agua templada."
+                      placeholder="Escribe qué hay que hacer en este paso"
                       placeholderTextColor={colores.textoSecundario}
                       multiline
                       style={e.campo}

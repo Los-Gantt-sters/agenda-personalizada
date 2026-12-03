@@ -37,6 +37,11 @@ describe("Biblioteca de tareas: crear y eliminar tareas", () => {
     await fireEvent.changeText(screen.getByTestId("input-titulo-tarea-28"), "Ordenar estantería");
     await fireEvent.press(screen.getByLabelText("Pasos"));
     expect(await screen.findByTestId("pantalla-28s-editor-pasos")).toBeTruthy();
+    // Una tarea nueva llega a 28s con los pasos vacíos: se escribe un título en cada uno
+    for (let i = 1; i <= 4; i++) {
+      await fireEvent.press(screen.getByTestId(`fila-paso-${i}`));
+      await fireEvent.changeText(screen.getByTestId("campo-titulo-paso"), `Paso ${i}`);
+    }
     await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
     expect(await screen.findByTestId("pantalla-28ok-confirmacion")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Aceptar"));
