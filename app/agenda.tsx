@@ -63,11 +63,10 @@ import {
 import { useSesionOpcional } from "../src/sesion";
 import { activarAlumnoDemo } from "../src/pantalla/useBotonesAlumno";
 import { TemaProvider } from "../src/temas";
-import { ChipAlumno, PictogramaInterfaz, Texto, fechaDeHoy, useApariencia } from "../src/ui";
+import { PictogramaInterfaz, Texto, fechaDeHoy, useApariencia } from "../src/ui";
 import type { UserRole } from "../src/tipos/auth";
 
 /** Alumno de la demo (sin ?estudiante=), el mismo de los bocetos. */
-const NOMBRE_ALUMNO_DEMO = "Alejandro";
 
 /** Panel al que vuelve cada adulto con «Atrás» si no hay pantalla anterior (p. ej. tras recargar). */
 const PANEL_DE: Partial<Record<UserRole, Href>> = {
@@ -281,14 +280,6 @@ function ContenidoAgenda({
 
   // Lo que el tutor deja ver al alumno en sus tareas (pantalla 26d).
   const formatosPermitidos = useFormatosPermitidos(estudiante ?? null);
-  // Arriba a la derecha en 08, 08b, 10 y 10b: de quién es la agenda (solo en la del alumno).
-  const nombreAlumno = !esAlumno
-    ? ""
-    : sesion
-      ? sesion.user.fullName.trim().split(/\s+/)[0]
-      : estudiante
-        ? ""
-        : NOMBRE_ALUMNO_DEMO;
 
   // MOD HU-17: semana (06b) si llega ?vista=semanal o si así está en las Preferencias del alumno.
   const conSemana = vista === "semanal" || prefs?.preferencias.vistaAgenda === "semanal";
@@ -401,7 +392,8 @@ function ContenidoAgenda({
           // El alumno no sale de su agenda por error; los adultos vuelven a su panel.
           alAtras: esAlumno ? null : volverAdulto,
           conSonido: esAlumno,
-          alumno: nombreAlumno ? <ChipAlumno nombre={nombreAlumno} /> : undefined,
+          // Sin el nombre del alumno arriba a la derecha (ni en la tarea hecha ni en la pendiente, ni
+          // en la felicitación o los avisos): no sale en ninguna otra pantalla suya (03/12/2026).
         }}
       />
     </>

@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, userEvent, waitFor } from "@testing-library/react-native";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
 
 import PantallaAgenda from "../agenda";
 import { reproducirSonido } from "../../src/servicios/sonidos";
@@ -316,13 +324,20 @@ describe("Cómo se ha sentido al terminar (HU-21: SCRUM-135 y SCRUM-136)", () =>
   });
 });
 
-describe("Etiqueta del alumno en la cabecera (bocetos 08, 08b, 10 y 10b)", () => {
-  it("en la demo sale «Alejandro» arriba a la derecha en la felicitación", async () => {
+describe("Sin el nombre del alumno en la cabecera (03/12/2026; antes bocetos 08, 08b, 10 y 10b)", () => {
+  it("ni en la felicitación ni al abrir la tarea ya hecha", async () => {
     await render(<PantallaAgendaSinAviso />);
     await empezarLavarse();
     await terminarTarea();
-    expect(screen.getByTestId("chip-alumno").props.accessibilityLabel).toBe("Agenda de Alejandro");
-    expect(screen.getByText("Alejandro")).toBeTruthy();
+    expect(screen.queryByTestId("chip-alumno")).toBeNull();
+
+    await userEvent.setup().press(screen.getByRole("button", { name: "Seguir" }));
+    await screen.findByTestId("bloque-ahora");
+    await pasaElBloqueo();
+    await fireEvent.press(within(screen.getByTestId("bloque-hecho")).getAllByRole("button")[0]);
+    await screen.findByText("Tarea hecha");
+    expect(screen.queryByTestId("chip-alumno")).toBeNull();
+    expect(screen.queryByText("Alejandro")).toBeNull();
   });
 });
 
