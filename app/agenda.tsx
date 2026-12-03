@@ -318,8 +318,6 @@ function ContenidoAgenda({
       <>
         <StatusBar hidden />
         <AgendaSemanal06b
-          repo={repo}
-          estudianteId={estudianteId}
           hoy={hoy}
           alAbrirDia={setDiaAbierto}
           alVerHoy={() => setDiaAbierto(hoy)}
