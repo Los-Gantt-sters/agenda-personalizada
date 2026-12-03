@@ -234,7 +234,7 @@ describe("PanelPreferencias (SCRUM-240 · Bocetos 16, 16b, 17, 18, 19, 22, 24, 2
     ).toBeTruthy();
   });
 
-  it("8. Pantalla 24 (Agenda): unifica vistaAgenda (Hoy/Semana) y contador «−» / «+» de 1 a 5 y «Todas»", async () => {
+  it("8. Pantalla 24 (Agenda): unifica vistaAgenda (Hoy/Semana) y contador «−» / «+» de 0 a 5 y «Todas»", async () => {
     const user = userEvent.setup();
     await montar();
     await abrir(user, "Agenda (día / semana)");
@@ -247,12 +247,19 @@ describe("PanelPreferencias (SCRUM-240 · Bocetos 16, 16b, 17, 18, 19, 22, 24, 2
     await user.press(screen.getByRole("button", { name: "Menos tareas" }));
     expect(screen.getByTestId("valor-tareas-visibles")).toHaveTextContent("1 tarea");
     expect(screen.getAllByTestId(/^muestra-Después-/)).toHaveLength(1);
+
+    // Con una más llegamos a 0: en la muestra solo queda «Ahora» (SCRUM-303)
+    await user.press(screen.getByRole("button", { name: "Menos tareas" }));
+    expect(screen.getByTestId("valor-tareas-visibles")).toHaveTextContent("0 tareas");
+    expect(screen.queryAllByTestId(/^muestra-Después-/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^muestra-Hecho-/)).toHaveLength(0);
+    expect(screen.getByTestId("muestra-Ahora")).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Menos tareas" }).props.accessibilityState,
     ).toMatchObject({ disabled: true });
 
-    // Subimos con + pasando por 2, 3, 4, 5 y Todas
-    for (let i = 0; i < 5; i++) {
+    // Subimos con + pasando por 1, 2, 3, 4, 5 y Todas
+    for (let i = 0; i < 6; i++) {
       await user.press(screen.getByRole("button", { name: "Más tareas" }));
     }
     expect(screen.getByTestId("valor-tareas-visibles")).toHaveTextContent("Todas");

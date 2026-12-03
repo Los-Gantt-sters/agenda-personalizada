@@ -66,6 +66,8 @@ export interface Medidas {
   maxLado: number;
   /** Tarjetas bajas (dibujo y nombre en una fila) para que quepan más. */
   compacta: boolean;
+  /** 0 tareas a cada lado (SCRUM-303): sin «Hecho» ni «Después»; «Ahora» ocupa todo. */
+  soloAhora: boolean;
   /** Tamaño exacto de cada bloque: «Ahora» = 60 % del espacio útil. */
   lado: { width: number; height: number };
   ahora: { width: number; height: number };
@@ -83,6 +85,17 @@ export function calcularMedidas(width: number, height: number, maxTareas = 3): M
   const total = PESO_LADO * 2 + PESO_AHORA;
   const utilAncho = width - MARGEN * 2;
   const utilAlto = height - MARGEN * 2;
+  if (maxTareas <= 0) {
+    return {
+      horizontal,
+      escala,
+      maxLado: 0,
+      compacta: false,
+      soloAhora: true,
+      lado: { width: 0, height: 0 },
+      ahora: { width: utilAncho, height: utilAlto },
+    };
+  }
   let lado: Medidas["lado"];
   let ahora: Medidas["ahora"];
   let maxLado: number;
@@ -106,6 +119,7 @@ export function calcularMedidas(width: number, height: number, maxTareas = 3): M
     escala,
     maxLado: Math.max(1, Math.min(maxTareas, maxLado)),
     compacta,
+    soloAhora: false,
     lado,
     ahora,
   };
@@ -159,7 +173,7 @@ export function AgendaTresBloques({
     // Los adultos ven todas las tareas con scroll: el tamaño de las tarjetas es el normal.
     adulto ? 3 : maxTareas,
   );
-  const { horizontal, escala, compacta } = m;
+  const { horizontal, escala, compacta, soloAhora } = m;
   // Con scroll caben todas; sin él, solo las que entran en la pantalla.
   const maxLado = adulto ? Number.POSITIVE_INFINITY : m.maxLado;
   const estilos = useEstilos(crearEstilos);
@@ -212,21 +226,23 @@ export function AgendaTresBloques({
       }}
       style={[estilos.raiz, { flexDirection: horizontal ? "row" : "column" }]}
     >
-      <Bloque
-        tipo="hecho"
-        etiqueta="Hecho"
-        entradas={bloques.hecho.slice(-maxLado)}
-        ocultas={Math.max(0, bloques.hecho.length - maxLado)}
-        vacio={{ texto: "Todavía nada", pictograma: "esperar" }}
-        horizontal={horizontal}
-        // Como en los bocetos 39 y 40: en «Hecho», el dibujo arriba y el texto debajo.
-        compacta={adulto ? false : compacta}
-        escala={escala}
-        tam={m.lado}
-        onAbrir={onAbrir}
-        conScroll={Boolean(adulto)}
-        pie={pieHecho}
-      />
+      {soloAhora ? null : (
+        <Bloque
+          tipo="hecho"
+          etiqueta="Hecho"
+          entradas={bloques.hecho.slice(-maxLado)}
+          ocultas={Math.max(0, bloques.hecho.length - maxLado)}
+          vacio={{ texto: "Todavía nada", pictograma: "esperar" }}
+          horizontal={horizontal}
+          // Como en los bocetos 39 y 40: en «Hecho», el dibujo arriba y el texto debajo.
+          compacta={adulto ? false : compacta}
+          escala={escala}
+          tam={m.lado}
+          onAbrir={onAbrir}
+          conScroll={Boolean(adulto)}
+          pie={pieHecho}
+        />
+      )}
       <BloqueAhora
         bloques={bloques}
         escala={escala}
@@ -239,21 +255,23 @@ export function AgendaTresBloques({
         onMostrarPasos={onMostrarPasos}
         adulto={adulto}
       />
-      <Bloque
-        tipo="despues"
-        etiqueta="Después"
-        entradas={bloques.despues.slice(0, maxLado)}
-        ocultas={Math.max(0, bloques.despues.length - maxLado)}
-        vacio={{ texto: "Nada más hoy", pictograma: "terminar" }}
-        horizontal={horizontal}
-        // En «Después», tarjetas bajas (dibujo y nombre en una fila), como en los bocetos.
-        compacta={adulto ? true : compacta}
-        escala={escala}
-        tam={m.lado}
-        onAbrir={onAbrir}
-        conScroll={Boolean(adulto)}
-        pie={pieDespues}
-      />
+      {soloAhora ? null : (
+        <Bloque
+          tipo="despues"
+          etiqueta="Después"
+          entradas={bloques.despues.slice(0, maxLado)}
+          ocultas={Math.max(0, bloques.despues.length - maxLado)}
+          vacio={{ texto: "Nada más hoy", pictograma: "terminar" }}
+          horizontal={horizontal}
+          // En «Después», tarjetas bajas (dibujo y nombre en una fila), como en los bocetos.
+          compacta={adulto ? true : compacta}
+          escala={escala}
+          tam={m.lado}
+          onAbrir={onAbrir}
+          conScroll={Boolean(adulto)}
+          pie={pieDespues}
+        />
+      )}
     </View>
   );
 }
