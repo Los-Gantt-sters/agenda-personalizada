@@ -2,7 +2,7 @@
 // visualiza literalmente cómo es la agenda del alumno en ese momento, en modo solo lectura
 // (sin poder empezar, terminar ni modificar tareas).
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
+import { Dimensions, StyleSheet } from "react-native";
 
 import PantallaAgenda from "../agenda";
 import {
@@ -10,7 +10,7 @@ import {
   PreferenciasProvider,
   type PreferenciasApariencia,
 } from "../../src/preferencias";
-import { TemaProvider } from "../../src/temas";
+import { TEMAS, TemaProvider } from "../../src/temas";
 import type { UserRole } from "../../src/tipos/auth";
 
 jest.setTimeout(20_000);
@@ -159,6 +159,25 @@ describe("Pantalla 39: el tutor visualiza la agenda del alumno en modo solo lect
     await screen.findByTestId("bloque-ahora");
     expect(screen.getByTestId("aviso-solo-mirar")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ver semana" })).toBeTruthy();
+  });
+
+  it("si el alumno nunca ha cambiado las suyas, la ve con las de siempre y no con las del tutor", async () => {
+    // El tutor ve su interfaz en oscuro y con la semana; el alumno no tiene nada guardado
+    await render(
+      <TemaProvider temaInicial="oscuro">
+        <PreferenciasProvider
+          preferenciasIniciales={{ tema: "oscuro", avisoPrevio: "no", vistaAgenda: "semanal" }}
+        >
+          <PantallaAgenda />
+        </PreferenciasProvider>
+      </TemaProvider>,
+    );
+
+    await screen.findByTestId("bloque-ahora");
+    expect(screen.queryByTestId("pantalla-06b-semana")).toBeNull();
+    const titulo = StyleSheet.flatten(screen.getByTestId("titulo-pantalla").props.style);
+    expect(titulo.color).toBe(TEMAS.claro.paleta.texto);
+    expect(TEMAS.oscuro.paleta.texto).not.toBe(TEMAS.claro.paleta.texto);
   });
 });
 

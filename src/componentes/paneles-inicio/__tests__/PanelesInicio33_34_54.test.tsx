@@ -38,7 +38,7 @@ describe("SCRUM-244 · Paneles de inicio Tutor (33), Familia (34) y Cocina (54)"
 
       // Las 5 tarjetas del boceto 33.html
       expect(screen.getByText("Mis alumnos")).toBeTruthy();
-      expect(screen.getByText("Biblioteca de tareas")).toBeTruthy();
+      expect(screen.getByText("Mi biblioteca de tareas")).toBeTruthy();
       expect(screen.getByText("Mi biblioteca de pictogramas")).toBeTruthy();
       expect(screen.getByText("Alertas SOS (Push)")).toBeTruthy();
       expect(screen.getByText("Push · 1 sin leer")).toBeTruthy();

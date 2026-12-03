@@ -60,7 +60,7 @@ describe("/docente/panel (pantalla 33)", () => {
     expect(screen.queryByText("CR")).toBeNull();
     for (const titulo of [
       "Mis alumnos",
-      "Biblioteca de tareas",
+      "Mi biblioteca de tareas",
       "Mi biblioteca de pictogramas",
       "Alertas SOS (Push)",
       "Plan B del día",
@@ -68,6 +68,15 @@ describe("/docente/panel (pantalla 33)", () => {
       expect(screen.getByText(titulo)).toBeTruthy();
     }
     expect(screen.queryByText(/^Menú/)).toBeNull();
+  });
+
+  it("«Preferencias» (abajo a la derecha) abre las suyas, para su propia interfaz", async () => {
+    await render(<PanelTutorScreen />);
+
+    const boton = screen.getByTestId("btn-barra-preferencias");
+    expect(boton.props.accessibilityLabel).toBe("Mis preferencias: colores, letra y botones");
+    await fireEvent.press(boton);
+    expect(mockPush).toHaveBeenCalledWith("/preferencias");
   });
 
   it("«Alertas SOS» abre la 47 y «Atrás» vuelve al panel", async () => {

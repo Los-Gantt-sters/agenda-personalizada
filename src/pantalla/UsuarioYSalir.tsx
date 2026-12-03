@@ -7,6 +7,7 @@ import type { Paleta } from "../temas";
 import { useApariencia, useEstilos } from "../ui/apariencia";
 import { Icono } from "../ui/Icono";
 import { Texto } from "../ui/Texto";
+import { useBotonesAdulto } from "./useBotonesAdulto";
 
 /** Iniciales del nombre y el primer apellido: «Pablo Ruiz Alarcón» → «PR»; «Ana» → «A». */
 export function inicialesDe(nombre: string): string {
@@ -52,6 +53,8 @@ export function UsuarioYSalir({
 }: UsuarioYSalirProps) {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
+  // Del tamaño y la forma de los botones de las Preferencias del adulto
+  const { escala, radioBoton } = useBotonesAdulto();
 
   return (
     <View style={e.fila}>
@@ -71,13 +74,24 @@ export function UsuarioYSalir({
       {alCerrarSesion ? (
         <TouchableOpacity
           testID={idSalir}
-          style={e.salir}
+          style={[
+            e.salir,
+            escala !== 1 || radioBoton(12) !== 12
+              ? {
+                  minHeight: Math.round(44 * escala),
+                  paddingHorizontal: Math.round(12 * escala),
+                  borderRadius: radioBoton(12),
+                }
+              : null,
+          ]}
           onPress={alCerrarSesion}
           accessibilityRole="button"
           accessibilityLabel={etiquetaCerrarSesion}
         >
-          <Icono nombre="salir" color={colores.texto} tam={18} />
-          <Texto style={e.salirTexto}>{textoCerrarSesion}</Texto>
+          <Icono nombre="salir" color={colores.texto} tam={Math.round(18 * escala)} />
+          <Texto style={[e.salirTexto, escala !== 1 && { fontSize: Math.round(15 * escala) }]}>
+            {textoCerrarSesion}
+          </Texto>
         </TouchableOpacity>
       ) : null}
     </View>

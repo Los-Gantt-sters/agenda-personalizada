@@ -10,6 +10,7 @@ import { useApariencia, useEstilos } from "../ui/apariencia";
 import { Icono, type NombreIcono } from "../ui/Icono";
 import { Texto } from "../ui/Texto";
 import { Pantalla } from "./Pantalla";
+import { useBotonesAdulto } from "./useBotonesAdulto";
 import { UsuarioYSalir, inicialesDe } from "./UsuarioYSalir";
 
 export interface AccesoPanel {
@@ -49,6 +50,8 @@ export interface PanelAdultoProps {
   inicialesUsuario?: string;
   /** Identificador de prueba del contenedor principal (`pantalla-33-panel-tutor` o `pantalla-34-panel-familia`). */
   testID?: string;
+  /** Con ella sale «Preferencias» abajo a la derecha, para cambiar su propia interfaz. */
+  alAbrirPreferencias?: () => void;
 }
 
 export interface CuadriculaAccesosProps {
@@ -69,6 +72,16 @@ export function CuadriculaAccesos({ accesos, testID }: CuadriculaAccesosProps) {
   const e = useEstilos(crearEstilos);
   const { width } = useWindowDimensions();
   const dosColumnas = width >= 700 || width === 0;
+  // Tamaño y forma de los botones de las Preferencias del adulto
+  const { escala, radioTarjeta } = useBotonesAdulto();
+  const medidas =
+    escala !== 1 || radioTarjeta(12) !== 12
+      ? {
+          minHeight: Math.round(96 * escala),
+          paddingVertical: Math.round(16 * escala),
+          borderRadius: radioTarjeta(12),
+        }
+      : null;
 
   return (
     <View style={e.lista} testID={testID}>
@@ -86,6 +99,7 @@ export function CuadriculaAccesos({ accesos, testID }: CuadriculaAccesosProps) {
             testID={a.testID}
             style={[
               e.acceso,
+              medidas,
               dosColumnas ? e.accesoMitad : null,
               principal && e.accesoPrincipal,
               enAlerta && e.accesoAlerta,
@@ -94,7 +108,7 @@ export function CuadriculaAccesos({ accesos, testID }: CuadriculaAccesosProps) {
             accessibilityRole="button"
             accessibilityLabel={a.etiquetaAccesible}
           >
-            <Icono nombre={a.icono} color={colorIcono} tam={32} />
+            <Icono nombre={a.icono} color={colorIcono} tam={Math.round(32 * escala)} />
             <View style={e.textos}>
               <View style={e.filaTitulo}>
                 <Texto style={[e.accesoTitulo, principal && e.textoPrincipal]}>{a.titulo}</Texto>
@@ -133,6 +147,7 @@ export function PanelAdulto({
   nombreUsuario,
   inicialesUsuario,
   testID,
+  alAbrirPreferencias,
 }: PanelAdultoProps) {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
@@ -154,8 +169,12 @@ export function PanelAdulto({
       titulo={titulo}
       simbolo={<Icono nombre={iconoCabecera} color={colores.primario} tam={30} />}
       derecha={derecha}
+      // Es la pantalla de inicio del adulto: no hay nada antes. Se fija aquí porque, al cambiar sus
+      // colores desde Preferencias, el panel se vuelve a pintar debajo y creería que sí lo hay.
+      alAtras={null}
       sinAyuda
       sinAccesibilidad
+      alAbrirPreferencias={alAbrirPreferencias}
     >
       <View style={e.columna} testID={testID}>
         <Texto style={e.saludo}>{saludo}</Texto>

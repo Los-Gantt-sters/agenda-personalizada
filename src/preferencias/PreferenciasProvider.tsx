@@ -2,6 +2,8 @@
 // aquí se guarda todo lo demás (letra, botones, forma, formato 17, locución, vistaAgenda 24,
 // tareasVisibles 24, reloj y avisoPrevio 25, ayudas 26 y barrido por pulsadores) y se sincroniza
 // también con MotorBarridoProvider cuando está montado.
+// Con la sesión de un adulto (tutor, familia...) son las de su propia interfaz: colores, letra y
+// botones, guardadas en su cuenta (preferenciasUsuarioService) y no en las de ningún alumno.
 import React, {
   createContext,
   useCallback,
@@ -17,6 +19,10 @@ import {
   cargarPreferenciasPersistidas,
   guardarPreferenciasPersistidas,
 } from "../servicios/preferenciasAlumnoService";
+import {
+  cargarPreferenciasUsuario,
+  guardarPreferenciasUsuario,
+} from "../servicios/preferenciasUsuarioService";
 import { esIdDeAlumnoReal } from "../servicios/destinoAgendaAlumno";
 import { useSesionOpcional } from "../sesion/SesionProvider";
 import { useTema, type NombreTema } from "../temas";
@@ -67,6 +73,8 @@ export function PreferenciasProvider({
     if (matchCorreo?.[1] && esIdDeAlumnoReal(matchCorreo[1])) return matchCorreo[1];
     return esIdDeAlumnoReal(sesion.user.id) ? sesion.user.id : null;
   }, [sesion]);
+  // Un adulto con sesión tiene las suyas, para su propia interfaz.
+  const usuarioAdultoId = sesion && sesion.user.role !== "estudiante" ? sesion.user.id : null;
 
   const [resto, setResto] = useState<SinTema>(() => {
     const { tema: _tema, ...sinTema } = normalizarPreferencias(preferenciasIniciales);
@@ -83,13 +91,19 @@ export function PreferenciasProvider({
 
   const preferencias = useMemo<PreferenciasApariencia>(() => ({ ...resto, tema }), [resto, tema]);
 
-  // Carga las preferencias persistidas cuando arranca la app o cambia el alumno de la sesión.
+  // Carga las preferencias persistidas cuando arranca la app o cambia quién tiene la sesión.
   useEffect(() => {
     if (!persistir) return;
     let vigente = true;
-    void cargarPreferenciasPersistidas(alumnoSesionId).then((cargadas) => {
-      if (!vigente || !cargadas) return;
-      const { tema: temaCargado, ...sinTema } = cargadas;
+    const carga = usuarioAdultoId
+      ? cargarPreferenciasUsuario(usuarioAdultoId)
+      : cargarPreferenciasPersistidas(alumnoSesionId);
+    void carga.then((cargadas) => {
+      if (!vigente) return;
+      // Sin nada guardado, las de siempre: no se quedan las de quien usaba antes el dispositivo
+      // (p. ej. los colores del tutor al entrar luego un alumno).
+      const { tema: temaCargado, ...sinTema } =
+        cargadas ?? normalizarPreferencias(PREFERENCIAS_POR_DEFECTO);
       temaRef.current = temaCargado;
       restoRef.current = sinTema;
       cambiarTema(temaCargado);
@@ -98,7 +112,17 @@ export function PreferenciasProvider({
     return () => {
       vigente = false;
     };
-  }, [persistir, alumnoSesionId, cambiarTema]);
+  }, [persistir, alumnoSesionId, usuarioAdultoId, cambiarTema]);
+
+  // Guarda donde toca: en la cuenta del adulto o en las del alumno (o del dispositivo, sin sesión).
+  const guardar = useCallback(
+    (preferencias: PreferenciasApariencia) => {
+      if (!persistir) return;
+      if (usuarioAdultoId) void guardarPreferenciasUsuario(preferencias, usuarioAdultoId);
+      else void guardarPreferenciasPersistidas(preferencias, alumnoSesionId);
+    },
+    [persistir, usuarioAdultoId, alumnoSesionId],
+  );
 
   // Sincroniza el modo y la velocidad de barrido con MotorBarridoProvider cuando está activo
   useEffect(() => {
@@ -125,11 +149,9 @@ export function PreferenciasProvider({
         restoRef.current = sinTema;
         setResto(sinTema);
       }
-      if (persistir) {
-        void guardarPreferenciasPersistidas(siguiente, alumnoSesionId);
-      }
+      guardar(siguiente);
     },
-    [cambiarTema, persistir, alumnoSesionId],
+    [cambiarTema, guardar],
   );
 
   const restablecer = useCallback(() => {
@@ -139,10 +161,8 @@ export function PreferenciasProvider({
     restoRef.current = sinTema;
     cambiarTema(temaPorDefecto);
     setResto(sinTema);
-    if (persistir) {
-      void guardarPreferenciasPersistidas(defecto, alumnoSesionId);
-    }
-  }, [cambiarTema, persistir, alumnoSesionId]);
+    guardar(defecto);
+  }, [cambiarTema, guardar]);
 
   const valor = useMemo<ValorPreferencias>(
     () => ({ preferencias, estilos: estilosApariencia(preferencias), cambiar, restablecer }),

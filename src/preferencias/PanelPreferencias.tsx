@@ -10,6 +10,9 @@
 //   * El botón inferior «Atrás» vuelve al menú 16 SIN guardar los cambios del borrador.
 //   * El botón inferior «Guardar cambios» confirma y guarda los cambios en PreferenciasProvider y
 //     vuelve al menú 16.
+// - Un adulto que abre las suyas (sin `alumnoId`, p. ej. el tutor desde su panel) ve «Mis preferencias»
+//   solo con lo de su interfaz: fondo y colores, texto y tipografía y botones.
+import { useRouter, type Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 
@@ -20,6 +23,8 @@ import {
 } from "../componentes/barrido-pulsadores/tiposBarrido";
 import { Pantalla } from "../pantalla/Pantalla";
 import { useSesionOpcional } from "../sesion/SesionProvider";
+import { getRoleHomeRoute } from "../servicios/authService";
+import type { AuthSession } from "../tipos/auth";
 import { guardarVistaAgendaDeSesion } from "../servicios/destinoAgendaAlumno";
 import {
   cargarPreferenciasPersistidas,
@@ -142,6 +147,23 @@ const APARTADOS_MENU_16: {
   },
 ];
 
+const CORREO_ALUMNO = /^alu-(.+)@alumnos\.agensible$/i;
+
+/** Adónde lleva «Atrás» en el menú 16 si no hay pantalla anterior (p. ej. tras recargar). */
+function inicioDe(sesion: AuthSession | null): string {
+  if (!sesion) return "/agenda";
+  if (sesion.user.role !== "estudiante") return getRoleHomeRoute(sesion.user.role);
+  const alumno = CORREO_ALUMNO.exec(sesion.user.email ?? "")?.[1];
+  return alumno ? `/agenda?estudiante=${encodeURIComponent(alumno)}` : "/agenda";
+}
+
+/** Lo que un adulto puede cambiar de su propia interfaz. */
+const APARTADOS_ADULTO: ApartadoPreferencias16[] = [
+  "fondoColores18",
+  "textoTipografia19",
+  "botones22",
+];
+
 function resumenApartado16(clave: ApartadoPreferencias16, p: PreferenciasApariencia): string {
   switch (clave) {
     case "queSeVe17":
@@ -180,7 +202,13 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
   const e = useEstilos(crearEstilos);
   const { preferencias, cambiar, restablecer } = usePreferencias();
   const sesion = useSesionOpcional()?.sesion;
+  const router = useRouter();
   const esAlumno = !sesion || sesion.user.role === "estudiante";
+  // Un adulto con sus propias preferencias (las de su interfaz), no las de un alumno
+  const propiasDeAdulto = !alumnoId && !esAlumno;
+  const apartados = propiasDeAdulto
+    ? APARTADOS_MENU_16.filter((a) => APARTADOS_ADULTO.includes(a.clave))
+    : APARTADOS_MENU_16;
   const nombreAlumno =
     nombreAlumnoProp?.trim() ||
     (sesion?.user.role === "estudiante"
@@ -238,7 +266,7 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
       } else {
         cambiar(borrador);
         // MOD HU-17: con la sesión del alumno, la «Pantalla al entrar» se guarda también en Supabase.
-        if (borrador.vistaAgenda !== preferencias.vistaAgenda)
+        if (!propiasDeAdulto && borrador.vistaAgenda !== preferencias.vistaAgenda)
           void guardarVistaAgendaDeSesion(borrador.vistaAgenda);
       }
       setAvisoGuardado(true);
@@ -251,9 +279,14 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
   if (!abierto || !borrador) {
     return (
       <Pantalla
-        titulo={`Preferencias · ${nombreAlumno}`}
+        titulo={propiasDeAdulto ? "Mis preferencias" : `Preferencias · ${nombreAlumno}`}
         simbolo={<Icono nombre="paleta" color={colores.primario} tam={32} />}
-        // SCRUM-230: ya estamos en el menú 16; «Atrás» vuelve a la pantalla de antes.
+        // SCRUM-230: ya estamos en el menú 16; «Atrás» vuelve a la pantalla de antes. Se decide al
+        // pulsarlo: al entrar, la navegación aún no cuenta la pantalla de antes y saldría apagado.
+        alAtras={() => {
+          if (router.canGoBack?.()) router.back();
+          else router.replace(inicioDe(sesion ?? null) as Href);
+        }}
         sinAccesibilidad
         sinAyuda={!esAlumno}
       >
@@ -262,7 +295,11 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
             <Text accessibilityRole="header" style={e.pregunta}>
               ¿Qué quieres configurar?
             </Text>
-            <Text style={e.notaMenu16}>Elige qué aspecto o ayuda quieres cambiar</Text>
+            <Text style={e.notaMenu16}>
+              {propiasDeAdulto
+                ? "Elige cómo quieres ver la app: colores, letra y botones"
+                : "Elige qué aspecto o ayuda quieres cambiar"}
+            </Text>
           </View>
 
           {avisoGuardado ? (
@@ -277,7 +314,7 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
           ) : null}
 
           <View style={e.rejilla} testID="menu-preferencias">
-            {APARTADOS_MENU_16.map((a) => {
+            {apartados.map((a) => {
               const valor = resumenApartado16(a.clave, preferenciasActivas);
               return (
                 <Pressable
@@ -318,7 +355,8 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
               } else {
                 restablecer();
                 // «Volver a lo de siempre» también vuelve a «Hoy» en Supabase (revisión de Jaime).
-                void guardarVistaAgendaDeSesion(PREFERENCIAS_POR_DEFECTO.vistaAgenda);
+                if (!propiasDeAdulto)
+                  void guardarVistaAgendaDeSesion(PREFERENCIAS_POR_DEFECTO.vistaAgenda);
               }
               setAvisoGuardado(true);
             }}

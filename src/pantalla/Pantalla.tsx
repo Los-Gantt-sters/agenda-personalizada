@@ -56,6 +56,11 @@ export interface PantallaProps {
   sinAyuda?: boolean;
   /** Sin botón «Preferencias» (p. ej. en el propio menú 16). El hueco se queda para no mover las flechas. */
   sinAccesibilidad?: boolean;
+  /**
+   * Botón «Preferencias» abajo a la derecha para un adulto, que cambia así su propia interfaz
+   * (colores, letra y botones): p. ej. el tutor en su panel. Sale aunque haya `sinAccesibilidad`.
+   */
+  alAbrirPreferencias?: () => void;
   /** Botón adicional junto a «Atrás» y «Adelante» en la barra inferior. */
   centroExtra?: ReactNode;
   children: ReactNode;
@@ -98,6 +103,7 @@ export function Pantalla({
   conSonido = false,
   sinAyuda = false,
   sinAccesibilidad = false,
+  alAbrirPreferencias,
   centroExtra,
   children,
   testID,
@@ -142,7 +148,18 @@ export function Pantalla({
             ) : null
           }
           barraDerecha={
-            // Hacen falta las preferencias (si no, no hay nada que configurar) y, por SCRUM-230,
+            alAbrirPreferencias ? (
+              <BotonBarra
+                icono="accesibilidad"
+                texto="Preferencias"
+                etiqueta="Mis preferencias: colores, letra y botones"
+                canal={canal}
+                alPulsar={alAbrirPreferencias}
+                ancho={ANCHO_BOTON_LADO}
+                textoPequeno
+                testID="btn-barra-preferencias"
+              />
+            ) : // Hacen falta las preferencias (si no, no hay nada que configurar) y, por SCRUM-230,
             // un alumno con sesión al que el tutor le deje cambiarlas.
             prefs && conPreferencias && !sinAccesibilidad ? (
               <BotonBarra
