@@ -27,7 +27,12 @@ jest.mock("../../src/servicios/planBService", () => ({
 }));
 
 const mockAlumnos = obtenerAlumnos as jest.Mock;
-const LUCAS = { id: "00000000-0000-0000-0000-000000000002", nombre: "Lucas", apellidos: "García" };
+const LUCAS = {
+  id: "00000000-0000-0000-0000-000000000002",
+  nombre: "Lucas",
+  apellidos: "García",
+  iconoPersonal: "🦊",
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -52,11 +57,12 @@ describe("/docente/plan-b", () => {
     expect(await screen.findByText("Plan B general de la clase")).toBeTruthy();
   });
 
-  it("con ?alumno=elegir pide el alumno y abre su 47b", async () => {
+  it("con ?alumno=elegir muestra el icono personal del alumno (no el de clase) y abre su 47b", async () => {
     mockParams.alumno = "elegir";
     await render(<PantallaRuta />);
 
-    await fireEvent.press(await screen.findByLabelText("Lucas García: cambiar su Plan B"));
+    expect(await screen.findByText("🦊")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText("Lucas García: cambiar su Plan B"));
     expect(await screen.findByText("Plan B de Lucas")).toBeTruthy();
   });
 });
