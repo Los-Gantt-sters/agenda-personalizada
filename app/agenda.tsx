@@ -53,8 +53,10 @@ import { obtenerAlumno } from "../src/servicios/agendaAdultoService";
 import { cargarPreferenciasPersistidas } from "../src/servicios/preferenciasAlumnoService";
 import { UsuarioYSalir } from "../src/pantalla/UsuarioYSalir";
 import {
+  PREFERENCIAS_POR_DEFECTO,
   PreferenciasProvider,
   TAREAS_VISIBLES,
+  normalizarPreferencias,
   usePreferenciasOpcional,
   type PreferenciasApariencia,
 } from "../src/preferencias";
@@ -84,6 +86,9 @@ const VISTA_ADULTO: Partial<Record<UserRole, "tutor" | "familia">> = {
 
 /** Desde este ancho, el chip de los adultos lleva también el nombre (en la tableta, solo iniciales). */
 const ANCHO_CHIP_COMPLETO = 1200;
+
+/** Preferencias de un alumno que nunca las ha cambiado. */
+const PREFERENCIAS_ALUMNO_DE_SIEMPRE = normalizarPreferencias(PREFERENCIAS_POR_DEFECTO);
 
 /**
  * Adónde lleva «Atrás» a un adulto si no hay pantalla anterior. El tutor que mira la agenda de un
@@ -150,9 +155,12 @@ export default function PantallaAgenda() {
     };
   }, [esAlumno, estudiante]);
 
+  // Sin las del alumno (aún no han llegado o nunca las ha cambiado), las de siempre: nunca las del
+  // adulto que mira, que tiene las suyas para su propia interfaz.
   const prefsCargadasAlumno =
-    !esAlumno && estudiante && prefsAlumno?.estudianteId === estudiante
-      ? prefsAlumno.preferencias
+    !esAlumno && estudiante
+      ? ((prefsAlumno?.estudianteId === estudiante ? prefsAlumno.preferencias : null) ??
+        PREFERENCIAS_ALUMNO_DE_SIEMPRE)
       : null;
 
   // Pantallas 39 y 40: nombre del alumno para «Agenda de Alejandro».
@@ -295,16 +303,19 @@ function ContenidoAgenda({
     else router.replace(destinoAtrasAdulto(rol, estudiante));
   };
 
+  // Cierra la sesión y lleva a la entrada de cada uno: la de los adultos o la del alumnado («/»).
+  const cerrarSesionY = (destino: "/login" | "/") => () => {
+    void (async () => {
+      await valorSesion?.cerrarSesion();
+      router.replace(destino);
+    })();
+  };
+
   const derechaAdulto =
     rolAdulto && sesion ? (
       <UsuarioYSalir
         nombreUsuario={sesion.user.fullName}
-        alCerrarSesion={() => {
-          void (async () => {
-            await valorSesion?.cerrarSesion();
-            router.replace("/login");
-          })();
-        }}
+        alCerrarSesion={cerrarSesionY("/login")}
         idChip="chip-usuario-agenda"
         idSalir="boton-salir-agenda"
         // En la tableta (1024) no cabrían el título, la fecha, «Ver semana», el nombre y
@@ -312,6 +323,18 @@ function ContenidoAgenda({
         compacto={anchoVentana < ANCHO_CHIP_COMPLETO}
       />
     ) : null;
+
+  // El alumno con sesión también puede salir, pero solo desde su agenda (la del día y la semana):
+  // ni en sus tareas ni en Preferencias, que van con otras cabeceras.
+  const salirAlumno =
+    esAlumno && sesion ? (
+      <UsuarioYSalir
+        alCerrarSesion={cerrarSesionY("/")}
+        etiquetaCerrarSesion="Salir de mi agenda"
+        idSalir="boton-salir-alumno"
+      />
+    ) : null;
+  const derechaSesion = derechaAdulto ?? salirAlumno;
 
   if (dia === null) {
     return (
@@ -324,7 +347,7 @@ function ContenidoAgenda({
           alAtras={esAlumno ? null : volverAdulto}
           conSonido={esAlumno}
           sinAccesibilidad={Boolean(rolAdulto)}
-          derechaExtra={derechaAdulto}
+          derechaExtra={derechaSesion}
         />
       </>
     );
@@ -370,7 +393,7 @@ function ContenidoAgenda({
                 {fechaDeHoy(aFecha(dia))}
               </Texto>
               {semanaDisponible ? <BotonVerSemana onPress={() => setDiaAbierto(null)} /> : null}
-              {derechaAdulto}
+              {derechaSesion}
             </View>
           ),
           // Sin «Preferencias» abajo para los adultos, como en los bocetos 39 y 40.
