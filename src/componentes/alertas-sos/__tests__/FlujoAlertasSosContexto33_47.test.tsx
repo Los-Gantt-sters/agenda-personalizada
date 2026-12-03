@@ -1,7 +1,7 @@
 /**
  * Pruebas unitarias y de integración de SCRUM-129 (`T-19.3`):
  * - Registro automático de última sala y tarea activa al emitir la alerta SOS.
- * - Sincronización en tiempo real entre Panel Tutor (33), Alertas SOS (47) y Agenda (39).
+ * - Sincronización en tiempo real entre Panel Tutor (33) y Alertas SOS (47).
  */
 
 import React from "react";
@@ -18,7 +18,7 @@ import { FlujoAlertasSosTutor } from "../FlujoAlertasSosTutor";
 
 jest.spyOn(servicioSonidos, "reproducirSonido").mockImplementation(() => {});
 
-describe("SCRUM-129 · Registro de sala/tarea activa y flujo Tutor 33 <-> 47 <-> 39", () => {
+describe("SCRUM-129 · Registro de sala/tarea activa y flujo Tutor 33 <-> 47", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     reiniciarAlertasSosDemo();
@@ -101,15 +101,5 @@ describe("SCRUM-129 · Registro de sala/tarea activa y flujo Tutor 33 <-> 47 <->
     await fireEvent.press(screen.getByLabelText("Atrás"));
     expect(screen.getByTestId("pantalla-33-panel-tutor")).toBeTruthy();
     expect(screen.getByText("Sin alertas pendientes")).toBeTruthy();
-  });
-
-  it("permite abrir la agenda del alumno (Pantalla 39) desde «Cambiar agenda» en la Pantalla 47", async () => {
-    await render(<FlujoAlertasSosTutor vistaInicial="47" />);
-
-    expect(screen.getByTestId("pantalla-47-alertas-sos")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("btn-47-cambiar-agenda-sos-0"));
-
-    expect(screen.getByTestId("pantalla-39-agenda-tutor")).toBeTruthy();
-    expect(screen.getByText("Agenda de Alejandro")).toBeTruthy();
   });
 });

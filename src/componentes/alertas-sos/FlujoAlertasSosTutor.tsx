@@ -1,7 +1,7 @@
 /**
- * Orquestador reactivo entre el Panel del Tutor (Pantalla 33),
- * la vista de Alertas SOS · Push en tiempo real (Pantalla 47) y la Agenda del alumno (Pantalla 39)
- * sincronizado con `alertasSosService` (SCRUM-126 / SCRUM-129 · T-19.3).
+ * Orquestador reactivo entre el Panel del Tutor (Pantalla 33) y la vista de
+ * Alertas SOS · Push en tiempo real (Pantalla 47), sincronizado con `alertasSosService`
+ * (SCRUM-126 / SCRUM-129 · T-19.3).
  */
 
 import React, { useEffect, useState } from "react";
@@ -16,11 +16,10 @@ import {
 import type { Paleta } from "../../temas";
 import { Icono, Texto, useApariencia, useEstilos } from "../../ui";
 import { PantallaBibliotecaPictogramas51 } from "../biblioteca-pictogramas";
-import { AgendaAdultoAlumno } from "../tutor-familia/AgendaAdultoAlumno";
 import type { AlertaSosTutor } from "./datosAlertasSos";
 import { PantallaAlertasSos47 } from "./PantallaAlertasSos47";
 
-export type VistaFlujoSosTutor = "33" | "47" | "39" | "51";
+export type VistaFlujoSosTutor = "33" | "47" | "51";
 export type DestinoPanelTutorSos = "35" | "31" | "51" | "47" | "47c";
 
 export interface FlujoAlertasSosTutorProps {
@@ -28,8 +27,6 @@ export interface FlujoAlertasSosTutorProps {
   vistaInicial?: VistaFlujoSosTutor;
   /** Nombre del tutor autenticado (`"Carmen Ruiz"` por defecto). */
   nombreTutor?: string;
-  /** Se invoca al pulsar «Activar Plan B de <Alumno>» en 47 (-> Pantalla 47b). */
-  alActivarPlanBAlumno?: (alerta: AlertaSosTutor) => void;
   /** Se invoca al navegar a otros destinos del Panel 33 (`"35"`, `"31"`, `"51"`, `"47c"`). */
   alNavegarPanelTutor?: (destino: Exclude<DestinoPanelTutorSos, "47">) => void;
   /** Acción para cerrar sesión (-> Pantalla 05 `/login`). */
@@ -38,15 +35,13 @@ export interface FlujoAlertasSosTutorProps {
 
 /**
  * Conecta en tiempo real la tarjeta «Alertas SOS (Push)» de la Pantalla 33
- * (borde rojo + insignia `Push · N sin leer`) con la Pantalla 47 y el acceso rápido
- * a cambiar/ver la agenda del alumno (Pantalla 39).
+ * (borde rojo + insignia `Push · N sin leer`) con la Pantalla 47.
  * @param props Propiedades del flujo de alertas SOS del tutor
- * @returns Vista activa (33, 47 o 39) sincronizada en tiempo real
+ * @returns Vista activa (33, 47 o 51) sincronizada en tiempo real
  */
 export function FlujoAlertasSosTutor({
   vistaInicial = "33",
   nombreTutor = "Carmen Ruiz",
-  alActivarPlanBAlumno,
   alNavegarPanelTutor,
   alCerrarSesion = () => {},
 }: FlujoAlertasSosTutorProps) {
@@ -54,7 +49,6 @@ export function FlujoAlertasSosTutor({
   const estilos = useEstilos(crearEstilos);
   const [vista, setVista] = useState<VistaFlujoSosTutor>(vistaInicial);
   const [alertas, setAlertas] = useState<AlertaSosTutor[]>(() => obtenerAlertasSosActivas());
-  const [alumnoAgenda, setAlumnoAgenda] = useState<string>("Alejandro");
 
   useEffect(() => {
     const desuscribir = suscribirAlertasSosPush((nuevas) => {
@@ -76,13 +70,6 @@ export function FlujoAlertasSosTutor({
         alMarcarAtendida={(alertaId) => {
           marcarAlertaSosAtendida(alertaId);
         }}
-        alActivarPlanBAlumno={(alerta) => {
-          alActivarPlanBAlumno?.(alerta);
-        }}
-        alAbrirAgendaAlumno={(alerta) => {
-          setAlumnoAgenda(alerta.nombreAlumno);
-          setVista("39");
-        }}
         alAtras={() => setVista("33")}
         alCerrarSesion={alCerrarSesion}
       />
@@ -96,19 +83,6 @@ export function FlujoAlertasSosTutor({
         nombreUsuario={nombreTutor}
         usarBaseDeDatos
         alAtras={() => setVista("33")}
-        alCerrarSesion={alCerrarSesion}
-      />
-    );
-  }
-
-  if (vista === "39") {
-    return (
-      <AgendaAdultoAlumno
-        rol="tutor"
-        nombreAlumno={alumnoAgenda}
-        nombreAdulto={nombreTutor}
-        alAbrirTarea={() => {}}
-        alAtras={() => setVista("47")}
         alCerrarSesion={alCerrarSesion}
       />
     );
@@ -206,7 +180,7 @@ export function FlujoAlertasSosTutor({
                 </View>
               </View>
               <Texto style={estilos.descTarjeta33}>
-                Borde rojo si hay push sin leer; activa Plan B o revisa agenda.
+                Borde rojo si hay push sin leer; márcalos como atendidos.
               </Texto>
             </View>
           </Pressable>
