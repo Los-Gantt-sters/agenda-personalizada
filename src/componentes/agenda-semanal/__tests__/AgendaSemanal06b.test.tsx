@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { StyleSheet } from "react-native";
 import { AgendaSemanal06b } from "../AgendaSemanal06b";
 import { agendaDemoSemana } from "../datosDemoSemana";
 import { crearRepositorioMemoria } from "../../agenda/repositorioMemoria";
@@ -49,6 +50,17 @@ describe("Pantalla 06b: agenda semanal (SCRUM-124: T-17.1)", () => {
     expect(screen.getByTestId("tarjeta-dia-2026-11-15").props.accessibilityLabel).toBe(
       "Domingo 15 de noviembre: 2 tareas",
     );
+  });
+
+  it("cada día lleva su letra, cada una de un color distinto", async () => {
+    await abrir();
+    const colores = ["L", "M", "X", "J", "V", "S", "D"].map((letra, i) => {
+      const texto = screen.getByTestId(`letra-dia-${i}`);
+      expect(texto).toHaveTextContent(letra);
+      return StyleSheet.flatten(texto.parent?.props.style).backgroundColor;
+    });
+    expect(colores).not.toContain(undefined);
+    expect(new Set(colores).size).toBe(7);
   });
 
   it("tocar un día abre su agenda; «Adelante» abre la de hoy y «Ver hoy» también", async () => {

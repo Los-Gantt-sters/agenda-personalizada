@@ -4,11 +4,12 @@
 //   noviembre ▾») para cambiar de semana; a la derecha, un único botón «Ver hoy» (→ 06), en vez de
 //   pestañas Hoy | Semana.
 // - La semana entera, de lunes a domingo (también sábado y domingo): una tarjeta por día con su
-//   nombre, el número, el dibujo de su primera tarea y cuántas tareas tiene. La de hoy va marcada
+//   nombre, el número, su letra en grande (L, M, X, J, V, S, D; cada una de un color) y cuántas
+//   tareas tiene. La de hoy va marcada
 //   («Jueves · Hoy») y es la elegida al entrar.
 // - «Toca un día de la semana para abrir la agenda»: tocar una tarjeta abre la agenda de ese día (06).
 // - Abajo, «Atrás» apagado (el alumno no sale de su agenda por error) y «Adelante» → 06.
-// RNF4.1: sin scroll; las tarjetas se ajustan al ancho.
+// RNF4.1: sin scroll; las tarjetas se ajustan al ancho y al alto.
 import { useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -19,14 +20,24 @@ import {
   useWindowDimensions,
 } from "react-native";
 import type { RepositorioAgenda } from "../agenda/tipos";
-import { PictogramaTarea } from "../agenda/PictogramaTarea";
 import { hoyISO } from "../agenda/useAgendaDia";
 import { Pantalla } from "../../pantalla/Pantalla";
 import type { Paleta } from "../../temas";
 import { Icono, PictogramaInterfaz, Texto, useApariencia, useEstilos } from "../../ui";
 import { BotonSemana, CalendarioSemana } from "./CalendarioSemana";
-import { NOMBRES_DIA, aFecha, lunesDe, textoDiaMes, textoTareas } from "./semana";
+import { INICIALES_DIA, NOMBRES_DIA, aFecha, lunesDe, textoDiaMes, textoTareas } from "./semana";
 import { useSemana } from "./useSemana";
+
+/** Color del cuadro de cada día, de lunes a domingo (contraste AA con la letra blanca). */
+const COLORES_DIA = [
+  "#1D4ED8",
+  "#15803D",
+  "#B45309",
+  "#7E22CE",
+  "#B91C1C",
+  "#0F766E",
+  "#BE185D",
+] as const;
 
 export function AgendaSemanal06b({
   repo,
@@ -61,14 +72,16 @@ export function AgendaSemanal06b({
   const ventana = useWindowDimensions();
   const [lunes, setLunes] = useState(() => lunesDe(hoy));
   const [calendarioAbierto, setCalendarioAbierto] = useState(false);
-  const [ancho, setAncho] = useState<number | null>(null);
+  const [area, setArea] = useState<{ width: number; height: number } | null>(null);
   const { dias, cargando, error } = useSemana(repo, estudianteId, lunes);
 
   // Al entrar está elegido hoy; en otra semana, su lunes.
   const elegido = lunesDe(hoy) === lunes ? hoy : lunes;
-  const anchoUtil = (ancho ?? ventana.width) - 48;
-  const anchoTarjeta = Math.max(84, Math.min(150, (anchoUtil - 10 * 6) / 7));
-  const tamPicto = Math.min(72, anchoTarjeta - 24);
+  const anchoUtil = (area?.width ?? ventana.width) - 32;
+  const anchoTarjeta = Math.max(84, Math.min(190, (anchoUtil - 8 * 6) / 7));
+  // El alto que sobra quitando la instrucción y los márgenes.
+  const altoTarjeta = Math.max(260, Math.min(420, (area?.height ?? ventana.height - 170) - 130));
+  const tamLetra = Math.min(140, anchoTarjeta - 20, altoTarjeta * 0.4);
 
   return (
     <Pantalla
@@ -104,8 +117,9 @@ export function AgendaSemanal06b({
       <View
         style={e.cuerpo}
         onLayout={(ev) => {
-          const w = ev.nativeEvent.layout.width;
-          if (ancho === null || Math.abs(ancho - w) > 1) setAncho(w);
+          const { width, height } = ev.nativeEvent.layout;
+          if (!area || Math.abs(area.width - width) > 1 || Math.abs(area.height - height) > 1)
+            setArea({ width, height });
         }}
       >
         <Texto style={e.instruccion} accessibilityRole="header">
@@ -124,7 +138,6 @@ export function AgendaSemanal06b({
               const esHoy = d.fecha === hoy;
               const esElegido = d.fecha === elegido;
               const nombre = `${NOMBRES_DIA[i]}${esHoy ? " · Hoy" : ""}`;
-              const primera = d.entradas[0];
               return (
                 <Pressable
                   key={d.fecha}
@@ -135,7 +148,7 @@ export function AgendaSemanal06b({
                   onPress={() => alAbrirDia(d.fecha)}
                   style={({ pressed }) => [
                     e.tarjeta,
-                    { width: anchoTarjeta },
+                    { width: anchoTarjeta, minHeight: altoTarjeta },
                     esElegido && e.tarjetaElegida,
                     pressed && e.pulsado,
                   ]}
@@ -158,11 +171,23 @@ export function AgendaSemanal06b({
                     {nombre}
                   </Texto>
                   <Texto style={e.numeroDia}>{String(aFecha(d.fecha).getDate())}</Texto>
-                  {primera ? (
-                    <PictogramaTarea tarea={primera.tarea} tam={tamPicto} />
-                  ) : (
-                    <View style={{ width: tamPicto, height: tamPicto }} />
-                  )}
+                  <View
+                    style={[
+                      e.cuadroLetra,
+                      { width: tamLetra, height: tamLetra, backgroundColor: COLORES_DIA[i] },
+                    ]}
+                  >
+                    <Texto
+                      escalar={false}
+                      style={[
+                        e.letraDia,
+                        { fontSize: tamLetra * 0.68, lineHeight: tamLetra * 0.9 },
+                      ]}
+                      testID={`letra-dia-${i}`}
+                    >
+                      {INICIALES_DIA[i]}
+                    </Texto>
+                  </View>
                   <View style={[e.pildora, esHoy && e.pildoraHoy]}>
                     <Texto style={[e.textoPildora, esHoy && e.textoPildoraHoy]} numberOfLines={1}>
                       {textoTareas(d.entradas.length)}
@@ -219,15 +244,13 @@ const crearEstilos = (c: Paleta) =>
       alignItems: "center",
       justifyContent: "center",
       gap: 22,
-      paddingHorizontal: 24,
+      paddingHorizontal: 16,
       paddingVertical: 16,
       backgroundColor: c.fondo,
     },
     instruccion: { fontSize: 24, fontWeight: "700", color: c.texto, textAlign: "center" },
-    filaDias: { flexDirection: "row", gap: 10, justifyContent: "center" },
+    filaDias: { flexDirection: "row", gap: 8, justifyContent: "center" },
     tarjeta: {
-      minHeight: 260,
-      maxHeight: 300,
       alignItems: "center",
       justifyContent: "space-between",
       paddingVertical: 14,
@@ -257,6 +280,8 @@ const crearEstilos = (c: Paleta) =>
     nombreDia: { fontSize: 16, fontWeight: "700", color: c.textoSecundario, textAlign: "center" },
     nombreHoy: { color: c.primario },
     numeroDia: { fontSize: 32, fontWeight: "700", color: c.texto },
+    cuadroLetra: { alignItems: "center", justifyContent: "center", borderRadius: 14 },
+    letraDia: { fontWeight: "700", color: "#FFFFFF", textAlign: "center" },
     pildora: {
       paddingVertical: 3,
       paddingHorizontal: 8,

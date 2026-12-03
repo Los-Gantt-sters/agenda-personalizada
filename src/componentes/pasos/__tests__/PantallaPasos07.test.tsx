@@ -209,6 +209,35 @@ describe("Pantalla 07f: todos los pasos (SCRUM-95: T-10.2)", () => {
     expect(screen.getByText("Coge la toalla limpia y sécate bien las dos manos.")).toBeTruthy();
   });
 
+  it("con sitio, enseña en grande el pictograma de la tarea junto a los pasos", async () => {
+    const medir = (width: number) =>
+      fireEvent(screen.getByTestId("lista-todos-pasos"), "layout", {
+        nativeEvent: { layout: { width, height: 560 } },
+      });
+    const { rerender } = await render(
+      <PantallaTodosPasos07f tarea={entrada().tarea} alAtras={() => {}} />,
+    );
+    await medir(1024);
+    expect(screen.getByTestId("pictograma-tarea-07f")).toBeTruthy();
+    expect(screen.getByLabelText("Dibujo de Lavarse las manos")).toBeTruthy();
+    for (const n of [1, 2, 3]) expect(screen.getByTestId(`tarjeta-paso-${n}`)).toBeTruthy();
+
+    // El tutor no deja pictogramas a este alumno (26d).
+    await rerender(
+      <PantallaTodosPasos07f
+        tarea={entrada().tarea}
+        alAtras={() => {}}
+        formatosAlumno={["texto"]}
+      />,
+    );
+    expect(screen.queryByTestId("pictograma-tarea-07f")).toBeNull();
+
+    // En una pantalla estrecha no cabe.
+    await rerender(<PantallaTodosPasos07f tarea={entrada().tarea} alAtras={() => {}} />);
+    await medir(400);
+    expect(screen.queryByTestId("pictograma-tarea-07f")).toBeNull();
+  });
+
   it("«Empezar tarea» y «Atrás» hacen lo suyo; sin onEmpezar no hay botón", async () => {
     const onEmpezar = jest.fn();
     const alAtras = jest.fn();
