@@ -1,14 +1,16 @@
 // Refuerzo positivo al terminar una tarea (T-08.1, HU-08), como la pantalla 12 del prototipo.
 // RF6.4: animación y sonido según el perfil del estudiante. Con «reducir movimiento» del sistema o
 // con la animación «ninguna», todo aparece ya quieto.
-// RNF6.4: nada que escribir; basta con «Seguir».
+// RNF6.4: nada que escribir; basta con tocar una cara o «Seguir».
 // Estilo sereno: un anillo verde que se dibuja despacio alrededor del pictograma «¡Muy bien!» de
 // ARASAAC. Sin rebotes ni confeti; con «estrellas», unas pocas estrellas que aparecen quietas.
 // Mejora de la profesora (noviembre de 2026): junto a la felicitación se pregunta «¿Cómo te has
 // sentido?» con cinco caras. Contestar no es obligatorio: «Seguir» funciona siempre.
+// Reunión con un tutor del centro (03/12/2026): al tocar una cara se guarda y se sigue con la agenda
+// directamente, sin tener que pulsar después «Seguir».
 // Es una pantalla más, con su cabecera y su barra de abajo (Ayuda, Atrás, Adelante, Accesibilidad),
 // no una ventana emergente. «Atrás» deshace «Terminar» por si el alumno se ha equivocado.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -69,7 +71,7 @@ export function RefuerzoPositivo({
   onSeguir: () => void;
   /** «Atrás»: no había terminado. Sin él, «Atrás» está desactivado. */
   onDeshacer?: () => void;
-  /** Cómo se ha sentido el alumno (si lo contesta). Se llama al pulsar «Seguir». */
+  /** Cómo se ha sentido el alumno (si lo contesta). Se llama al tocar una cara, antes de onSeguir. */
   onEmocion?: (emocion: Emocion) => void;
   /** Arriba a la derecha: chip del alumno (como en los bocetos 09 y 09b). */
   derecha?: ReactNode;
@@ -80,14 +82,17 @@ export function RefuerzoPositivo({
   const conMovimiento = preferencias.animacion !== "ninguna" && !reducir;
   // 0 → anillo vacío, 1 → anillo completo. Sin movimiento se ve completo desde el principio.
   const [progreso, setProgreso] = useState(0);
-  const [emocion, setEmocion] = useState<Emocion | null>(null);
   const [tareaAnimada, setTareaAnimada] = useState(tarea);
   if (tarea !== tareaAnimada) {
-    // Otra tarea terminada: el anillo y la pregunta vuelven a empezar (en el render, no en un efecto).
+    // Otra tarea terminada: el anillo vuelve a empezar (en el render, no en un efecto).
     setTareaAnimada(tarea);
     setProgreso(0);
-    setEmocion(null);
   }
+  // Se sigue una sola vez por tarea, aunque se toquen dos caras seguidas o una cara y «Seguir».
+  const seguido = useRef(false);
+  useEffect(() => {
+    seguido.current = false;
+  }, [tarea]);
   const avance = conMovimiento ? progreso : 1;
 
   useEffect(() => {
@@ -111,15 +116,18 @@ export function RefuerzoPositivo({
 
   const titulo = nombre ? `¡Muy bien, ${nombre}!` : "¡Muy bien!";
 
+  /** Con la cara que haya tocado (o sin contestar, con «Seguir»), vuelve a la agenda. */
+  const seguir = (emocion?: Emocion) => {
+    if (seguido.current) return;
+    seguido.current = true;
+    if (emocion) onEmocion?.(emocion);
+    onSeguir();
+  };
+
   const elegir = (clave: Emocion) => {
     // RF6.4: si el perfil no quiere sonido, tampoco suena al elegir.
     if (preferencias.sonido) reproducirSonido("toque");
-    setEmocion((actual) => (actual === clave ? null : clave));
-  };
-
-  const seguir = () => {
-    if (emocion) onEmocion?.(emocion);
-    onSeguir();
+    seguir(clave);
   };
 
   if (tarea === null) return null;
@@ -131,7 +139,7 @@ export function RefuerzoPositivo({
       simbolo={<Icono nombre="check" color={colores.exito} tam={36} grosor={3.4} />}
       alAtras={onDeshacer ?? null}
       etiquetaAtras="Atrás: todavía no he terminado"
-      alAdelante={seguir}
+      alAdelante={() => seguir()}
       textoAdelante="Seguir"
       etiquetaAdelante="Seguir con la agenda"
       conSonido={preferencias.sonido}
@@ -196,47 +204,30 @@ export function RefuerzoPositivo({
             <Texto style={estilos.pregunta}>¿Cómo te has sentido?</Texto>
             <View
               style={estilos.emociones}
-              accessibilityRole="radiogroup"
+              role="group"
               accessibilityLabel="¿Cómo te has sentido?"
               testID="emociones-refuerzo"
             >
-              {EMOCIONES.map((e) => {
-                const elegida = emocion === e.clave;
-                return (
-                  <Pressable
-                    key={e.clave}
-                    onPress={() => elegir(e.clave)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={e.etiqueta}
-                    accessibilityState={{ checked: elegida, selected: elegida }}
-                    testID={`emocion-${e.clave}`}
-                    style={({ pressed }) => [
-                      estilos.emocion,
-                      elegida && estilos.emocionElegida,
-                      pressed && estilos.pulsado,
-                    ]}
-                  >
-                    <PictogramaInterfaz nombre={e.pictograma} etiqueta={e.etiqueta} tam={76} />
-                    <Texto style={estilos.etiquetaEmocion} numberOfLines={1}>
-                      {e.etiqueta}
-                    </Texto>
-                    {elegida ? (
-                      <View style={estilos.marca}>
-                        <Icono
-                          nombre="check"
-                          color={colores.textoSobrePrimario}
-                          tam={20}
-                          grosor={3.4}
-                        />
-                      </View>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
+              {EMOCIONES.map((e) => (
+                <Pressable
+                  key={e.clave}
+                  onPress={() => elegir(e.clave)}
+                  accessibilityRole="button"
+                  accessibilityLabel={e.etiqueta}
+                  accessibilityHint="Lo guarda y sigue con la agenda"
+                  testID={`emocion-${e.clave}`}
+                  style={({ pressed }) => [estilos.emocion, pressed && estilos.pulsado]}
+                >
+                  <PictogramaInterfaz nombre={e.pictograma} etiqueta={e.etiqueta} tam={76} />
+                  <Texto style={estilos.etiquetaEmocion} numberOfLines={1}>
+                    {e.etiqueta}
+                  </Texto>
+                </Pressable>
+              ))}
             </View>
             <BotonGrande
               texto="Seguir"
-              onPress={seguir}
+              onPress={() => seguir()}
               icono={
                 <Icono nombre="adelante" color={colores.textoSobrePrimario} tam={30} grosor={3} />
               }
@@ -293,24 +284,6 @@ const crearEstilos = (c: Paleta) =>
       backgroundColor: c.superficie,
       ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
     },
-    emocionElegida: {
-      borderWidth: 4,
-      borderColor: c.primario,
-      backgroundColor: c.superficieDestacada,
-    },
     pulsado: { opacity: 0.8 },
     etiquetaEmocion: { fontSize: 16, fontWeight: "700", color: c.texto },
-    marca: {
-      position: "absolute",
-      top: -10,
-      right: -10,
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: c.primario,
-      borderWidth: 2,
-      borderColor: c.fondo,
-      alignItems: "center",
-      justifyContent: "center",
-    },
   });

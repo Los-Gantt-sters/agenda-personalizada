@@ -309,9 +309,8 @@ export const COMBINACIONES_DE_USO: readonly Combinacion[] = [
   // ---- Rediseño «Piedra»: iconos sobre rellenos de color (blanco o negro con colorSobre) ----
   {
     id: "sello-hecha",
-    elemento: "Marca de tarea hecha sobre el sello verde y texto del botón «Sí, he terminado»",
-    usoEn:
-      "AgendaTresBloques y AgendaAdultoAlumno (sello), RefuerzoPositivo (insignia), PantallaConfirmarFin (botón)",
+    elemento: "Marca de tarea hecha sobre el sello verde",
+    usoEn: "AgendaTresBloques y AgendaAdultoAlumno (sello), RefuerzoPositivo (insignia)",
     tipo: "texto",
     pares: [
       ["#FFFFFF", "exito"],

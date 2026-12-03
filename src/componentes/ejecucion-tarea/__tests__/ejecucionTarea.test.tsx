@@ -93,7 +93,7 @@ describe("Ejecución de tarea (SCRUM-74: T-08.1 Botones EMPEZAR / TERMINAR)", ()
     expect(screen.queryByText("¡Muy bien!")).toBeNull();
   });
 
-  it("pregunta «¿Cómo te has sentido?»; la respuesta se entrega al pulsar Seguir", async () => {
+  it("pregunta «¿Cómo te has sentido?»; al tocar una cara la entrega y sigue, sin pulsar Seguir (reunión con el tutor, 03/12)", async () => {
     const user = userEvent.setup();
     const onSeguir = jest.fn();
     const onEmocion = jest.fn();
@@ -106,15 +106,15 @@ describe("Ejecución de tarea (SCRUM-74: T-08.1 Botones EMPEZAR / TERMINAR)", ()
       />,
     );
     expect(screen.getByText("¿Cómo te has sentido?")).toBeTruthy();
-    const contento = screen.getByRole("radio", { name: "Contento" });
-    await user.press(contento);
-    expect(screen.getByRole("radio", { name: "Contento" }).props.accessibilityState).toMatchObject({
-      checked: true,
-    });
-    expect(onEmocion).not.toHaveBeenCalled();
-
-    await user.press(screen.getByRole("button", { name: "Seguir" }));
+    await user.press(screen.getByRole("button", { name: "Contento" }));
+    expect(onEmocion).toHaveBeenCalledTimes(1);
     expect(onEmocion).toHaveBeenCalledWith("contento");
+    expect(onSeguir).toHaveBeenCalledTimes(1);
+
+    // Un segundo toque (otra cara o «Seguir») ya no hace nada más.
+    await user.press(screen.getByRole("button", { name: "Triste" }));
+    await user.press(screen.getByRole("button", { name: "Seguir" }));
+    expect(onEmocion).toHaveBeenCalledTimes(1);
     expect(onSeguir).toHaveBeenCalledTimes(1);
   });
 
@@ -184,7 +184,19 @@ describe("Ejecución de tarea (SCRUM-74: T-08.1 Botones EMPEZAR / TERMINAR)", ()
         onSeguir={() => {}}
       />,
     );
-    await user.press(screen.getByRole("radio", { name: "Triste" }));
+    await user.press(screen.getByRole("button", { name: "Triste" }));
+    expect(reproducirSonido).not.toHaveBeenCalled();
+  });
+
+  it("sin sonido, «Seguir» tampoco suena (RF6.4)", async () => {
+    const user = userEvent.setup();
+    await render(
+      <RefuerzoPositivo
+        tarea="Recreo"
+        preferencias={{ animacion: "ninguna", sonido: false }}
+        onSeguir={() => {}}
+      />,
+    );
     await user.press(screen.getByTestId("btn-barra-adelante"));
     expect(reproducirSonido).not.toHaveBeenCalled();
   });

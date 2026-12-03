@@ -130,21 +130,22 @@ describe("Pantalla 08b «Pronto cambia la actividad» (SCRUM-264: T-08.6)", () =
     expect(servidor.find((e) => e.id === "e2")?.estado).toBe("en_curso");
   });
 
-  it("no interrumpe «¿Has terminado?»: sale al volver a la tarea", async () => {
+  it("no interrumpe la felicitación: si «Atrás» vuelve a la tarea, sale entonces", async () => {
     const { hoy, user } = await abrirConTareaEnCurso();
     await act(async () => jest.advanceTimersByTime(BLOQUEO_AL_APARECER_MS));
-    // HU-10: «Terminar tarea» está en el último paso de la 07.
+    // HU-10: «Terminar tarea» está en el último paso de la 07; desde el 03/12 lleva directamente a
+    // la felicitación, sin preguntar «¿Has terminado?».
     for (const n of [2, 3, 4])
       await user.press(screen.getByRole("button", { name: `Siguiente: paso ${n}` }));
     await user.press(screen.getByRole("button", { name: "Terminar tarea" }));
-    expect(screen.getByTestId("pantalla-confirmar-fin")).toBeTruthy();
+    expect(screen.getByTestId("refuerzo-positivo")).toBeTruthy();
 
     await hastaElAviso(hoy);
-    expect(screen.getByTestId("pantalla-confirmar-fin")).toBeTruthy();
+    expect(screen.getByTestId("refuerzo-positivo")).toBeTruthy();
     expect(screen.queryByTestId("pantalla-aviso")).toBeNull();
 
-    await user.press(screen.getByTestId("confirmar-fin-no"));
-    expect(screen.getByTestId("pantalla-aviso")).toBeTruthy();
+    await user.press(screen.getByTestId("btn-barra-atras"));
+    expect(await screen.findByTestId("pantalla-aviso")).toBeTruthy();
   });
 
   it("se quita sola si llega la hora de la tarea, porque ya no sería cierta", async () => {

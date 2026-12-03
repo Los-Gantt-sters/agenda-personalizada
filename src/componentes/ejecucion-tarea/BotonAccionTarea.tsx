@@ -2,10 +2,10 @@
 // RF6.1: «Empezar» pone la tarea en curso. RF6.4: «Terminar» la da por hecha.
 // RNF6.3: área táctil muy por encima de 48 × 48. RNF6.4: solo botones, sin campos de texto.
 // Mejora de la profesora (noviembre de 2026): basta con un toque, sin mantenerlo pulsado. Si el
-// alumno se equivoca al empezar, «Atrás» lo deshace; «Terminar» abre la pantalla 08 («¿Has
-// terminado?», T-08.4). Se mantiene que, recién aparecido, el botón no haga caso durante un momento
-// (al pasar de «Empezar» a «Terminar», el mismo toque no vale para las dos cosas) y que solo
-// confirme una vez.
+// alumno se equivoca al empezar o al terminar, «Atrás» lo deshace («Terminar» ya no pregunta
+// «¿Has terminado?» desde el 03/12/2026). Se mantiene que, recién aparecido, el botón no haga caso
+// durante un momento (al pasar de «Empezar» a «Terminar», el mismo toque no vale para las dos cosas)
+// y que solo confirme una vez.
 // «Empezar» lleva su pictograma a la izquierda, salvo en «Solo texto»; «Terminar» va solo con texto.
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet } from "react-native";
