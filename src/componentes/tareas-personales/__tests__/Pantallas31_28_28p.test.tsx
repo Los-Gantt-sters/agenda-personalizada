@@ -7,9 +7,12 @@
 
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import * as aulasTutorService from "../../../servicios/aulasTutorService";
+import * as tareasBibliotecaService from "../../../servicios/tareasBibliotecaService";
 import { BibliotecaTareas31 } from "../BibliotecaTareas31";
 import { BuscadorPictogramas28p } from "../BuscadorPictogramas28p";
 import { EditorTarea28, acotarNumeroPasos28 } from "../EditorTarea28";
+import { FlujoTareasPersonales } from "../FlujoTareasPersonales";
 
 describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
   describe("Pantalla 31 — BibliotecaTareas31", () => {
@@ -29,9 +32,11 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
 
       expect(screen.getByTestId("pantalla-31-biblioteca-tareas")).toBeTruthy();
       expect(screen.getByText("Carmen Ruiz")).toBeTruthy();
-      expect(screen.getByText("Todas las tareas")).toBeTruthy();
+      expect(screen.queryByTestId("etiqueta-todas-tareas-31")).toBeNull();
+      expect(screen.queryByText("Todas las tareas")).toBeNull();
       expect(screen.queryByTestId("filtro-31-mine")).toBeNull();
       expect(screen.queryByText("Creadas por mí")).toBeNull();
+      expect(screen.getByTestId("scroll-tareas-31")).toBeTruthy();
       expect(screen.getByText("Lavarse las manos")).toBeTruthy();
       expect(screen.getByText("Comedor: Recuento comensales")).toBeTruthy();
 
@@ -169,6 +174,50 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
           fuente: "mio",
         }),
       );
+    });
+  });
+
+  describe("FlujoTareasPersonales con Supabase", () => {
+    it("si falla guardarTareaEnBiblioteca no añade tarea fantasma en 31 y muestra el error", async () => {
+      const spyListar = jest
+        .spyOn(tareasBibliotecaService, "listarTareasBiblioteca")
+        .mockResolvedValue({ estado: "ok", datos: [] });
+      const spyAulas = jest
+        .spyOn(aulasTutorService, "obtenerAulasDelTutor")
+        .mockResolvedValue({ estado: "ok", datos: [] });
+      const spyGuardar = jest
+        .spyOn(tareasBibliotecaService, "guardarTareaEnBiblioteca")
+        .mockResolvedValue({
+          estado: "error",
+          mensaje: "No se pudo guardar en Supabase",
+        });
+
+      try {
+        await render(
+          <FlujoTareasPersonales
+            rol="tutor"
+            usarBaseDeDatos
+            usuarioId="22222222-2222-4222-8222-222222222222"
+            catalogoInicial={[]}
+          />,
+        );
+
+        await fireEvent.press(screen.getByTestId("btn-31-crear-nueva-tarea"));
+        await fireEvent.changeText(
+          screen.getByTestId("input-titulo-tarea-28"),
+          "Tarea fantasma bloqueada",
+        );
+        await fireEvent.press(screen.getByLabelText("Pasos"));
+        await fireEvent.press(screen.getByLabelText("Guardar"));
+
+        expect(await screen.findByText("No se pudo guardar en Supabase")).toBeTruthy();
+        expect(screen.getByTestId("pantalla-31-biblioteca-tareas")).toBeTruthy();
+        expect(screen.queryByText("Tarea fantasma bloqueada")).toBeNull();
+      } finally {
+        spyListar.mockRestore();
+        spyAulas.mockRestore();
+        spyGuardar.mockRestore();
+      }
     });
   });
 });

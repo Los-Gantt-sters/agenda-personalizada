@@ -35,6 +35,9 @@ export function AgendaSemanal06b({
   alAbrirDia,
   alVerHoy,
   derechaExtra,
+  alAtras = null,
+  conSonido = true,
+  sinAccesibilidad = false,
 }: {
   repo: RepositorioAgenda;
   estudianteId: string;
@@ -46,6 +49,12 @@ export function AgendaSemanal06b({
   alVerHoy: () => void;
   /** Algo más en la cabecera, a la derecha (p. ej. el nombre del alumno). */
   derechaExtra?: ReactNode;
+  /** «Atrás» (apagado para el alumno; vuelve a su ficha/panel en adultos). */
+  alAtras?: (() => void) | null;
+  /** Sonido suave en los botones de la barra (solo alumno). */
+  conSonido?: boolean;
+  /** Oculta «Preferencias» en la barra inferior (adultos). */
+  sinAccesibilidad?: boolean;
 }) {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
@@ -85,10 +94,11 @@ export function AgendaSemanal06b({
           {derechaExtra}
         </View>
       }
-      alAtras={null}
+      alAtras={alAtras}
       alAdelante={() => alAbrirDia(elegido)}
       etiquetaAdelante="Adelante: abrir la agenda del día"
-      conSonido
+      conSonido={conSonido}
+      sinAccesibilidad={sinAccesibilidad}
       testID="pantalla-06b-semana"
     >
       <View
