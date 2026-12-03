@@ -6,11 +6,12 @@
  * Características clave del boceto definitivo:
  * - Interfaz EXACTAMENTE IGUAL para Tutor y Familia (una única pantalla sin duplicar vistas).
  * - Si `rol === "tutor"`, solo permite horas de mañana entre las `08:00` y las `15:00`
- *   (`08:00`, `09:30`, `11:00`, `12:30`, `14:00`) y muestra el aviso de bloqueo de tarde/noche.
+ *   y muestra el aviso de bloqueo de tarde/noche.
  * - Si `rol === "familia"`, solo permite horas de tarde/noche entre las `15:00` y las `08:00`
- *   (`16:00`, `17:30`, `19:00`, `20:30`, `07:30`) y muestra el aviso de bloqueo del tramo lectivo.
- * - Permite elegir días de la semana (Lunes a Domingo, selección múltiple), hora de inicio y
- *   duración (`15 min`, `30 min`, `45 min`, `60 min`) con aviso de paso automático a Pendiente.
+ *   y muestra el aviso de bloqueo del tramo lectivo.
+ * - Permite elegir días de la semana (Lunes a Domingo, selección múltiple), la hora de inicio con
+ *   selectores «−/+» de hora y de minutos (de 5 en 5) y la duración con un selector «−/+»
+ *   (de 5 a 120 min, de 5 en 5) más atajos de 15/30/45/60 min, con aviso de paso automático a Pendiente.
  * - Barra inferior (`MarcoPantalla`): «Atrás» (-> 28b) y botón primario «Guardar» (-> 31).
  */
 
@@ -19,18 +20,19 @@ import { Image, Pressable, StyleSheet, View } from "react-native";
 import { urlImagenPictograma } from "../../arasaac/urls";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import {
+  DURACION_MAX_28C,
+  DURACION_MIN_28C,
+  esHoraPermitidaParaRol28c,
+  esLimiteHora28c,
+  moverDuracion28c,
+  moverHoraInicio28c,
+  moverMinutosInicio28c,
   validarProgramacionHorario28c,
   type DuracionTarea28c,
 } from "../../servicios/tareasPersonalesService";
 import type { Paleta } from "../../temas";
 import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
 import type { RolBibliotecaAdulto } from "./datosTareasPersonales";
-
-export interface FranjaHoraria28c {
-  hora: string;
-  etiqueta: string;
-  rol: RolBibliotecaAdulto;
-}
 
 export interface OpcionDuracion28c {
   minutos: DuracionTarea28c;
@@ -46,21 +48,6 @@ export const DIAS_SEMANA_28C: string[] = [
   "Viernes",
   "Sábado",
   "Domingo",
-];
-
-export const FRANJAS_HORARIAS_28C: FranjaHoraria28c[] = [
-  // Franja Tutor (08:00 a 15:00)
-  { hora: "08:00", etiqueta: "Entrada", rol: "tutor" },
-  { hora: "09:30", etiqueta: "Mañana", rol: "tutor" },
-  { hora: "11:00", etiqueta: "Antes recreo", rol: "tutor" },
-  { hora: "12:30", etiqueta: "Mediodía", rol: "tutor" },
-  { hora: "14:00", etiqueta: "Antes salida", rol: "tutor" },
-  // Franja Familia (15:00 a 08:00)
-  { hora: "16:00", etiqueta: "Tarde", rol: "familia" },
-  { hora: "17:30", etiqueta: "Merienda", rol: "familia" },
-  { hora: "19:00", etiqueta: "Tarde-noche", rol: "familia" },
-  { hora: "20:30", etiqueta: "Antes cena", rol: "familia" },
-  { hora: "07:30", etiqueta: "Antes colegio", rol: "familia" },
 ];
 
 export const DURACIONES_28C: OpcionDuracion28c[] = [
@@ -124,8 +111,6 @@ export function ProgramarHorario28c({
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
 
-  const franjasPermitidas = useMemo(() => FRANJAS_HORARIAS_28C.filter((f) => f.rol === rol), [rol]);
-
   const horaPorDefecto = horaInicial ?? (rol === "familia" ? "17:30" : "11:00");
 
   const [diasSeleccionados, setDiasSeleccionados] = useState<string[]>(diasIniciales);
@@ -135,13 +120,14 @@ export function ProgramarHorario28c({
   // Si cambia el rol dinámicamente, resuelve la hora activa dentro de la franja permitida del rol
   const horaResuelta = useMemo(
     () =>
-      franjasPermitidas.some((f) => f.hora === horaActiva)
+      esHoraPermitidaParaRol28c(rol, horaActiva)
         ? horaActiva
         : rol === "familia"
           ? "17:30"
           : "11:00",
-    [franjasPermitidas, horaActiva, rol],
+    [horaActiva, rol],
   );
+  const [horasTexto, minutosTexto] = horaResuelta.split(":");
 
   const alternarDia = (dia: string) => {
     setDiasSeleccionados((prev) => {
@@ -289,26 +275,31 @@ export function ProgramarHorario28c({
             </View>
           </View>
 
-          <View style={estilos.filaBotones} testID="fila-horas-28c">
-            {franjasPermitidas.map((slot) => {
-              const activa = slot.hora === horaResuelta;
-              return (
-                <Pressable
-                  key={slot.hora}
-                  testID={`btn-hora-28c-${slot.hora}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: activa }}
-                  accessibilityLabel={`${slot.hora}, ${slot.etiqueta}`}
-                  onPress={() => setHoraActiva(slot.hora)}
-                  style={[estilos.botonHora, activa && estilos.botonOpcionActivo]}
-                >
-                  <Texto style={[estilos.textoHoraPrincipal, activa && estilos.textoOpcionActivo]}>
-                    {slot.hora}
-                  </Texto>
-                  <Texto style={estilos.textoSubtituloOpcion}>{slot.etiqueta}</Texto>
-                </Pressable>
-              );
-            })}
+          {/* Hora y minutos por separado con «−/+»: cualquier hora de la franja, de 5 en 5 minutos */}
+          <View style={estilos.filaSelectores} testID="fila-horas-28c">
+            <SelectorPaso
+              testID="selector-hora-28c"
+              etiqueta="Hora"
+              valor={horasTexto}
+              alBajar={() => setHoraActiva(moverHoraInicio28c(rol, horaResuelta, -1))}
+              alSubir={() => setHoraActiva(moverHoraInicio28c(rol, horaResuelta, 1))}
+              bajarDesactivado={esLimiteHora28c(rol, horaResuelta, -1)}
+              subirDesactivado={esLimiteHora28c(rol, horaResuelta, 1)}
+            />
+            <Texto style={estilos.textoSeparadorHora}>:</Texto>
+            <SelectorPaso
+              testID="selector-minutos-28c"
+              etiqueta="Minutos"
+              valor={minutosTexto}
+              alBajar={() => setHoraActiva(moverMinutosInicio28c(horaResuelta, -1))}
+              alSubir={() => setHoraActiva(moverMinutosInicio28c(horaResuelta, 1))}
+            />
+            <View style={estilos.resumenValor}>
+              <Texto style={estilos.textoSubtituloOpcion}>Empieza a las</Texto>
+              <Texto style={estilos.textoResumenValor} testID="texto-hora-inicio-28c">
+                {horaResuelta}
+              </Texto>
+            </View>
           </View>
 
           <Texto style={estilos.textoNotaSeccion} testID="nota-bloqueo-franja-28c">
@@ -325,7 +316,17 @@ export function ProgramarHorario28c({
             </View>
           </View>
 
-          <View style={estilos.filaBotones} testID="fila-duraciones-28c">
+          <View style={estilos.filaSelectores} testID="fila-duraciones-28c">
+            <SelectorPaso
+              testID="selector-duracion-28c"
+              etiqueta="Duración"
+              valor={`${duracionActiva} min`}
+              alBajar={() => setDuracionActiva((d) => moverDuracion28c(d, -1))}
+              alSubir={() => setDuracionActiva((d) => moverDuracion28c(d, 1))}
+              bajarDesactivado={duracionActiva <= DURACION_MIN_28C}
+              subirDesactivado={duracionActiva >= DURACION_MAX_28C}
+            />
+            {/* Atajos a las duraciones más habituales */}
             {DURACIONES_28C.map((d) => {
               const activa = d.minutos === duracionActiva;
               return (
@@ -353,6 +354,85 @@ export function ProgramarHorario28c({
         </View>
       </View>
     </MarcoPantalla>
+  );
+}
+
+interface SelectorPasoProps {
+  testID: string;
+  /** Nombre del valor para el lector de pantalla («Hora», «Minutos», «Duración»). */
+  etiqueta: string;
+  valor: string;
+  alBajar: () => void;
+  alSubir: () => void;
+  bajarDesactivado?: boolean;
+  subirDesactivado?: boolean;
+}
+
+/**
+ * Control «[−] valor [+]» con botones grandes (≥ 48 px). El valor se expone como
+ * `adjustable` para que el lector de pantalla permita subirlo y bajarlo con gestos.
+ * @param props Valor mostrado, acciones de bajar/subir y si cada botón está desactivado
+ * @returns Selector por pasos
+ */
+function SelectorPaso({
+  testID,
+  etiqueta,
+  valor,
+  alBajar,
+  alSubir,
+  bajarDesactivado = false,
+  subirDesactivado = false,
+}: SelectorPasoProps) {
+  const estilos = useEstilos(crearEstilos);
+  return (
+    <View style={estilos.selectorPaso} testID={testID}>
+      <Pressable
+        testID={`${testID}-bajar`}
+        accessibilityRole="button"
+        accessibilityLabel={`Bajar ${etiqueta.toLowerCase()}`}
+        accessibilityState={{ disabled: bajarDesactivado }}
+        disabled={bajarDesactivado}
+        onPress={alBajar}
+        style={({ pressed }) => [
+          estilos.botonPaso,
+          bajarDesactivado && estilos.botonPasoDesactivado,
+          pressed && estilos.pulsado,
+        ]}
+      >
+        <Texto style={estilos.textoBotonPaso}>−</Texto>
+      </Pressable>
+      <View
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={etiqueta}
+        accessibilityValue={{ text: valor }}
+        accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(e) => {
+          if (e.nativeEvent.actionName === "increment" && !subirDesactivado) alSubir();
+          if (e.nativeEvent.actionName === "decrement" && !bajarDesactivado) alBajar();
+        }}
+        style={estilos.valorPaso}
+      >
+        <Texto style={estilos.textoValorPaso} testID={`${testID}-valor`}>
+          {valor}
+        </Texto>
+      </View>
+      <Pressable
+        testID={`${testID}-subir`}
+        accessibilityRole="button"
+        accessibilityLabel={`Subir ${etiqueta.toLowerCase()}`}
+        accessibilityState={{ disabled: subirDesactivado }}
+        disabled={subirDesactivado}
+        onPress={alSubir}
+        style={({ pressed }) => [
+          estilos.botonPaso,
+          subirDesactivado && estilos.botonPasoDesactivado,
+          pressed && estilos.pulsado,
+        ]}
+      >
+        <Texto style={estilos.textoBotonPaso}>+</Texto>
+      </Pressable>
+    </View>
   );
 }
 
@@ -485,6 +565,64 @@ const crearEstilos = (c: Paleta) =>
       flexDirection: "row",
       gap: 8,
     },
+    filaSelectores: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    selectorPaso: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    botonPaso: {
+      width: 54,
+      height: 54,
+      borderRadius: FORMA.radioPequeno,
+      backgroundColor: c.fondo,
+      borderWidth: FORMA.borde,
+      borderColor: c.borde,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    botonPasoDesactivado: {
+      opacity: 0.4,
+    },
+    textoBotonPaso: {
+      fontSize: 26,
+      fontWeight: "800",
+      color: c.primario,
+    },
+    valorPaso: {
+      minWidth: 72,
+      height: 54,
+      paddingHorizontal: 8,
+      borderRadius: FORMA.radioPequeno,
+      borderWidth: FORMA.bordeDestacado,
+      borderColor: c.primario,
+      backgroundColor: c.superficieDestacada,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    textoValorPaso: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: c.primario,
+    },
+    textoSeparadorHora: {
+      fontSize: 26,
+      fontWeight: "800",
+      color: c.texto,
+    },
+    resumenValor: {
+      marginLeft: 12,
+      alignItems: "flex-start",
+    },
+    textoResumenValor: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: c.texto,
+    },
     botonDia: {
       flex: 1,
       minHeight: 48,
@@ -495,18 +633,6 @@ const crearEstilos = (c: Paleta) =>
       alignItems: "center",
       justifyContent: "center",
       paddingVertical: 8,
-    },
-    botonHora: {
-      flex: 1,
-      minHeight: 54,
-      borderRadius: FORMA.radioPequeno,
-      backgroundColor: c.fondo,
-      borderWidth: FORMA.borde,
-      borderColor: c.borde,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingVertical: 6,
-      gap: 2,
     },
     botonDuracion: {
       flex: 1,
