@@ -101,6 +101,15 @@ describe("/docente/panel (pantalla 33)", () => {
     expect(screen.queryByTestId("pantalla-33-panel-tutor")).toBeNull();
   });
 
+  it("si la ventana del aviso pone ?vista=alertas estando en el panel, abre la 47", async () => {
+    await render(<PanelTutorScreen />);
+    expect(screen.getByTestId("pantalla-33-panel-tutor")).toBeTruthy();
+
+    mockParams = { vista: "alertas" };
+    await screen.rerender(<PanelTutorScreen />);
+    expect(screen.getByTestId("pantalla-47-alertas-sos")).toBeTruthy();
+  });
+
   it("con la base, la 47 dice «Cargando avisos…» mientras se carga la sesión", async () => {
     mockParams = { vista: "alertas" };
     mockConBase = true;

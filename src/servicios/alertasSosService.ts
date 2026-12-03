@@ -22,6 +22,8 @@ function esUuidSos(valor: string | null | undefined): valor is string {
 }
 
 export type ListenerAlertasSos = (alertas: AlertaSosTutor[]) => void;
+/** Recibe solo las alertas sin leer que acaban de llegar (no las que ya había al conectarse). */
+export type ListenerAlertasSosNuevas = (nuevas: AlertaSosTutor[]) => void;
 
 export interface ContextoActivoAlumnoSos {
   alumnoId: string;
@@ -58,6 +60,7 @@ let contextosAlumnos = new Map<string, ContextoActivoAlumnoSos>(
 // Con la base de datos, el tutor solo ve los avisos reales de sus alumnos: sin los de ejemplo
 let alertasEnMemoria: AlertaSosTutor[] = supabaseConfigurado ? [] : [...ALERTAS_SOS_INICIALES_47];
 const suscriptores = new Set<ListenerAlertasSos>();
+const suscriptoresNuevas = new Set<ListenerAlertasSosNuevas>();
 let temporizadorAlarma: ReturnType<typeof setInterval> | null = null;
 /** Tutor conectado a `avisos_peticiones` (quien atiende los avisos). */
 let tutorConectadoId: string | null = null;
@@ -129,6 +132,24 @@ export function emitirAlertaSosConContextoActivo(
 function notificarSuscriptores(): void {
   const copia = [...alertasEnMemoria];
   suscriptores.forEach((fn) => fn(copia));
+}
+
+function avisarAlertasNuevas(nuevas: AlertaSosTutor[]): void {
+  if (nuevas.length === 0) return;
+  suscriptoresNuevas.forEach((fn) => fn([...nuevas]));
+}
+
+/**
+ * Suscribe a las alertas SOS nuevas (las que llegan mientras se escucha, no las que ya había):
+ * con ellas se abre la ventana del aviso al tutor.
+ * @param listener Función que recibe las alertas nuevas sin leer, de más reciente a más antigua
+ * @returns Función para cancelar la suscripción
+ */
+export function suscribirAlertasSosNuevas(listener: ListenerAlertasSosNuevas): () => void {
+  suscriptoresNuevas.add(listener);
+  return () => {
+    suscriptoresNuevas.delete(listener);
+  };
 }
 
 /**
@@ -228,6 +249,7 @@ export function emitirAlertaSosPush(
   alertasEnMemoria = [nueva, ...alertasEnMemoria];
   iniciarAlarmaAcusticaSos(nueva.esUrgencia, intervaloAlarmaMs);
   notificarSuscriptores();
+  avisarAlertasNuevas([nueva]);
   return nueva;
 }
 
@@ -458,22 +480,24 @@ export function conectarAlertasSosSupabase(tutorId: string): () => void {
         }
         return { ...alerta, atendida: true };
       });
-      let hayNuevaSinLeer = false;
+      const nuevasSinLeer: AlertaSosTutor[] = [];
       let algunaEsUrgencia = false;
 
       for (const alerta of remotas) {
         if (!idsVistos.has(alerta.id)) {
           idsVistos.add(alerta.id);
           if (avisarNuevas && !alerta.atendida) {
-            hayNuevaSinLeer = true;
+            nuevasSinLeer.push(alerta);
             if (alerta.esUrgencia) algunaEsUrgencia = true;
           }
         }
       }
+      const hayNuevaSinLeer = nuevasSinLeer.length > 0;
 
       alertasEnMemoria = remotas;
       tutorConAvisosCargados = tutorId;
       notificarSuscriptores();
+      avisarAlertasNuevas(nuevasSinLeer);
 
       if (hayNuevaSinLeer || (cargaInicial && remotas.some((a) => !a.atendida))) {
         iniciarAlarmaAcusticaSos(algunaEsUrgencia);

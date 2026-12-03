@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import { VigilanteAlertasSosTutor } from "../src/componentes/alertas-sos";
 import { MotorBarridoProvider } from "../src/componentes/barrido-pulsadores";
 import { ProveedorNecesidades } from "../src/necesidades";
 import { PreferenciasProvider, useFuentesPreferencias } from "../src/preferencias";
@@ -39,6 +40,8 @@ export default function RootLayout() {
                 <Stack.Screen name="especialista/terapias" options={{ title: "Panel del tutor" }} />
                 <Stack.Screen name="admin" options={{ title: "Tutores y familias" }} />
               </Stack>
+              {/* Al tutor le salta una ventana con cada aviso SOS nuevo, esté en la pantalla que esté */}
+              <VigilanteAlertasSosTutor />
             </ProveedorNecesidades>
           </PreferenciasProvider>
         </SesionProvider>
