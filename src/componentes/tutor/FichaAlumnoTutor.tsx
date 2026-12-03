@@ -18,7 +18,7 @@ import type { Estudiante } from "../../tipos/estudiante";
 import { FORMA, Icono, Texto, useApariencia, useEstilos, type NombreIcono } from "../../ui";
 import { obtenerAlumnoTutor, obtenerAulaTutor, type AulaTutor } from "./datosAulasTutor";
 
-export type DestinoFichaTutor = "39" | "43" | "16" | "26d" | "47b";
+export type DestinoFichaTutor = "39" | "43" | "16" | "26d";
 
 export interface FichaAlumnoTutorProps {
   /** Identificador del alumno seleccionado en la Pantalla 36 (p. ej. `luc`, `ale`). */
@@ -102,12 +102,6 @@ export function FichaAlumnoTutor({
         icono: "candado",
         titulo: "Permisos del alumno",
         descripcion: "Formatos multimedia bajo cada paso y acceso a Preferencias y pantallas.",
-      },
-      {
-        destino: "47b",
-        icono: "enlace",
-        titulo: `Plan B de ${datosAlumno.nombre}`,
-        descripcion: `Vincula una tarea Plan B a una tarea principal de ${datosAlumno.nombre} y actívala.`,
       },
     ],
     [datosAlumno.nombre],

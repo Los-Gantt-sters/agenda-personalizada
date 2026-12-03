@@ -178,7 +178,8 @@ describe("PanelPreferencias (SCRUM-240 · Bocetos 16, 16b, 17, 18, 19, 22, 24, 2
 
     await user.press(screen.getByTestId("opcion-formato17-soloPictograma"));
     expect(screen.getByTestId("preview-pictograma")).toBeTruthy();
-    expect(screen.queryByTestId("preview-titulo-texto")).toBeNull();
+    expect(screen.getByTestId("preview-titulo-texto")).toBeTruthy();
+    expect(screen.queryByTestId("preview-descripcion-texto")).toBeNull();
 
     await user.press(screen.getByTestId("opcion-formato17-textoFacil"));
     expect(screen.queryByTestId("preview-pictograma")).toBeNull();

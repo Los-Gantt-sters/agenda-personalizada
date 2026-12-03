@@ -205,9 +205,9 @@ export function NavegacionTutor({
       }
       nombreTutor={nombreTutor}
       alNavegarDestino={(destino, id) => {
-        // Sin base de datos, Permisos (26d) y Plan B (47b) de ejemplo se abren en este flujo; con
-        // ella, como el resto, fuera (en sus rutas conectadas a la base)
-        if (!conBase && (destino === "26d" || destino === "47b")) {
+        // Sin base de datos, Permisos (26d) de ejemplo se abre en este flujo; con ella, como el
+        // resto, fuera (en sus rutas conectadas a la base)
+        if (!conBase && destino === "26d") {
           setAlumnoId(id);
           setPaso(destino);
           return;

@@ -6,6 +6,7 @@ import React, { createContext, useContext, useState, ReactNode } from "react";
 import { View, StyleSheet } from "react-native";
 import { AYUDAS_POR_DEFECTO, claveBasicaDeAyuda } from "../preferencias/ayudas";
 import { usePreferenciasOpcional } from "../preferencias/PreferenciasProvider";
+import { enviarAvisoAyudaSupabase } from "../servicios/alertasSosService";
 import { useSesionOpcional } from "../sesion/SesionProvider";
 import { ChipAlumno } from "../ui/ChipAlumno";
 import { BotonNecesidades } from "./BotonNecesidades";
@@ -84,6 +85,9 @@ export const ProveedorNecesidades: React.FC<ProveedorNecesidadesProps> = ({
   const sesion = useSesionOpcional()?.sesion;
   const nombreAlumno =
     sesion?.user.role === "estudiante" ? sesion.user.fullName.trim().split(/\s+/)[0] : "";
+  const correoAlumnoMatch = /^alu-(.+)@alumnos\.agensible$/i.exec(sesion?.user.email ?? "");
+  const alumnoIdSesion =
+    sesion?.user.role === "estudiante" ? (correoAlumnoMatch?.[1] ?? sesion.user.id) : null;
 
   const abrirModalNecesidades = () => {
     setNecesidadEnviada(null);
@@ -114,6 +118,14 @@ export const ProveedorNecesidades: React.FC<ProveedorNecesidadesProps> = ({
     // Las alertas de siempre solo entienden «urgencia» y las tres básicas.
     const clave = solicitud === "urgencia" ? "urgencia" : claveBasicaDeAyuda(solicitud);
     if (clave) solicitarNecesidad(clave);
+    if (alumnoIdSesion) {
+      void enviarAvisoAyudaSupabase({
+        alumnoId: alumnoIdSesion,
+        nombreAlumno: nombreAlumno || "Alumno",
+        claveNecesidad: clave ?? "ayuda",
+        urgencia: solicitud === "urgencia",
+      });
+    }
   };
 
   return (

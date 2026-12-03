@@ -10,7 +10,7 @@
 //   * El botón inferior «Atrás» vuelve al menú 16 SIN guardar los cambios del borrador.
 //   * El botón inferior «Guardar cambios» confirma y guarda los cambios en PreferenciasProvider y
 //     vuelve al menú 16.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 
 import {
@@ -21,6 +21,10 @@ import {
 import { Pantalla } from "../pantalla/Pantalla";
 import { useSesionOpcional } from "../sesion/SesionProvider";
 import { guardarVistaAgendaDeSesion } from "../servicios/destinoAgendaAlumno";
+import {
+  cargarPreferenciasPersistidas,
+  guardarPreferenciasPersistidas,
+} from "../servicios/preferenciasAlumnoService";
 import { TEMAS, type NombreTema, type Paleta } from "../temas";
 import { Icono, type NombreIcono } from "../ui/Icono";
 import { Texto as Text } from "../ui/Texto";
@@ -55,6 +59,7 @@ import {
   VER_RELOJ,
   VISTAS_AGENDA,
   moverTareasVisibles,
+  normalizarPreferencias,
   type AvisoPrevio25,
   type FormatoVisualTarea17,
   type LocucionAudio17,
@@ -163,26 +168,55 @@ function resumenApartado16(clave: ApartadoPreferencias16, p: PreferenciasAparien
   }
 }
 
-export function PanelPreferencias() {
+export interface PanelPreferenciasProps {
+  /** ID del alumno cuando un tutor o familia abre sus preferencias desde ficha/resumen. */
+  alumnoId?: string;
+  /** Nombre corto del alumno mostrado en el título de la pantalla 16. */
+  nombreAlumnoProp?: string;
+}
+
+export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenciasProps = {}) {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
   const { preferencias, cambiar, restablecer } = usePreferencias();
   const sesion = useSesionOpcional()?.sesion;
   const esAlumno = !sesion || sesion.user.role === "estudiante";
   const nombreAlumno =
-    sesion?.user.role === "estudiante"
+    nombreAlumnoProp?.trim() ||
+    (sesion?.user.role === "estudiante"
       ? sesion.user.fullName.trim().split(/\s+/)[0] || "Alejandro"
-      : "Alejandro";
+      : "Alejandro");
+
+  const [preferenciasAlumno, setPreferenciasAlumno] = useState<{
+    id: string;
+    prefs: PreferenciasApariencia;
+  } | null>(null);
+  const preferenciasActivas =
+    alumnoId && preferenciasAlumno?.id === alumnoId ? preferenciasAlumno.prefs : preferencias;
+
+  useEffect(() => {
+    if (!alumnoId) return;
+    let vigente = true;
+    void cargarPreferenciasPersistidas(alumnoId).then((cargadas) => {
+      if (!vigente || !cargadas) return;
+      setPreferenciasAlumno({ id: alumnoId, prefs: cargadas });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [alumnoId]);
 
   const [abierto, setAbierto] = useState<ApartadoPreferencias16 | null>(null);
   const [borrador, setBorrador] = useState<PreferenciasApariencia | null>(null);
   const [busquedaAyuda26, setBusquedaAyuda26] = useState<string>("");
+  const [avisoGuardado, setAvisoGuardado] = useState<boolean>(false);
 
   const abrirApartado = (clave: ApartadoPreferencias16) => {
+    setAvisoGuardado(false);
     setBorrador({
-      ...preferencias,
-      necesidades: [...preferencias.necesidades],
-      ayudas: [...preferencias.ayudas],
+      ...preferenciasActivas,
+      necesidades: [...preferenciasActivas.necesidades],
+      ayudas: [...preferenciasActivas.ayudas],
     });
     setBusquedaAyuda26("");
     setAbierto(clave);
@@ -197,10 +231,17 @@ export function PanelPreferencias() {
   // «Guardar cambios»: confirma y guarda el borrador en PreferenciasProvider y vuelve al menú 16
   const guardarCambiosYVolverAlMenu16 = () => {
     if (borrador) {
-      cambiar(borrador);
-      // MOD HU-17: con la sesión del alumno, la «Pantalla al entrar» se guarda también en Supabase.
-      if (borrador.vistaAgenda !== preferencias.vistaAgenda)
-        void guardarVistaAgendaDeSesion(borrador.vistaAgenda);
+      if (alumnoId) {
+        setPreferenciasAlumno({ id: alumnoId, prefs: borrador });
+        void guardarPreferenciasPersistidas(borrador, alumnoId);
+        if (esAlumno) cambiar(borrador);
+      } else {
+        cambiar(borrador);
+        // MOD HU-17: con la sesión del alumno, la «Pantalla al entrar» se guarda también en Supabase.
+        if (borrador.vistaAgenda !== preferencias.vistaAgenda)
+          void guardarVistaAgendaDeSesion(borrador.vistaAgenda);
+      }
+      setAvisoGuardado(true);
     }
     setBorrador(null);
     setAbierto(null);
@@ -221,12 +262,23 @@ export function PanelPreferencias() {
             <Text accessibilityRole="header" style={e.pregunta}>
               ¿Qué quieres configurar?
             </Text>
-            <Text style={e.notaMenu16}>El botón Preferencias redirige siempre aquí (16)</Text>
+            <Text style={e.notaMenu16}>Elige qué aspecto o ayuda quieres cambiar</Text>
           </View>
+
+          {avisoGuardado ? (
+            <View
+              testID="aviso-preferencias-guardadas"
+              accessibilityLiveRegion="polite"
+              style={e.bannerGuardado}
+            >
+              <Icono nombre="check" color={colores.exito} tam={18} grosor={3} />
+              <Text style={e.textoBannerGuardado}>Preferencias guardadas</Text>
+            </View>
+          ) : null}
 
           <View style={e.rejilla} testID="menu-preferencias">
             {APARTADOS_MENU_16.map((a) => {
-              const valor = resumenApartado16(a.clave, preferencias);
+              const valor = resumenApartado16(a.clave, preferenciasActivas);
               return (
                 <Pressable
                   key={a.clave}
@@ -236,7 +288,7 @@ export function PanelPreferencias() {
                   onPress={() => abrirApartado(a.clave)}
                   style={({ pressed }) => [e.tarjeta, pressed && e.pulsado]}
                 >
-                  <MuestraApartado16 apartado={a.clave} preferencias={preferencias} />
+                  <MuestraApartado16 apartado={a.clave} preferencias={preferenciasActivas} />
                   <View style={e.bloqueTextoTarjeta}>
                     <Text style={e.tituloTarjeta} numberOfLines={2}>
                       {a.titulo}
@@ -258,9 +310,17 @@ export function PanelPreferencias() {
             accessibilityRole="button"
             accessibilityLabel="Volver a lo de siempre"
             onPress={() => {
-              restablecer();
-              // «Volver a lo de siempre» también vuelve a «Hoy» en Supabase (revisión de Jaime).
-              void guardarVistaAgendaDeSesion(PREFERENCIAS_POR_DEFECTO.vistaAgenda);
+              if (alumnoId) {
+                const defecto = normalizarPreferencias(PREFERENCIAS_POR_DEFECTO);
+                setPreferenciasAlumno({ id: alumnoId, prefs: defecto });
+                void guardarPreferenciasPersistidas(defecto, alumnoId);
+                if (esAlumno) restablecer();
+              } else {
+                restablecer();
+                // «Volver a lo de siempre» también vuelve a «Hoy» en Supabase (revisión de Jaime).
+                void guardarVistaAgendaDeSesion(PREFERENCIAS_POR_DEFECTO.vistaAgenda);
+              }
+              setAvisoGuardado(true);
             }}
             style={({ pressed }) => [e.botonVolverSiempre, pressed && e.pulsado]}
           >
@@ -768,7 +828,7 @@ function TarjetasCategoriasSubpantalla({
           <View style={e.tarjetaCategoria}>
             <View style={e.cabeceraTarjetaCat}>
               <Text style={e.tituloTarjetaCat}>Modo de interacción por pulsador</Text>
-              <Text style={e.subtituloTarjetaCat}>Accesibilidad motora (RNF3.4)</Text>
+              <Text style={e.subtituloTarjetaCat}>Accesibilidad motora</Text>
             </View>
             <View
               style={e.filaOpcionesCat}
@@ -848,6 +908,23 @@ const crearEstilos = (c: Paleta) =>
     },
     pregunta: { fontSize: 22, fontWeight: "700", color: c.texto },
     notaMenu16: { fontSize: 14, color: c.textoSecundario },
+    bannerGuardado: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      alignSelf: "flex-start",
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: c.exito,
+      backgroundColor: c.superficie,
+    },
+    textoBannerGuardado: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.texto,
+    },
     rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
     tarjeta: {
       flexBasis: "22%",

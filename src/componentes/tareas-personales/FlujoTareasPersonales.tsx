@@ -10,13 +10,26 @@
  * - Pantalla 28c: Programar horario único (08:00–15:00 Tutor vs 15:00–08:00 Familia).
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { urlImagenPictograma } from "../../arasaac/urls";
+import { obtenerAlumnosDeFamilia } from "../../servicios/agendaAdultoService";
+import { obtenerAlumnosDelAula, obtenerAulasDelTutor } from "../../servicios/aulasTutorService";
+import {
+  eliminarTareaDeBiblioteca,
+  guardarTareaEnBiblioteca,
+  listarTareasBiblioteca,
+  programarAsignacionesEnSupabase,
+} from "../../servicios/tareasBibliotecaService";
 import {
   aplicarGuardadoTarea28,
   type DestinoRetorno28ok,
 } from "../../servicios/tareasPersonalesService";
-import { AsignarClaseAlumnos28b, type SeleccionAsignacion28b } from "./AsignarClaseAlumnos28b";
+import {
+  AsignarClaseAlumnos28b,
+  type AlumnoAsignacion28b,
+  type ClaseAsignacion28b,
+  type SeleccionAsignacion28b,
+} from "./AsignarClaseAlumnos28b";
 import { BibliotecaTareas31 } from "./BibliotecaTareas31";
 import { BuscadorPictogramas28p } from "./BuscadorPictogramas28p";
 import { ConfirmacionTarea28ok } from "./ConfirmacionTarea28ok";
@@ -98,6 +111,10 @@ export interface FlujoTareasPersonalesProps {
    * en memoria (demo y pruebas).
    */
   repoPasos?: RepositorioPasos;
+  /** Conecta la biblioteca, creación/borrado de tareas y programación de horarios con Supabase. */
+  usarBaseDeDatos?: boolean;
+  /** ID del usuario adulto (tutor o familiar) autenticado en Supabase. */
+  usuarioId?: string | null;
 }
 
 /**
@@ -118,6 +135,8 @@ export function FlujoTareasPersonales({
   alHorarioGuardado,
   alCerrarSesion,
   repoPasos,
+  usarBaseDeDatos = false,
+  usuarioId = null,
 }: FlujoTareasPersonalesProps) {
   const [pantalla, setPantalla] = useState<PantallaFlujoTareas>(pantallaInicial);
   const repoMemoria = useMemo(() => crearRepositorioPasosMemoria(), []);
@@ -126,6 +145,81 @@ export function FlujoTareasPersonales({
   const [pasosPorTarea, setPasosPorTarea] = useState<Record<string, PasoTarea[]>>({});
   const [catalogo, setCatalogo] = useState<TareaBiblioteca31[]>(catalogoInicial);
   const [alumnoEditado, setAlumnoEditado] = useState<string | null>(alumnoEditadoInicial);
+  const [avisoError, setAvisoError] = useState<string | null>(null);
+  const [clases28b, setClases28b] = useState<ClaseAsignacion28b[] | undefined>(undefined);
+  const [alumnosPorClase28b, setAlumnosPorClase28b] = useState<
+    Record<string, AlumnoAsignacion28b[]> | undefined
+  >(undefined);
+
+  useEffect(() => {
+    if (!usarBaseDeDatos) return;
+    let vigente = true;
+    void listarTareasBiblioteca(rol, usuarioId).then((res) => {
+      if (!vigente) return;
+      if (res.estado === "ok") {
+        setAvisoError(null);
+        setCatalogo(res.datos);
+      } else if (res.estado === "error") {
+        setAvisoError(res.mensaje);
+      }
+    });
+
+    if (rol === "tutor" && usuarioId) {
+      void obtenerAulasDelTutor(usuarioId).then(async (resAulas) => {
+        if (!vigente || resAulas.estado !== "ok" || resAulas.datos.length === 0) return;
+        const clasesCargadas: ClaseAsignacion28b[] = [];
+        const mapaAlumnos: Record<string, AlumnoAsignacion28b[]> = {};
+
+        await Promise.all(
+          resAulas.datos.map(async (aula) => {
+            const resAlu = await obtenerAlumnosDelAula(aula.id);
+            const lista = resAlu.estado === "ok" ? resAlu.datos : [];
+            mapaAlumnos[aula.id] = lista.map((al) => ({
+              id: al.id,
+              nombre: al.nombre,
+              iniciales: al.nombre.trim().slice(0, 1).toUpperCase() || "A",
+              color: al.color || "#2F5FBF",
+            }));
+            clasesCargadas.push({
+              id: aula.id,
+              nombre: aula.nombre,
+              subtitulo: `${lista.length} ${lista.length === 1 ? "alumno" : "alumnos"}`,
+              simbolo: aula.simbolo || "🏫",
+              color: aula.color || "#2F5FBF",
+            });
+          }),
+        );
+
+        if (!vigente) return;
+        setClases28b(clasesCargadas);
+        setAlumnosPorClase28b(mapaAlumnos);
+      });
+    } else if (rol === "familia" && usuarioId) {
+      void obtenerAlumnosDeFamilia(usuarioId).then((resAlu) => {
+        if (!vigente || resAlu.estado !== "ok" || resAlu.datos.length === 0) return;
+        const lista: AlumnoAsignacion28b[] = resAlu.datos.map((al) => ({
+          id: al.id,
+          nombre: al.nombre,
+          iniciales: al.nombre.trim().slice(0, 1).toUpperCase() || "A",
+          color: al.color || "#1E7A46",
+        }));
+        setClases28b([
+          {
+            id: "hogar",
+            nombre: "Casa / Familia",
+            subtitulo: `${lista.length} ${lista.length === 1 ? "alumno" : "alumnos"}`,
+            simbolo: "🏠",
+            color: "#1E7A46",
+          },
+        ]);
+        setAlumnosPorClase28b({ hogar: lista });
+      });
+    }
+
+    return () => {
+      vigente = false;
+    };
+  }, [usarBaseDeDatos, rol, usuarioId]);
 
   const tareaPorDefecto = useMemo(
     () =>
@@ -198,6 +292,7 @@ export function FlujoTareasPersonales({
       setBorrador28((prev) => ({
         ...prev,
         pictogramaId: picto.pictogramaId,
+        pictogramaUrl: picto.pictogramaUrl,
         pictogramaNombre: picto.titulo,
       }));
     }
@@ -212,9 +307,11 @@ export function FlujoTareasPersonales({
 
   // «Guardar» en 28s: guarda la tarea con el número de pasos final y va a 28ok.
   const manejarPasosGuardados28s = (pasos: PasoTarea[]) => {
+    setAvisoError(null);
     const datos = { ...borrador28, pasosCount: Math.max(1, pasos.length) };
     setBorrador28(datos);
-    setPasosPorTarea((prev) => ({ ...prev, [tareaActivaId ?? TAREA_NUEVA]: pasos }));
+    const claveLocal = tareaActivaId ?? TAREA_NUEVA;
+    setPasosPorTarea((prev) => ({ ...prev, [claveLocal]: pasos }));
     const resultado = aplicarGuardadoTarea28(
       catalogo,
       rol,
@@ -222,7 +319,7 @@ export function FlujoTareasPersonales({
         titulo: datos.titulo,
         descripcion: datos.descripcion,
         pictogramaId: datos.pictogramaId,
-        pictogramaUrl: urlImagenPictograma(datos.pictogramaId),
+        pictogramaUrl: datos.pictogramaUrl || urlImagenPictograma(datos.pictogramaId),
         pasosCount: datos.pasosCount,
       },
       tareaActivaId,
@@ -230,7 +327,60 @@ export function FlujoTareasPersonales({
     );
     setCatalogo(resultado.catalogoActualizado);
     setUltimoOverrideAlumno(resultado.overrideAlumno);
-    setPantalla("28ok");
+
+    const tareaGuardada =
+      resultado.overrideAlumno?.tarea ??
+      (tareaActivaId
+        ? resultado.catalogoActualizado.find((t) => t.id === tareaActivaId && t.owner === rol)
+        : resultado.catalogoActualizado[0]) ??
+      resultado.catalogoActualizado[0];
+
+    if (!usarBaseDeDatos || !tareaGuardada) {
+      setPantalla("28ok");
+      return;
+    }
+
+    void guardarTareaEnBiblioteca({
+      rol,
+      usuarioId,
+      tarea: {
+        ...tareaGuardada,
+        id: tareaActivaId ?? "",
+      },
+      pasos,
+    }).then((res) => {
+      if (res.estado === "ok") {
+        setAvisoError(null);
+        setCatalogo((prev) =>
+          prev.map((t) => (t.id === tareaGuardada.id || t.id === tareaActivaId ? res.datos : t)),
+        );
+        setTareaActivaId(res.datos.id);
+        setPasosPorTarea((prev) => ({ ...prev, [res.datos.id]: pasos }));
+        setPantalla("28ok");
+      } else if (res.estado === "error") {
+        setAvisoError(res.mensaje);
+        setPantalla("31");
+      } else {
+        setPantalla("28ok");
+      }
+    });
+  };
+
+  const manejarEliminarTareaBiblioteca = (tarea: TareaBiblioteca31) => {
+    setAvisoError(null);
+    if (!usarBaseDeDatos) {
+      setCatalogo((prev) => prev.filter((t) => t.id !== tarea.id));
+      setTareaActivaId((actual) => (actual === tarea.id ? null : actual));
+      return;
+    }
+    void eliminarTareaDeBiblioteca(tarea.id).then((res) => {
+      if (res.estado === "error") {
+        setAvisoError(res.mensaje);
+        return;
+      }
+      setCatalogo((prev) => prev.filter((t) => t.id !== tarea.id));
+      setTareaActivaId((actual) => (actual === tarea.id ? null : actual));
+    });
   };
 
   const manejarAceptar28ok = (destino: DestinoRetorno28ok) => {
@@ -250,6 +400,7 @@ export function FlujoTareasPersonales({
         tituloInicial={borrador28.titulo}
         descripcionInicial={borrador28.descripcion}
         pictogramaIdInicial={borrador28.pictogramaId}
+        pictogramaUrlInicial={borrador28.pictogramaUrl}
         pictogramaNombreInicial={borrador28.pictogramaNombre}
         pasosCountInicial={borrador28.pasosCount}
         alAbrirBuscadorPictograma={(datosActuales) => {
@@ -336,6 +487,9 @@ export function FlujoTareasPersonales({
         nombreUsuario={nombreUsuario}
         tituloTarea={borrador28.titulo}
         pictogramaTareaId={borrador28.pictogramaId}
+        clases={clases28b}
+        alumnosPorClase={alumnosPorClase28b}
+        claseInicialId={clases28b?.[0]?.id}
         alContinuarHorario={(seleccion) => {
           setSeleccion28b(seleccion);
           setPantalla("28c");
@@ -362,6 +516,19 @@ export function FlujoTareasPersonales({
         pictogramaTareaId={borrador28.pictogramaId}
         alGuardarHorario={(horario) => {
           alHorarioGuardado?.(horario);
+          if (usarBaseDeDatos && tareaActivaId) {
+            const alumnosIds =
+              seleccion28b?.alumnosSeleccionadosIds ?? (alumnoEditado ? [alumnoEditado] : []);
+            void programarAsignacionesEnSupabase({
+              tareaId: tareaActivaId,
+              alumnosIds,
+              diasSemana: horario.diasSeleccionados,
+              horaInicio: horario.horaInicio,
+              duracionMinutos: horario.duracionMinutos,
+            }).then((res) => {
+              if (res.estado === "error") setAvisoError(res.mensaje);
+            });
+          }
           if (alumnoEditado) {
             alVolverAgendaAlumno?.(rol === "familia" ? "40" : "39", ultimoOverrideAlumno);
             setAlumnoEditado(null);
@@ -382,6 +549,8 @@ export function FlujoTareasPersonales({
       tareaSeleccionadaInicialId={tareaActivaId ?? undefined}
       alCrearNuevaTarea={abrirCrearNuevaTarea}
       alEditarTarea={abrirEditarTareaBiblioteca}
+      alEliminarTarea={manejarEliminarTareaBiblioteca}
+      avisoError={avisoError}
       alAsignar={abrirAsignarTarea}
       alAtras={alVolverPanel ?? null}
       alCerrarSesion={alCerrarSesion}

@@ -8,10 +8,10 @@
  */
 
 import React, { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import type { Paleta } from "../../temas";
-import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
+import { FORMA, FormaClase, Icono, Texto, useApariencia, useEstilos } from "../../ui";
 
 /** Alumnos que caben a la vez (3 × 3), como en el resto de pantallas de elegir. */
 export const ALUMNOS_POR_PAGINA_26D = 9;
@@ -21,6 +21,14 @@ export interface AlumnoElegible26d {
   nombre: string;
   apellidos?: string | null;
   color?: string | null;
+  /** Nombre del aula del alumno (p. ej. «Aula Triángulo»). */
+  aulaNombre?: string | null;
+  /** Identificador de forma del aula para FormaClase (`"tri"`, `"cir"`, ...). */
+  aulaForma?: string | null;
+  /** URL de pictograma o imagen propia del aula si sustituye a la forma. */
+  aulaIconoUrl?: string | null;
+  /** Símbolo personal del alumno si no hay dibujo de clase disponible. */
+  iconoPersonal?: string | null;
 }
 
 export interface ElegirAlumno26dProps {
@@ -116,9 +124,26 @@ export function ElegirAlumno26d({
                   style={({ pressed }) => [e.tarjeta, pressed && e.pulsado]}
                 >
                   <View style={[e.inicial, { borderColor: color }]}>
-                    <Texto style={[e.textoInicial, { color }]}>
-                      {alumno.nombre.trim().charAt(0).toUpperCase()}
-                    </Texto>
+                    {alumno.aulaIconoUrl ? (
+                      <Image
+                        source={{ uri: alumno.aulaIconoUrl }}
+                        style={e.imagenAula}
+                        resizeMode="contain"
+                        accessibilityIgnoresInvertColors
+                      />
+                    ) : alumno.aulaForma ? (
+                      <FormaClase
+                        claseId={alumno.aulaForma}
+                        simbolo={alumno.iconoPersonal ?? "🏫"}
+                        tam={36}
+                      />
+                    ) : alumno.iconoPersonal ? (
+                      <Texto style={e.iconoPersonal}>{alumno.iconoPersonal}</Texto>
+                    ) : (
+                      <Texto style={[e.textoInicial, { color }]}>
+                        {alumno.nombre.trim().charAt(0).toUpperCase()}
+                      </Texto>
+                    )}
                   </View>
                   <Texto style={e.nombre} numberOfLines={1}>
                     {alumno.nombre}
@@ -126,6 +151,11 @@ export function ElegirAlumno26d({
                   {alumno.apellidos ? (
                     <Texto style={e.apellidos} numberOfLines={1}>
                       {alumno.apellidos}
+                    </Texto>
+                  ) : null}
+                  {alumno.aulaNombre ? (
+                    <Texto style={e.aulaNombre} numberOfLines={1}>
+                      {alumno.aulaNombre}
                     </Texto>
                   ) : null}
                 </Pressable>
@@ -177,8 +207,11 @@ const crearEstilos = (c: Paleta) =>
       backgroundColor: c.fondo,
     },
     textoInicial: { fontSize: 26, fontWeight: "700" },
+    imagenAula: { width: 38, height: 38, borderRadius: 8 },
+    iconoPersonal: { fontSize: 26 },
     nombre: { fontSize: 20, fontWeight: "700", color: c.texto },
     apellidos: { fontSize: 15, color: c.textoSecundario },
+    aulaNombre: { fontSize: 13, fontWeight: "600", color: c.textoSecundario },
     paginas: { fontSize: 16, color: c.textoSecundario, textAlign: "center" },
     botonSalir: {
       minHeight: 42,

@@ -67,6 +67,20 @@ describe("formatos del paso (SCRUM-95: T-10.2)", () => {
     expect(formatoInicial("soloTexto", ["pictograma", "texto"])).toBe("texto");
     expect(formatoInicial("soloTexto", ["pictograma", "audio"])).toBe("pictograma");
     expect(formatoInicial("ambos", ["texto", "audio"])).toBe("texto");
+    expect(formatoInicial("ambos", ["pictograma", "foto", "video"], "fotoReal")).toBe("foto");
+    expect(formatoInicial("ambos", ["pictograma", "foto", "video"], "video")).toBe("video");
+    expect(formatoInicial("ambos", ["pictograma", "texto"], "fotoReal")).toBe("pictograma");
+  });
+
+  it("respeta la preferencia de Foto real al abrir una tarea con foto en el paso", async () => {
+    await render(
+      <TemaProvider>
+        <PreferenciasProvider preferenciasIniciales={{ formatoTarea: "fotoReal" }}>
+          <PantallaPasos07 entrada={entrada()} alSalir={() => {}} />
+        </PreferenciasProvider>
+      </TemaProvider>,
+    );
+    expect(screen.getByTestId("foto-paso")).toBeTruthy();
   });
 });
 
@@ -201,6 +215,8 @@ describe("Pantalla 07f: todos los pasos (SCRUM-95: T-10.2)", () => {
     const { rerender } = await render(
       <PantallaTodosPasos07f tarea={entrada().tarea} alAtras={alAtras} onEmpezar={onEmpezar} />,
     );
+    expect(screen.queryByTestId("btn-07f-empezar-tarea")).toBeNull();
+    expect(screen.getByTestId("btn-barra-adelante")).toHaveTextContent("Empezar tarea");
     await fireEvent.press(screen.getByRole("button", { name: "Empezar tarea" }));
     expect(onEmpezar).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId("btn-barra-atras"));

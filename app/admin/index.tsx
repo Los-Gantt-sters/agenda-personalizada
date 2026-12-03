@@ -238,7 +238,7 @@ export default function PanelAdministracion() {
         <View style={estilos.accesos}>
           <Acceso
             icono="paleta"
-            titulo="1. Aulas y Clases (01)"
+            titulo="1. Aulas y Clases"
             detalle="Nombre y forma/picto de las 9+ aulas"
             principal="suave"
             etiqueta="Ir a configurar aulas y clases"
@@ -248,7 +248,7 @@ export default function PanelAdministracion() {
           <Acceso
             icono="cubiertos"
             titulo="2. Menús y Alergias"
-            detalle="Dietas por alumno para Cocina (54)"
+            detalle="Dietas por alumno para Cocina"
             etiqueta="Ir a menús, dietas y alergias"
             alPulsar={() => router.push("/admin/menus")}
             testID="acceso-menus"

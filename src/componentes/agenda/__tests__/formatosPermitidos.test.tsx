@@ -91,9 +91,13 @@ describe("formatos permitidos (lógica)", () => {
 });
 
 describe("pantalla de la tarea con los formatos de la 26d", () => {
-  it("sin restricciones salen los tres formatos, «Escuchar» y «Ver vídeo»", async () => {
+  it("sin restricciones salen los tres formatos debajo del pictograma cuando no hay pasos, «Escuchar» y «Ver vídeo»", async () => {
     await abrir();
     expect(screen.getByTestId("selector-formato")).toBeTruthy();
+    expect(visual().getByTestId("selector-formato")).toBeTruthy();
+    expect(visual().getByText("Dibujo y texto")).toBeTruthy();
+    expect(visual().getByText("Solo dibujo")).toBeTruthy();
+    expect(visual().getByText("Solo texto")).toBeTruthy();
     expect(screen.getByTestId("formato-ambos")).toBeTruthy();
     expect(screen.getByTestId("formato-soloPictograma")).toBeTruthy();
     expect(screen.getByTestId("formato-soloTexto")).toBeTruthy();

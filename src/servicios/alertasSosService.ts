@@ -6,11 +6,20 @@
 
 import {
   ALERTAS_SOS_INICIALES_47,
+  PICTO_POR_NECESIDAD,
   crearAlertaSosDesdeNecesidad,
   type AlertaSosTutor,
 } from "../componentes/alertas-sos/datosAlertasSos";
+import { urlImagenPictograma } from "../arasaac/urls";
+import { supabase, supabaseConfigurado } from "../lib/supabaseClient";
 import type { ClaveNecesidad } from "../necesidades/tipos";
 import { reproducirSonido } from "./sonidos";
+
+const ES_UUID_SOS = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function esUuidSos(valor: string | null | undefined): valor is string {
+  return typeof valor === "string" && ES_UUID_SOS.test(valor.trim());
+}
 
 export type ListenerAlertasSos = (alertas: AlertaSosTutor[]) => void;
 
@@ -230,7 +239,204 @@ export function marcarAlertaSosAtendida(alertaId: string): AlertaSosTutor[] {
     detenerAlarmaAcusticaSos();
   }
   notificarSuscriptores();
+
+  if (supabaseConfigurado && esUuidSos(alertaId)) {
+    void supabase
+      .from("avisos_peticiones")
+      .update({ atendido: true, atendido_en: new Date().toISOString() })
+      .eq("id", alertaId);
+  }
+
   return [...alertasEnMemoria];
+}
+
+interface FilaAvisoBd {
+  id: string;
+  estudiante_id: string;
+  necesidad: string;
+  urgencia: boolean;
+  sala_actual: string | null;
+  atendido: boolean;
+  creado_en: string;
+  alumnos?:
+    | { id: string; nombre: string | null; apellidos: string | null }
+    | { id: string; nombre: string | null; apellidos: string | null }[]
+    | null;
+}
+
+function tiempoRelativoAviso(iso: string, atendido: boolean): string {
+  const diffMin = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+  const prefijo = atendido ? "hace " : "Push hace ";
+  if (diffMin <= 1) return atendido ? "hace 1 minuto" : "Push ahora mismo";
+  return `${prefijo}${diffMin} minutos`;
+}
+
+function filaBdAAlertaSos(fila: FilaAvisoBd): AlertaSosTutor {
+  const alumnoRel = Array.isArray(fila.alumnos) ? fila.alumnos[0] : fila.alumnos;
+  const nombreAlumno = alumnoRel?.nombre?.trim() || "Alumno";
+  const clave: ClaveNecesidad =
+    fila.necesidad === "bano" ||
+    fila.necesidad === "agua" ||
+    fila.necesidad === "descanso" ||
+    fila.necesidad === "urgencia"
+      ? fila.necesidad
+      : fila.urgencia
+        ? "urgencia"
+        : "agua";
+  const meta =
+    fila.necesidad === "ayuda"
+      ? { etiqueta: "Necesita ayuda", pictogramaId: 12252 }
+      : (PICTO_POR_NECESIDAD[clave] ?? PICTO_POR_NECESIDAD.urgencia);
+  const esUrgencia = Boolean(fila.urgencia) || clave === "urgencia";
+
+  return {
+    id: fila.id,
+    alumnoId: fila.estudiante_id,
+    nombreAlumno,
+    claveNecesidad: clave,
+    textoNecesidad: meta.etiqueta,
+    pictogramaId: meta.pictogramaId,
+    pictogramaUrl: urlImagenPictograma(meta.pictogramaId),
+    tareaActiva: "En su agenda",
+    salaActual: fila.sala_actual?.trim() || "Aula",
+    tiempoTexto: tiempoRelativoAviso(fila.creado_en, fila.atendido),
+    atendida: Boolean(fila.atendido),
+    esUrgencia,
+    creadaEnIso: fila.creado_en,
+  };
+}
+
+/**
+ * Emite el aviso localmente y lo persiste en `public.avisos_peticiones` cuando el alumno
+ * tiene sesión real en Supabase para que llegue en tiempo real a su tutor.
+ */
+export async function enviarAvisoAyudaSupabase(params: {
+  alumnoId?: string | null;
+  nombreAlumno?: string;
+  claveNecesidad: ClaveNecesidad | "ayuda";
+  urgencia?: boolean;
+  salaActual?: string;
+  tareaActiva?: string;
+}): Promise<boolean> {
+  const esUrgencia = Boolean(params.urgencia || params.claveNecesidad === "urgencia");
+  const claveLocal: ClaveNecesidad =
+    params.claveNecesidad === "ayuda" ? "agua" : params.claveNecesidad;
+  const nombre = params.nombreAlumno?.trim() || "Alumno";
+
+  emitirAlertaSosPush({
+    alumnoId: params.alumnoId ?? "alu",
+    nombreAlumno: nombre,
+    claveNecesidad: claveLocal,
+    tareaActiva: params.tareaActiva,
+    salaActual: params.salaActual,
+  });
+
+  if (!supabaseConfigurado || !esUuidSos(params.alumnoId)) {
+    return false;
+  }
+
+  let salaFinal = params.salaActual?.trim();
+  if (!salaFinal) {
+    try {
+      const { data: alu } = await supabase
+        .from("alumnos")
+        .select("nombre, aulas(nombre)")
+        .eq("id", params.alumnoId)
+        .maybeSingle();
+      const aulasRel = (
+        alu as { aulas?: { nombre?: string } | { nombre?: string }[] | null } | null
+      )?.aulas;
+      const aulaObj = Array.isArray(aulasRel) ? aulasRel[0] : aulasRel;
+      if (aulaObj?.nombre) salaFinal = aulaObj.nombre;
+    } catch {
+      // Si falla la consulta de sala seguimos con valor por defecto.
+    }
+  }
+
+  try {
+    const { error } = await supabase.from("avisos_peticiones").insert({
+      estudiante_id: params.alumnoId,
+      necesidad: params.claveNecesidad,
+      urgencia: esUrgencia,
+      sala_actual: salaFinal || "Aula",
+      atendido: false,
+    });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Conecta el panel del tutor con `public.avisos_peticiones` (carga inicial + Realtime +
+ * respaldo cada 5 s) para recibir avisos reales de sus alumnos vinculados.
+ */
+export function conectarAlertasSosSupabase(tutorId: string): () => void {
+  if (!supabaseConfigurado || !esUuidSos(tutorId)) {
+    return () => {};
+  }
+
+  let vigente = true;
+  let cargaInicial = true;
+  const idsVistos = new Set<string>();
+
+  const sincronizar = async (avisarNuevas: boolean) => {
+    try {
+      const { data, error } = await supabase
+        .from("avisos_peticiones")
+        .select(
+          "id, estudiante_id, necesidad, urgencia, sala_actual, atendido, creado_en, alumnos(id, nombre, apellidos)",
+        )
+        .order("creado_en", { ascending: false })
+        .limit(30);
+
+      if (!vigente || error || !Array.isArray(data)) return;
+
+      const remotas = (data as unknown as FilaAvisoBd[]).map(filaBdAAlertaSos);
+      let hayNuevaSinLeer = false;
+      let algunaEsUrgencia = false;
+
+      for (const alerta of remotas) {
+        if (!idsVistos.has(alerta.id)) {
+          idsVistos.add(alerta.id);
+          if (avisarNuevas && !alerta.atendida) {
+            hayNuevaSinLeer = true;
+            if (alerta.esUrgencia) algunaEsUrgencia = true;
+          }
+        }
+      }
+
+      alertasEnMemoria = remotas;
+      notificarSuscriptores();
+
+      if (hayNuevaSinLeer || (cargaInicial && remotas.some((a) => !a.atendida))) {
+        iniciarAlarmaAcusticaSos(algunaEsUrgencia);
+      }
+      cargaInicial = false;
+    } catch {
+      // Reintento automático en el siguiente evento o intervalo.
+    }
+  };
+
+  void sincronizar(false);
+
+  const canal = supabase
+    .channel(`avisos-sos-${tutorId}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "avisos_peticiones" }, () => {
+      void sincronizar(true);
+    })
+    .subscribe();
+
+  const intervalo = setInterval(() => {
+    void sincronizar(true);
+  }, 5000);
+
+  return () => {
+    vigente = false;
+    clearInterval(intervalo);
+    detenerAlarmaAcusticaSos();
+    void supabase.removeChannel(canal);
+  };
 }
 
 /**

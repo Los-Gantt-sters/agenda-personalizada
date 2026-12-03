@@ -457,7 +457,7 @@ export function EditorPasos28s({
                   </View>
                   <View style={{ flex: 1.6 }}>
                     <Texto style={e.etiquetaCampo} nativeID="lbl-texto-paso">
-                      2. Texto del paso en Lectura Fácil (se muestra en 07b)
+                      2. Texto del paso en Lectura Fácil
                     </Texto>
                     <TextInput
                       testID="campo-texto-paso"

@@ -47,24 +47,56 @@ export function agendaDemo(fecha: string): EntradaAgenda[] {
             titulo: "Abre el grifo",
             texto: "Gira el grifo despacio para que salga agua templada.",
             pictograma_url: arasaac(2414),
+            foto: {
+              url: "https://images.unsplash.com/photo-1584515933487-779824d29309?w=800&auto=format&fit=crop",
+              descripcion: "Grifo abierto con agua para lavarse las manos",
+            },
+            video: {
+              url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+              descripcion: "Vídeo demostrativo de apoyo para abrir el grifo",
+            },
           },
           {
             orden: 2,
             titulo: "Echa jabón",
             texto: "Pon una gota de jabón en la palma de tu mano.",
             pictograma_url: arasaac(2964),
+            foto: {
+              url: "https://images.unsplash.com/photo-1584744982491-665216d95f8b?w=800&auto=format&fit=crop",
+              descripcion: "Echar jabón líquido en la mano",
+            },
+            video: {
+              url: "https://www.w3schools.com/html/mov_bbb.mp4",
+              descripcion: "Vídeo demostrativo de apoyo para echar jabón",
+            },
           },
           {
             orden: 3,
             titulo: "Frota las manos",
             texto: "Frota las palmas y entre los dedos durante 20 segundos.",
             pictograma_url: arasaac(8251),
+            foto: {
+              url: "https://images.unsplash.com/photo-1584515933487-779824d29309?w=800&auto=format&fit=crop",
+              descripcion: "Frotar las manos con jabón",
+            },
+            video: {
+              url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+              descripcion: "Vídeo demostrativo de apoyo para frotar las manos",
+            },
           },
           {
             orden: 4,
             titulo: "Aclara y sécate",
             texto: "Quita la espuma con agua y sécate bien las dos manos con la toalla.",
             pictograma_url: arasaac(2566),
+            foto: {
+              url: "https://images.unsplash.com/photo-1583947215259-38e31be8751f?w=800&auto=format&fit=crop",
+              descripcion: "Toalla limpia para secarse las manos",
+            },
+            video: {
+              url: "https://www.w3schools.com/html/mov_bbb.mp4",
+              descripcion: "Vídeo demostrativo de apoyo para aclarar y secar",
+            },
           },
         ],
       }),
@@ -73,7 +105,10 @@ export function agendaDemo(fecha: string): EntradaAgenda[] {
     [
       "10:15",
       30,
-      T("t3", "Desayuno", "🥪", 4625, { descripcion: "Tomamos el desayuno en clase." }),
+      T("t3", "Desayuno", "🥪", 4625, {
+        descripcion: "Tomamos el desayuno en clase.",
+        video_url: "https://www.w3schools.com/html/mov_bbb.mp4",
+      }),
       "pendiente",
     ],
     [

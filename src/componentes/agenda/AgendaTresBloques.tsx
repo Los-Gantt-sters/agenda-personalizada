@@ -375,7 +375,9 @@ function Mini({
   const estilos = useEstilos(crearEstilos);
   const { colores, canal } = useApariencia();
   const verDibujo = canal !== "soloTexto";
-  const verTexto = canal !== "soloPictograma";
+  // Todo pictograma incluye siempre su título corto; en «Solo pictograma» se oculta la hora/lugar secundaria.
+  const verTitulo = true;
+  const verTextoSecundario = canal !== "soloPictograma";
   const rellenoSello = hecha ? colores.exito : colores.aviso;
   const sello = (hecha || bloqueada || porRetomar) && (
     <View
@@ -418,14 +420,14 @@ function Mini({
         <View>
           <PictogramaTarea
             tarea={entrada.tarea}
-            tam={(compacta ? 48 : verTexto ? 64 : 96) * escala}
+            tam={(compacta ? 48 : verTextoSecundario ? 64 : 84) * escala}
           />
           {sello}
         </View>
       ) : (
         sello
       )}
-      {verTexto ? (
+      {verTitulo ? (
         <View
           style={[
             { minWidth: 0 },
@@ -442,25 +444,27 @@ function Mini({
           >
             {entrada.tarea.titulo}
           </Texto>
-          <Texto
-            style={[
-              estilos.subTexto,
-              { fontSize: (compacta ? 14 : 16) * escala },
-              !enFila && estilos.centrado,
-              // Sobre el amarillo suave, el gris no llega al contraste: va en ámbar.
-              porRetomar && { color: colores.aviso, fontWeight: "700" },
-            ]}
-            // «Pendiente (tiempo agotado)» no cabe en una línea en la columna estrecha de «Hecho»; con
-            // letra extra grande en la tableta necesita tres.
-            numberOfLines={tiempoAgotado ? 3 : lugar ? 2 : 1}
-          >
-            {bloqueada
-              ? "Hoy no toca"
-              : porRetomar
-                ? `${horaCorta(entrada)} · Pendiente${tiempoAgotado ? " (tiempo agotado)" : ""}`
-                : horaCorta(entrada)}
-            {lugar ? ` · ${lugar}` : ""}
-          </Texto>
+          {verTextoSecundario || bloqueada || porRetomar ? (
+            <Texto
+              style={[
+                estilos.subTexto,
+                { fontSize: (compacta ? 14 : 16) * escala },
+                !enFila && estilos.centrado,
+                // Sobre el amarillo suave, el gris no llega al contraste: va en ámbar.
+                porRetomar && { color: colores.aviso, fontWeight: "700" },
+              ]}
+              // «Pendiente (tiempo agotado)» no cabe en una línea en la columna estrecha de «Hecho»; con
+              // letra extra grande en la tableta necesita tres.
+              numberOfLines={tiempoAgotado ? 3 : lugar ? 2 : 1}
+            >
+              {bloqueada
+                ? "Hoy no toca"
+                : porRetomar
+                  ? `${horaCorta(entrada)} · Pendiente${tiempoAgotado ? " (tiempo agotado)" : ""}`
+                  : horaCorta(entrada)}
+              {lugar ? ` · ${lugar}` : ""}
+            </Texto>
+          ) : null}
         </View>
       ) : null}
     </Pressable>
@@ -494,7 +498,9 @@ function BloqueAhora({
   const estilos = useEstilos(crearEstilos);
   const { colores, canal, escalaLetra: L } = useApariencia();
   const verDibujo = canal !== "soloTexto";
-  const verTexto = canal !== "soloPictograma";
+  // En «Solo pictograma» se muestra siempre el título corto debajo del dibujo, sin hora secundaria.
+  const verTitulo = true;
+  const verTextoSecundario = canal !== "soloPictograma";
   // RF6.1: el reloj visual arranca al pulsar «Empezar» y cuenta desde la hora guardada.
   const enCurso = ahora?.estado === "en_curso" && Boolean(ahora.inicio_real);
   const conReloj = enCurso && verReloj;
@@ -509,13 +515,14 @@ function BloqueAhora({
 
   // El dibujo se queda con el alto que sobra tras etiqueta, título, hora y
   // botón, para que el botón no quede nunca cortado (sin scroll). Los textos crecen con el tamaño
-  // de letra del perfil (L); con «Solo pictograma» no hay título ni hora y el dibujo es mayor.
+  // de letra del perfil (L); todo pictograma lleva su título corto debajo.
   const bajo = tam.height < 400;
   const fijo =
     12 * 2 +
     12 +
     36 * escala * L +
-    (verTexto ? 44 * escala * 1.25 * (bajo ? 1 : 2) * L + 24 * escala * 1.3 * L : 0) +
+    (verTitulo ? 44 * escala * 1.25 * (bajo ? 1 : 2) * L : 0) +
+    (verTextoSecundario ? 24 * escala * 1.3 * L : 0) +
     72 * L +
     20 * 3 +
     16;
@@ -570,7 +577,7 @@ function BloqueAhora({
                   />
                 )}
               </View>
-              {verTexto ? (
+              {verTitulo ? (
                 <>
                   <Texto
                     style={[
@@ -582,11 +589,13 @@ function BloqueAhora({
                   >
                     {ahora.tarea.titulo}
                   </Texto>
-                  <Texto style={[estilos.ahoraHora, { fontSize: 24 * escala }]}>
-                    {enCurso && ahora.inicio_real
-                      ? `Empezaste a las ${horaDe(ahora.inicio_real)}`
-                      : franjaHoraria(ahora)}
-                  </Texto>
+                  {verTextoSecundario ? (
+                    <Texto style={[estilos.ahoraHora, { fontSize: 24 * escala }]}>
+                      {enCurso && ahora.inicio_real
+                        ? `Empezaste a las ${horaDe(ahora.inicio_real)}`
+                        : franjaHoraria(ahora)}
+                    </Texto>
+                  ) : null}
                 </>
               ) : null}
             </Pressable>

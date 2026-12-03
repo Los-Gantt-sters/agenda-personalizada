@@ -13,7 +13,7 @@ import { EditorTarea28, acotarNumeroPasos28 } from "../EditorTarea28";
 
 describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
   describe("Pantalla 31 — BibliotecaTareas31", () => {
-    it("muestra las tareas del Tutor aisladas de Familia, filtra «Creadas por mí» y navega a Crear, Editar y Asignar", async () => {
+    it("muestra todas las tareas del Tutor aisladas de Familia sin filtro «Creadas por mí» y navega a Crear, Editar y Asignar", async () => {
       const alCrear = jest.fn();
       const alEditar = jest.fn();
       const alAsignar = jest.fn();
@@ -29,6 +29,9 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
 
       expect(screen.getByTestId("pantalla-31-biblioteca-tareas")).toBeTruthy();
       expect(screen.getByText("Carmen Ruiz")).toBeTruthy();
+      expect(screen.getByText("Todas las tareas")).toBeTruthy();
+      expect(screen.queryByTestId("filtro-31-mine")).toBeNull();
+      expect(screen.queryByText("Creadas por mí")).toBeNull();
       expect(screen.getByText("Lavarse las manos")).toBeTruthy();
       expect(screen.getByText("Comedor: Recuento comensales")).toBeTruthy();
 
@@ -36,13 +39,7 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
       expect(screen.queryByText("Preparar la mochila")).toBeNull();
       expect(screen.queryByText("Cuento antes de dormir")).toBeNull();
 
-      // Filtrar solo «Creadas por mí»
-      await fireEvent.press(screen.getByTestId("filtro-31-mine"));
-      expect(screen.getByText("Lavarse las manos")).toBeTruthy();
-      expect(screen.queryByText("Comedor: Recuento comensales")).toBeNull();
-
-      // Volver a «Todas las tareas» y buscar por texto
-      await fireEvent.press(screen.getByTestId("filtro-31-all"));
+      // Buscar por texto
       await fireEvent.changeText(screen.getByTestId("input-buscar-tarea-31"), "reprografía");
       expect(screen.getByText("Encargo de reprografía")).toBeTruthy();
       expect(screen.queryByText("Asamblea matinal")).toBeNull();

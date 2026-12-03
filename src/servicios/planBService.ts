@@ -46,12 +46,22 @@ export async function cargarPlanB(estudianteIds: string[], fecha: string): Promi
   const tareas = (datosTareas ?? []) as FilaTarea[];
   const porId = new Map(tareas.map((t) => [t.id, t]));
 
-  // Del catálogo común y, si es un solo alumno, también las suyas.
+  // Cualquier tarea normal activa sirve como Plan B (comunes y personalizadas, sin duplicar títulos).
   const unico = estudianteIds.length === 1 ? estudianteIds[0] : null;
-  const biblioteca = tareas
-    .filter((t) => t.activo !== false && t.ambito !== "hogar")
-    .filter((t) => !t.alumno_id || t.alumno_id === unico)
-    .map(aTarea);
+  const ordenadas = [...tareas]
+    .filter((t) => t.activo !== false)
+    .sort((a, b) => {
+      const prio = (t: FilaTarea) => (t.alumno_id === unico ? 0 : !t.alumno_id ? 1 : 2);
+      return prio(a) - prio(b);
+    });
+  const vistasPorTitulo = new Set<string>();
+  const biblioteca: TareaPlanB[] = [];
+  for (const t of ordenadas) {
+    const clave = t.titulo.trim().toLowerCase();
+    if (vistasPorTitulo.has(clave)) continue;
+    vistasPorTitulo.add(clave);
+    biblioteca.push(aTarea(t));
+  }
 
   if (estudianteIds.length === 0) return { filas: [], biblioteca };
 

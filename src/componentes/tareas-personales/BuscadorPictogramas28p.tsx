@@ -12,9 +12,14 @@
  *   con pestañas de filtro «Todos (8)», «ARASAAC (5)» y «Mi biblioteca (3)».
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { normalizarTexto } from "../../arasaac/texto";
+import { useBuscadorPictogramas } from "../../arasaac/useBuscadorPictogramas";
+import { supabaseConfigurado } from "../../lib/supabaseClient";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
+import { cargarPictogramasPropiosDesdeBD } from "../../servicios/bibliotecaPictogramasService";
+import { useSesionOpcional } from "../../sesion/SesionProvider";
 import type { Paleta } from "../../temas";
 import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
 import {
@@ -63,34 +68,74 @@ export function BuscadorPictogramas28p({
 }: BuscadorPictogramas28pProps) {
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
+  const sesion = useSesionOpcional()?.sesion;
 
   const [fuente, setFuente] = useState<FuentePictograma28p>(fuenteInicial);
   const [busqueda, setBusqueda] = useState<string>(busquedaInicial);
   const [seleccionadoId, setSeleccionadoId] = useState<string>(pictogramaSeleccionadoInicialId);
+  const [miosBd, setMiosBd] = useState<PictogramaBuscador28p[]>([]);
 
-  const totalTodos = pictogramas.length;
-  const totalArasaac = useMemo(
-    () => pictogramas.filter((p) => p.fuente === "arasaac").length,
-    [pictogramas],
-  );
-  const totalMios = useMemo(
-    () => pictogramas.filter((p) => p.fuente === "mio").length,
-    [pictogramas],
-  );
+  // Carga los pictogramas propios reales desde Supabase («Mi biblioteca») cuando hay sesión.
+  useEffect(() => {
+    if (!supabaseConfigurado || !sesion) return;
+    let vigente = true;
+    void cargarPictogramasPropiosDesdeBD(rol)
+      .then((lista) => {
+        if (!vigente || !Array.isArray(lista)) return;
+        setMiosBd(
+          lista.map((p) => ({
+            id: `mio-${p.id}`,
+            titulo: p.palabraClave,
+            fuente: "mio",
+            etiquetaFuente: "Mi biblioteca",
+            pictogramaId: p.pictogramaId,
+            pictogramaUrl: p.imagenUrl,
+          })),
+        );
+      })
+      .catch(() => {
+        // Sin conexión se mantiene el catálogo local de respaldo.
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [rol, sesion]);
+
+  // Consulta simultánea a la API oficial de ARASAAC conforme el tutor/familia escribe.
+  const arasaac = useBuscadorPictogramas(busqueda, { limite: 12 });
+  const termino = normalizarTexto(busqueda.trim());
+
+  const listaArasaac = useMemo<PictogramaBuscador28p[]>(() => {
+    if (termino.length > 0 && arasaac.resultados.length > 0) {
+      return arasaac.resultados.map((p) => ({
+        id: `arasaac-${p.id}`,
+        titulo: p.palabraClave,
+        fuente: "arasaac",
+        etiquetaFuente: "ARASAAC",
+        pictogramaId: p.id,
+        pictogramaUrl: p.urlImagen,
+      }));
+    }
+    const localesArasaac = pictogramas.filter((p) => p.fuente === "arasaac");
+    if (termino.length === 0) return localesArasaac;
+    return localesArasaac.filter((p) => normalizarTexto(p.titulo).includes(termino));
+  }, [termino, arasaac.resultados, pictogramas]);
+
+  const listaMios = useMemo<PictogramaBuscador28p[]>(() => {
+    const base = miosBd.length > 0 ? miosBd : pictogramas.filter((p) => p.fuente === "mio");
+    if (termino.length === 0) return base;
+    return base.filter((p) => normalizarTexto(p.titulo).includes(termino));
+  }, [miosBd, pictogramas, termino]);
+
+  const totalArasaac = listaArasaac.length;
+  const totalMios = listaMios.length;
+  const totalTodos = totalArasaac + totalMios;
 
   const pictogramasVisibles = useMemo(() => {
-    const termino = busqueda.trim().toLowerCase();
-    return pictogramas.filter((p) => {
-      if (fuente !== "all" && p.fuente !== fuente) return false;
-      if (termino.length > 0) {
-        return (
-          p.titulo.toLowerCase().includes(termino) ||
-          p.etiquetaFuente.toLowerCase().includes(termino)
-        );
-      }
-      return true;
-    });
-  }, [pictogramas, fuente, busqueda]);
+    if (fuente === "arasaac") return listaArasaac.slice(0, 12);
+    if (fuente === "mio") return listaMios.slice(0, 12);
+    return [...listaMios.slice(0, 6), ...listaArasaac].slice(0, 12);
+  }, [fuente, listaArasaac, listaMios]);
 
   const pictogramaActivo = useMemo(
     () =>
@@ -187,6 +232,11 @@ export function BuscadorPictogramas28p({
         </View>
 
         {/* Rejilla de 4 columnas a ancho completo (sin panel derecho) */}
+        {termino.length > 0 && arasaac.estado === "cargando" ? (
+          <Texto style={estilos.textoEstadoArasaac} testID="cargando-arasaac-28p">
+            Buscando en ARASAAC y Mi biblioteca…
+          </Texto>
+        ) : null}
         <View style={estilos.rejilla} testID="rejilla-pictogramas-28p">
           {pictogramasVisibles.map((item) => {
             const activo = pictogramaActivo?.id === item.id;
@@ -325,6 +375,11 @@ const crearEstilos = (c: Paleta) =>
     },
     textoFiltroActivo: {
       color: c.primario,
+    },
+    textoEstadoArasaac: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: c.textoSecundario,
     },
     rejilla: {
       flex: 1,

@@ -47,7 +47,8 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
   if (!visible) return null;
 
   const verDibujo = canal !== "soloTexto";
-  const verTexto = canal !== "soloPictograma";
+  // Todo pictograma lleva siempre su texto corto visible; en «Solo pictograma» solo se oculta texto largo.
+  const verTexto = true;
   const colorTexto = colores.texto;
   const colorUrgencia = colores.peligro;
   const colorTextoUrgencia = textoSobre(colorUrgencia);

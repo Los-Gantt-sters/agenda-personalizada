@@ -12,8 +12,8 @@ export default function RootLayout() {
   return (
     <TemaProvider>
       <MotorBarridoProvider configuracionInicial={{ modo: "desactivado", intervaloMs: 1600 }}>
-        <PreferenciasProvider>
-          <SesionProvider>
+        <SesionProvider>
+          <PreferenciasProvider persistir>
             {/* El botón «Ayuda» ya no flota: va en la barra inferior de cada pantalla (src/pantalla). */}
             <ProveedorNecesidades inicialmenteVisible={false}>
               {/*
@@ -40,8 +40,8 @@ export default function RootLayout() {
                 <Stack.Screen name="admin" options={{ title: "Tutores y familias" }} />
               </Stack>
             </ProveedorNecesidades>
-          </SesionProvider>
-        </PreferenciasProvider>
+          </PreferenciasProvider>
+        </SesionProvider>
       </MotorBarridoProvider>
     </TemaProvider>
   );

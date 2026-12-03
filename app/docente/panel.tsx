@@ -24,12 +24,14 @@ import { FichaAlumnoTutor } from "../../src/componentes/tutor/FichaAlumnoTutor";
 import { NavegacionTutor } from "../../src/componentes/tutor/NavegacionTutor";
 import { inicialesDe } from "../../src/pantalla";
 import {
+  conectarAlertasSosSupabase,
   contarAlertasSosSinLeer,
   marcarAlertaSosAtendida,
   obtenerAlertasSosActivas,
   suscribirAlertasSosPush,
 } from "../../src/servicios/alertasSosService";
 import { useSesion } from "../../src/sesion";
+import { usaBaseDatosTutor } from "../../src/servicios/aulasTutorService";
 
 type VistaPanelTutor = "33" | "35" | "31" | "47";
 
@@ -44,6 +46,14 @@ export default function PanelTutorScreen() {
 
   // La tarjeta «Alertas SOS» y la 47 se actualizan cuando llega o se atiende un aviso
   useEffect(() => suscribirAlertasSosPush(setAlertas), []);
+
+  // Conexión en tiempo real con `public.avisos_peticiones` para tutores con sesión real
+  const conBaseTutor = !cargando && usaBaseDatosTutor() && Boolean(sesion?.user?.id);
+  const tutorIdSesion = sesion?.user?.id ?? "";
+  useEffect(() => {
+    if (!conBaseTutor || !tutorIdSesion) return;
+    return conectarAlertasSosSupabase(tutorIdSesion);
+  }, [conBaseTutor, tutorIdSesion]);
 
   // Se quita «?alumno=» de la dirección para que, si se recarga más tarde, se vuelva al panel.
   // Con la navegación de esta pantalla: `router.setParams` da error si aún no está montada.
@@ -99,7 +109,9 @@ export default function PanelTutorScreen() {
             // progreso. 26d y 47b: sus permisos y su Plan B. «Preferencias» (16) espera a SCRUM-284.
             if (destino === "39") router.push(`/agenda?estudiante=${estudiante}`);
             else if (destino === "43") router.push(`/progreso?estudiante=${estudiante}`);
-            else if (destino === "26d") {
+            else if (destino === "16") {
+              router.push({ pathname: "/preferencias", params: delAlumno });
+            } else if (destino === "26d") {
               router.push({ pathname: "/docente/permisos-alumno", params: delAlumno });
             } else if (destino === "47b") {
               router.push({ pathname: "/docente/plan-b", params: delAlumno });
@@ -118,6 +130,8 @@ export default function PanelTutorScreen() {
         <FlujoTareasPersonales
           rol="tutor"
           nombreUsuario={nombreTutor}
+          usarBaseDeDatos={!cargando && usaBaseDatosTutor() && Boolean(sesion?.user?.id)}
+          usuarioId={sesion?.user?.id ?? null}
           alVolverPanel={volverAlPanel}
           alCerrarSesion={handleLogout}
         />

@@ -3,7 +3,7 @@
 // Texto, Foto, Vídeo y Audio); solo salen los que el profesor deja elegir, y se empieza por el que
 // diga Preferencias. El audio suena sin quitar la imagen.
 import type { FormatoPaso, PasoTarea, Tarea } from "../agenda/tipos";
-import type { ModoCanal } from "../../preferencias/opciones";
+import type { FormatoVisualTarea17, ModoCanal } from "../../preferencias/opciones";
 
 export interface InfoFormato {
   clave: FormatoPaso;
@@ -40,12 +40,21 @@ export function formatosPermitidos(
 }
 
 /**
- * Formato con el que se abre el paso: el de Preferencias («Solo texto» → Texto; si no, Pictograma),
- * si el profesor lo permite; si no, el primero permitido. El audio nunca es el de inicio: suena al
- * pulsarlo.
+ * Formato con el que se abre el paso: el elegido en Preferencias («Foto real» → Foto, «Vídeo» → Vídeo,
+ * «Solo texto» / «Texto fácil» → Texto; si no, Pictograma), siempre que esté permitido.
+ * El audio nunca es el de inicio: suena al pulsarlo.
  */
-export function formatoInicial(canal: ModoCanal, permitidos: FormatoPaso[]): FormatoPaso {
-  const preferido: FormatoPaso = canal === "soloTexto" ? "texto" : "pictograma";
+export function formatoInicial(
+  canal: ModoCanal,
+  permitidos: FormatoPaso[],
+  formatoTarea?: FormatoVisualTarea17,
+): FormatoPaso {
+  let preferido: FormatoPaso;
+  if (formatoTarea === "fotoReal") preferido = "foto";
+  else if (formatoTarea === "video") preferido = "video";
+  else if (formatoTarea === "textoFacil" || canal === "soloTexto") preferido = "texto";
+  else preferido = "pictograma";
+
   if (permitidos.includes(preferido)) return preferido;
   return permitidos.find((f) => f !== "audio") ?? "pictograma";
 }

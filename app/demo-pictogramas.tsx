@@ -66,9 +66,9 @@ export default function DemoPictogramas() {
         <View style={styles.pestanas}>
           {(
             [
-              ["buscador", "1. Buscador Tutor / Familia (47 · 52)"],
-              ["categorias", "2. Categorías Estudiante (19 · 20)"],
-              ["biblioteca", "3. Biblioteca Admin (66)"],
+              ["buscador", "1. Buscador Tutor / Familia"],
+              ["categorias", "2. Categorías Estudiante"],
+              ["biblioteca", "3. Biblioteca Admin"],
             ] as const
           ).map(([clave, etiqueta]) => {
             const activa = vista === clave;
@@ -157,9 +157,7 @@ export default function DemoPictogramas() {
 
         {vista === "categorias" && (
           <View style={styles.panel}>
-            <Text style={styles.subtitulo}>
-              ¿Qué vas a hacer después del cole? (Paso 1 · Prototipo 19)
-            </Text>
+            <Text style={styles.subtitulo}>¿Qué vas a hacer después del cole? (Paso 1)</Text>
             <View style={styles.catgrid}>
               {CATEGORIAS_ESTUDIANTE.map((cat, idx) => {
                 const activa = idx === indiceCategoria;
@@ -183,7 +181,7 @@ export default function DemoPictogramas() {
             </View>
 
             <Text style={styles.subtitulo}>
-              Elige el dibujo de «{categoriaActual.nombre}» (Paso 2 · Prototipo 20)
+              Elige el dibujo de «{categoriaActual.nombre}» (Paso 2)
             </Text>
             <View style={styles.catgrid}>
               {categoriaActual.actividades.map((act, idx) => {
@@ -209,7 +207,7 @@ export default function DemoPictogramas() {
         {vista === "biblioteca" && (
           <View style={styles.panel}>
             <View style={styles.cabeceraBib}>
-              <Text style={styles.subtitulo}>Biblioteca de recursos accesibles (Prototipo 66)</Text>
+              <Text style={styles.subtitulo}>Biblioteca de recursos accesibles</Text>
               <View
                 style={[
                   styles.insigniaEstado,

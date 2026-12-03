@@ -97,7 +97,7 @@ export const MODOS_CANAL: Record<ModoCanal, InfoModoCanal> = {
   soloPictograma: {
     clave: "soloPictograma",
     etiqueta: "Solo pictograma",
-    descripcion: "Solo muestra dibujos gigantes (sin texto para no lectores)",
+    descripcion: "Muestra el pictograma con su texto corto (sin descripción larga)",
     icono: "🖼️",
   },
   soloTexto: {
@@ -198,15 +198,15 @@ export const VISTAS_AGENDA: Record<
 > = {
   diaria: {
     etiqueta: "Ir directo a Hoy",
-    etiquetaBoceto: "Ir directo a tareas de Hoy (06 · baja carga)",
+    etiquetaBoceto: "Ir directo a tareas de Hoy (baja carga)",
     resumenMenu: "Solo día",
-    descripcion: "Entra a las tareas de hoy (06). Menos cosas a la vista.",
+    descripcion: "Entra a las tareas de hoy. Menos cosas a la vista.",
   },
   semanal: {
     etiqueta: "Semana completa",
-    etiquetaBoceto: "Ir a Semana completa (06b · visión global)",
+    etiquetaBoceto: "Ir a Semana completa (visión global)",
     resumenMenu: "Día y semana",
-    descripcion: "Entra a la semana de lunes a domingo (06b) y puede ir a cada día.",
+    descripcion: "Entra a la semana de lunes a domingo y puede ir a cada día.",
   },
 };
 
@@ -232,7 +232,7 @@ export const VER_RELOJ: Record<
 export type AvisoPrevio25 = "si" | "no";
 
 export const AVISO_PREVIO_25: Record<AvisoPrevio25, { etiqueta: string; resumenMenu: string }> = {
-  si: { etiqueta: "Avisar 5 min antes (08b)", resumenMenu: "Aviso 5m" },
+  si: { etiqueta: "Avisar 5 min antes", resumenMenu: "Aviso 5m" },
   no: { etiqueta: "Sin aviso previo", resumenMenu: "Sin aviso" },
 };
 

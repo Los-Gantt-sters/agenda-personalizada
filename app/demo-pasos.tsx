@@ -89,16 +89,16 @@ function DemoPasosDesarrollo() {
   // «28ok»: guardado. Desde aquí se prueba cómo lo ve el alumno.
   const opciones: { texto: string; ir: () => void; testID: string }[] = [
     {
-      texto: "Ver la tarea paso a paso (07)",
+      texto: "Ver la tarea paso a paso",
       ir: () => {
         setInicio(new Date().toISOString());
         setVista("pasos");
       },
       testID: "demo-ver-07",
     },
-    { texto: "Ver todos los pasos (07f)", ir: () => setVista("todos"), testID: "demo-ver-07f" },
+    { texto: "Ver todos los pasos", ir: () => setVista("todos"), testID: "demo-ver-07f" },
     {
-      texto: "Volver a editar los pasos (28s)",
+      texto: "Volver a editar los pasos",
       ir: () => setVista("editor"),
       testID: "demo-editar",
     },

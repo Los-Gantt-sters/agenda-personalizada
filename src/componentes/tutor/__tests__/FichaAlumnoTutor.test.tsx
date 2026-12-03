@@ -35,8 +35,7 @@ describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-
     await fireEvent.press(screen.getByTestId("enlace-ficha-26d"));
     expect(alNavegarDestino).toHaveBeenCalledWith("26d", "luc");
 
-    await fireEvent.press(screen.getByTestId("enlace-ficha-47b"));
-    expect(alNavegarDestino).toHaveBeenCalledWith("47b", "luc");
+    expect(screen.queryByTestId("enlace-ficha-47b")).toBeNull();
   });
 
   it("permite recorrer el flujo completo Pantalla 35 -> Pantalla 36 -> Pantalla 37 y volver atrás", async () => {

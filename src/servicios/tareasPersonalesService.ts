@@ -197,9 +197,7 @@ export function aplicarGuardadoTarea28(
                 pictogramaId: cambios.pictogramaId,
                 pictogramaUrl: cambios.pictogramaUrl,
                 pasosCount: cambios.pasosCount,
-                subtitulo: `Creada por mí · ${cambios.pasosCount} ${
-                  cambios.pasosCount === 1 ? "paso" : "pasos"
-                }`,
+                subtitulo: `${cambios.pasosCount} ${cambios.pasosCount === 1 ? "paso" : "pasos"}`,
               }
             : t,
         ),
@@ -217,9 +215,7 @@ export function aplicarGuardadoTarea28(
     pictogramaId: cambios.pictogramaId,
     pictogramaUrl: cambios.pictogramaUrl,
     pasosCount: cambios.pasosCount,
-    subtitulo: `Creada por mí · ${cambios.pasosCount} ${
-      cambios.pasosCount === 1 ? "paso" : "pasos"
-    }`,
+    subtitulo: `${cambios.pasosCount} ${cambios.pasosCount === 1 ? "paso" : "pasos"}`,
   };
 
   return {

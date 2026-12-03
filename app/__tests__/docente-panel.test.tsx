@@ -188,16 +188,17 @@ describe("/docente/panel (pantalla 33)", () => {
 
     await fireEvent.press(screen.getByTestId("enlace-ficha-39"));
     expect(mockPush).toHaveBeenCalledWith("/agenda?estudiante=al-1");
+    await fireEvent.press(screen.getByTestId("enlace-ficha-16"));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/preferencias",
+      params: { alumnoId: "al-1", nombre: "Lucía" },
+    });
     await fireEvent.press(screen.getByTestId("enlace-ficha-26d"));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: "/docente/permisos-alumno",
       params: { alumnoId: "al-1", nombre: "Lucía" },
     });
-    await fireEvent.press(screen.getByTestId("enlace-ficha-47b"));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: "/docente/plan-b",
-      params: { alumnoId: "al-1", nombre: "Lucía" },
-    });
+    expect(screen.queryByTestId("enlace-ficha-47b")).toBeNull();
     expect(screen.getByTestId("pantalla-37-ficha")).toBeTruthy();
   });
 });

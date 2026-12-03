@@ -69,14 +69,15 @@ describe("Pantalla 14 «¿Qué necesitas?» (MOD HU-18)", () => {
     expect(estilo.minHeight).toBeGreaterThanOrEqual(120);
   });
 
-  it("con canal soloTexto no hay imágenes y con soloPictograma no hay textos (pero sí etiqueta accesible)", async () => {
+  it("con canal soloTexto no hay imágenes y con soloPictograma muestra pictograma y texto corto", async () => {
     const vista = await montar({ ayudas: [PROPIA], canal: "soloTexto" });
     expect(screen.queryByTestId("img-ayuda-propio:p1")).toBeNull();
     expect(screen.getByText("Patio del cole")).toBeTruthy();
     await vista.unmount();
 
     await montar({ ayudas: [PROPIA], canal: "soloPictograma" });
-    expect(screen.queryByText("Patio del cole")).toBeNull();
+    expect(screen.getByTestId("img-ayuda-propio:p1")).toBeTruthy();
+    expect(screen.getByText("Patio del cole")).toBeTruthy();
     expect(screen.getByTestId("opcion-ayuda-propio:p1").props.accessibilityLabel).toBe(
       "Patio del cole",
     );
@@ -85,7 +86,7 @@ describe("Pantalla 14 «¿Qué necesitas?» (MOD HU-18)", () => {
   it("si la imagen de una ayuda no carga, enseña su texto en vez de una tarjeta vacía", async () => {
     // Pasa con las de Mi biblioteca cuando caduca su URL firmada.
     await montar({ ayudas: [PROPIA, CASA], canal: "soloPictograma" });
-    expect(screen.queryByText("Patio del cole")).toBeNull();
+    expect(screen.getByText("Patio del cole")).toBeTruthy();
 
     await fireEvent(screen.getByTestId("img-ayuda-propio:p1"), "error");
 
@@ -93,7 +94,7 @@ describe("Pantalla 14 «¿Qué necesitas?» (MOD HU-18)", () => {
     expect(screen.getByText("Patio del cole")).toBeTruthy();
     // Las demás siguen igual.
     expect(screen.getByTestId("img-ayuda-arasaac:6964")).toBeTruthy();
-    expect(screen.queryByText("Ir a casa")).toBeNull();
+    expect(screen.getByText("Ir a casa")).toBeTruthy();
   });
 
   it("pulsar una ayuda la envía completa; Urgencia envía 'urgencia'", async () => {
