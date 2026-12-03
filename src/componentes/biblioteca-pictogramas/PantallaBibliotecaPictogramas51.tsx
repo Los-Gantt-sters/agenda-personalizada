@@ -17,7 +17,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import {
   CATALOGO_INICIAL_PICTOGRAMAS_51,
@@ -353,62 +353,69 @@ export function PantallaBibliotecaPictogramas51({
             <View style={estilos.columnaAcciones} />
           </View>
 
-          {pictogramasVisibles.map((item) => {
-            const estaEditando = editandoId === item.id;
-            return (
-              <View
-                key={item.id}
-                testID={`fila-pictograma-51-${item.id}`}
-                style={estilos.filaTabla}
-              >
-                <View style={estilos.columnaImagen}>
-                  <Image
-                    source={{ uri: item.imagenUrl }}
-                    style={estilos.miniaturaPicto}
-                    resizeMode="contain"
-                    accessibilityLabel={item.textoAlternativo}
-                    accessibilityIgnoresInvertColors
-                  />
-                </View>
+          {/* Solo las filas se desplazan: la cabecera de la tabla y el recuadro «+» quedan fijos arriba */}
+          <ScrollView
+            style={estilos.listaFilas}
+            testID="lista-pictogramas-51"
+            keyboardShouldPersistTaps="handled"
+          >
+            {pictogramasVisibles.map((item) => {
+              const estaEditando = editandoId === item.id;
+              return (
+                <View
+                  key={item.id}
+                  testID={`fila-pictograma-51-${item.id}`}
+                  style={estilos.filaTabla}
+                >
+                  <View style={estilos.columnaImagen}>
+                    <Image
+                      source={{ uri: item.imagenUrl }}
+                      style={estilos.miniaturaPicto}
+                      resizeMode="contain"
+                      accessibilityLabel={item.textoAlternativo}
+                      accessibilityIgnoresInvertColors
+                    />
+                  </View>
 
-                <View style={estilos.columnaPalabraClave}>
-                  <Texto style={estilos.textoPalabraClave}>{item.palabraClave}</Texto>
-                </View>
+                  <View style={estilos.columnaPalabraClave}>
+                    <Texto style={estilos.textoPalabraClave}>{item.palabraClave}</Texto>
+                  </View>
 
-                <View style={estilos.columnaTextoAlternativo}>
-                  <Texto style={estilos.textoAlternativoFila}>{item.textoAlternativo}</Texto>
-                </View>
+                  <View style={estilos.columnaTextoAlternativo}>
+                    <Texto style={estilos.textoAlternativoFila}>{item.textoAlternativo}</Texto>
+                  </View>
 
-                <View style={[estilos.columnaAcciones, estilos.filaBotonesAccion]}>
-                  <Pressable
-                    testID={`boton-editar-picto-51-${item.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      estaEditando
-                        ? `Guardar cambios de ${item.palabraClave}`
-                        : `Editar o quitar ${item.palabraClave}`
-                    }
-                    onPress={() => manejarIniciarOGuardarEdicion(item)}
-                    style={({ pressed }) => [estilos.botonAccionFila, pressed && estilos.pulsado]}
-                  >
-                    <Texto style={estilos.textoBotonAccionFila}>
-                      {estaEditando ? "Guardar" : "Editar / Quitar"}
-                    </Texto>
-                  </Pressable>
+                  <View style={[estilos.columnaAcciones, estilos.filaBotonesAccion]}>
+                    <Pressable
+                      testID={`boton-editar-picto-51-${item.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        estaEditando
+                          ? `Guardar cambios de ${item.palabraClave}`
+                          : `Editar o quitar ${item.palabraClave}`
+                      }
+                      onPress={() => manejarIniciarOGuardarEdicion(item)}
+                      style={({ pressed }) => [estilos.botonAccionFila, pressed && estilos.pulsado]}
+                    >
+                      <Texto style={estilos.textoBotonAccionFila}>
+                        {estaEditando ? "Guardar" : "Editar / Quitar"}
+                      </Texto>
+                    </Pressable>
 
-                  <Pressable
-                    testID={`boton-quitar-picto-51-${item.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Quitar ${item.palabraClave}`}
-                    onPress={() => manejarQuitarPictograma(item.id)}
-                    style={({ pressed }) => [estilos.botonQuitarFila, pressed && estilos.pulsado]}
-                  >
-                    <Texto style={estilos.textoBotonQuitarFila}>✕</Texto>
-                  </Pressable>
+                    <Pressable
+                      testID={`boton-quitar-picto-51-${item.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Quitar ${item.palabraClave}`}
+                      onPress={() => manejarQuitarPictograma(item.id)}
+                      style={({ pressed }) => [estilos.botonQuitarFila, pressed && estilos.pulsado]}
+                    >
+                      <Texto style={estilos.textoBotonQuitarFila}>✕</Texto>
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
-            );
-          })}
+              );
+            })}
+          </ScrollView>
         </View>
       </View>
     </MarcoPantalla>
@@ -472,7 +479,6 @@ const crearEstilos = (c: Paleta) =>
       flex: 1,
       paddingHorizontal: 24,
       paddingVertical: 18,
-      justifyContent: "center",
       gap: 12,
       backgroundColor: c.fondo,
     },
@@ -563,6 +569,12 @@ const crearEstilos = (c: Paleta) =>
       borderColor: c.borde,
       borderRadius: FORMA.radio,
       overflow: "hidden",
+      // Ocupa el alto que sobra bajo el recuadro «+»; minHeight 0 deja que el hijo con scroll encoja
+      flex: 1,
+      minHeight: 0,
+    },
+    listaFilas: {
+      flex: 1,
     },
     cabeceraTabla: {
       flexDirection: "row",
