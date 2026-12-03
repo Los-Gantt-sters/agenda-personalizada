@@ -6,16 +6,20 @@
 // terminado?», T-08.4). Se mantiene que, recién aparecido, el botón no haga caso durante un momento
 // (al pasar de «Empezar» a «Terminar», el mismo toque no vale para las dos cosas) y que solo
 // confirme una vez.
+// «Empezar» lleva su pictograma a la izquierda, salvo en «Solo texto»; «Terminar» va solo con texto.
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import type { Paleta } from "../../temas";
-import { Texto, useEstilos } from "../../ui";
+import { PictogramaInterfaz, Texto, useApariencia, useEstilos } from "../../ui";
 import type { AccionTarea } from "./tipos";
 
 /** Lado mínimo del área táctil (RNF6.3). */
 export const AREA_TACTIL_MINIMA = 48;
 /** Tiempo en que el botón no hace caso al aparecer, para que un mismo toque no valga dos veces. */
 export const BLOQUEO_AL_APARECER_MS = 800;
+
+/** Lado del pictograma: cabe en el alto mínimo del botón sin hacerlo crecer. */
+const LADO_PICTOGRAMA = 64;
 
 const TEXTOS: Record<AccionTarea, string> = { empezar: "Empezar", terminar: "Terminar" };
 
@@ -34,6 +38,8 @@ export function BotonAccionTarea({
   anchoMinimo?: number;
 }) {
   const estilos = useEstilos(crearEstilos);
+  const { canal } = useApariencia();
+  const conPictograma = accion === "empezar" && canal !== "soloTexto";
   const texto = TEXTOS[accion];
   const aparecio = useRef(0);
   const confirmado = useRef(false);
@@ -69,6 +75,9 @@ export function BotonAccionTarea({
         desactivado && { opacity: 0.5 },
       ]}
     >
+      {conPictograma ? (
+        <PictogramaInterfaz nombre="empezar" etiqueta={texto} tam={LADO_PICTOGRAMA} />
+      ) : null}
       <Texto style={estilos.texto}>{texto}</Texto>
     </Pressable>
   );
@@ -85,6 +94,7 @@ const crearEstilos = (c: Paleta) =>
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
+      gap: 16,
       backgroundColor: c.primario,
     },
     pulsado: { opacity: 0.88 },

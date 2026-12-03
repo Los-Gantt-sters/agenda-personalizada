@@ -21,7 +21,7 @@ describe("Ejecución de tarea (SCRUM-74: T-08.1 Botones EMPEZAR / TERMINAR)", ()
     jest.clearAllMocks();
   });
 
-  it("los botones son texto grande, sin pictograma y sin «Mantén pulsado» (basta un toque)", async () => {
+  it("«Terminar» es texto grande, sin pictograma y sin «Mantén pulsado» (basta un toque)", async () => {
     await render(<BotonAccionTarea accion="terminar" onConfirmar={() => {}} />);
     const texto = screen.getByText("Terminar");
     // Mayúsculas o minúsculas las elige el centro en las preferencias («Tipografía escolar»).
@@ -29,6 +29,13 @@ describe("Ejecución de tarea (SCRUM-74: T-08.1 Botones EMPEZAR / TERMINAR)", ()
     expect(StyleSheet.flatten(texto.props.style).fontSize).toBeGreaterThanOrEqual(36);
     expect(screen.queryByText("Mantén pulsado")).toBeNull();
     expect(screen.queryByRole("image")).toBeNull();
+    expect(screen.queryByLabelText("Dibujo de Terminar")).toBeNull();
+  });
+
+  it("«Empezar» lleva su pictograma de ARASAAC junto al texto", async () => {
+    await render(<BotonAccionTarea accion="empezar" onConfirmar={() => {}} />);
+    expect(screen.getByText("Empezar")).toBeTruthy();
+    expect(screen.getByLabelText("Dibujo de Empezar").props.source.uri).toContain("/5431/");
   });
 
   it("el área táctil es de al menos 48 × 48 px (RNF6.3)", async () => {

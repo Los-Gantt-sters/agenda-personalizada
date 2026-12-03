@@ -12,6 +12,7 @@ export const PICTOGRAMAS_INTERFAZ = {
   // «Borrar dibujo», para que no se confundan
   borrar: { id: 2286, respaldo: "🧽" },
   esperar: { id: 36914, respaldo: "⏳" },
+  empezar: { id: 5431, respaldo: "▶️" },
   terminar: { id: 5358, respaldo: "🏁" },
   celebrar: { id: 16649, respaldo: "🎉" },
   muyBien: { id: 11599, respaldo: "⭐" },
