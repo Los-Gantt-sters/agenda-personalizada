@@ -1,10 +1,15 @@
-// Pantallas 39 (tutor) y 40 (familia), SCRUM-305: la ruta /agenda?estudiante=<id> abre la misma
-// agenda que la del alumno, con la cabecera y las opciones de los bocetos para cada adulto.
+// Pantallas 39 (tutor) y 40 (familia): al abrir /agenda?estudiante=<id>, el supervisor
+// visualiza literalmente cómo es la agenda del alumno en ese momento, en modo solo lectura
+// (sin poder empezar, terminar ni modificar tareas).
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
 
 import PantallaAgenda from "../agenda";
-import { PreferenciasProvider } from "../../src/preferencias";
+import {
+  PREFERENCIAS_POR_DEFECTO,
+  PreferenciasProvider,
+  type PreferenciasApariencia,
+} from "../../src/preferencias";
 import { TemaProvider } from "../../src/temas";
 import type { UserRole } from "../../src/tipos/auth";
 
@@ -12,8 +17,10 @@ jest.setTimeout(20_000);
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockBack = jest.fn();
 const mockCerrarSesion = jest.fn(async () => {});
 let mockRol: UserRole = "tutor_docente";
+let mockPrefsAlumno: PreferenciasApariencia | null = null;
 
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 jest.mock("../../src/servicios/sonidos", () => ({ reproducirSonido: jest.fn() }));
@@ -22,7 +29,7 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
-    back: jest.fn(),
+    back: mockBack,
     canGoBack: () => true,
   }),
   useLocalSearchParams: () => ({ estudiante: "al-1" }),
@@ -41,22 +48,30 @@ jest.mock("../../src/sesion", () => ({
     cerrarSesion: mockCerrarSesion,
   }),
 }));
-// La agenda del alumno «al-1» sale de la demo, con el lugar de cada tarea.
-jest.mock("../../src/servicios/agendaAdultoService", () => {
+jest.mock("../../src/servicios/preferenciasAlumnoService", () => {
+  const real = jest.requireActual("../../src/servicios/preferenciasAlumnoService");
+  return {
+    ...real,
+    cargarPreferenciasPersistidas: jest.fn(async () => mockPrefsAlumno),
+  };
+});
+// Agenda real del alumno «al-1» con los datos de la demo, igual que la ve el estudiante.
+jest.mock("../../src/servicios/agendaService", () => {
   const agenda = jest.requireActual("../../src/componentes/agenda");
   const entradas = agenda.agendaDemo(agenda.hoyISO()).map((e: { tarea: object }) => ({
     ...e,
     estudiante_id: "al-1",
-    tarea: { ...e.tarea, lugar: "clase" },
   }));
   return {
-    obtenerAlumno: jest.fn(async () => ({
-      estado: "ok",
-      datos: [{ id: "al-1", nombre: "Alejandro", nombreCompleto: "Alejandro García" }],
-    })),
-    repositorioAgendaAdulto: agenda.crearRepositorioMemoria(entradas).repo,
+    repositorioAgendaSupabase: agenda.crearRepositorioMemoria(entradas).repo,
   };
 });
+jest.mock("../../src/servicios/agendaAdultoService", () => ({
+  obtenerAlumno: jest.fn(async () => ({
+    estado: "ok",
+    datos: [{ id: "al-1", nombre: "Alejandro", nombreCompleto: "Alejandro García" }],
+  })),
+}));
 
 // Sin el aviso de 5 minutos, que sale justo antes de las tareas de la demo.
 const Agenda = () => (
@@ -74,20 +89,19 @@ const fijarAncho = (width: number) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockRol = "tutor_docente";
+  mockPrefsAlumno = null;
   fijarAncho(1280);
 });
 
-describe("Pantalla 39: el tutor abre la agenda de un alumno", () => {
-  it("cabecera del boceto: «Agenda de Alejandro», «Ver semana», su chip y «Salir»", async () => {
+describe("Pantalla 39: el tutor visualiza la agenda del alumno en modo solo lectura", () => {
+  it("mantiene cabecera de tutor («Agenda de Alejandro», chip y «Salir») sin Preferencias", async () => {
     await render(<Agenda />);
     await screen.findByTestId("bloque-ahora");
 
     await waitFor(() =>
       expect(screen.getByTestId("titulo-pantalla")).toHaveTextContent("Agenda de Alejandro"),
     );
-    expect(screen.getByRole("button", { name: /Ver semana/ })).toBeTruthy();
     expect(screen.getByTestId("chip-usuario-agenda")).toHaveTextContent("CRCarmen Ruiz López");
-    // Abajo, solo Atrás y Adelante: sin «Preferencias».
     expect(screen.queryByTestId("btn-barra-preferencias")).toBeNull();
 
     await fireEvent.press(screen.getByTestId("boton-salir-agenda"));
@@ -95,7 +109,7 @@ describe("Pantalla 39: el tutor abre la agenda de un alumno", () => {
     expect(mockCerrarSesion).toHaveBeenCalledTimes(1);
   });
 
-  it("en la tableta (1024) el chip lleva solo las iniciales, para que quepa el título", async () => {
+  it("en la tableta (1024) el chip lleva solo las iniciales", async () => {
     fijarAncho(1024);
     await render(<Agenda />);
     await screen.findByTestId("bloque-ahora");
@@ -103,45 +117,62 @@ describe("Pantalla 39: el tutor abre la agenda de un alumno", () => {
     const chip = screen.getByTestId("chip-usuario-agenda");
     expect(chip).toHaveTextContent("CR");
     expect(chip.props.accessibilityLabel).toBe("Carmen Ruiz López");
-    expect(screen.getByRole("button", { name: /Ver semana/ })).toBeTruthy();
     expect(screen.getByTestId("boton-salir-agenda")).toBeTruthy();
   });
 
-  it("opciones del tutor: personalizar la tarea, lugar en las tarjetas y su progreso", async () => {
+  it("muestra literalmente la agenda del alumno sin opciones de edición ni completar tareas", async () => {
     await render(<Agenda />);
     await screen.findByTestId("bloque-ahora");
 
-    expect(screen.getByTestId("pildora-permiso-ahora")).toHaveTextContent(
-      "Personalizar tarea del alumno",
-    );
-    expect(screen.getByTestId("mini-e1")).toHaveTextContent("Asamblea9:00 · Clase");
-    expect(screen.getByTestId("texto-asignacion-panel")).toBeTruthy();
+    expect(screen.getByTestId("bloque-hecho")).toBeTruthy();
+    expect(screen.getByTestId("bloque-despues")).toBeTruthy();
+    expect(screen.getByTestId("aviso-solo-mirar")).toBeTruthy();
 
-    await fireEvent.press(screen.getByTestId("btn-progreso-agenda"));
-    expect(mockPush).toHaveBeenCalledWith("/progreso?estudiante=al-1");
+    // No se pueden empezar, terminar ni modificar tareas desde aquí.
+    expect(screen.queryByRole("button", { name: "Empezar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Terminar" })).toBeNull();
+    expect(screen.queryByTestId("pildora-permiso-ahora")).toBeNull();
+    expect(screen.queryByTestId("btn-abrir-tarea")).toBeNull();
+    expect(screen.queryByTestId("btn-progreso-agenda")).toBeNull();
+    expect(screen.queryByTestId("texto-asignacion-panel")).toBeNull();
+    expect(screen.queryByTestId("btn-nueva-tarea-agenda")).toBeNull();
+
+    // Tarjetas idénticas a las del alumno (sin etiquetas «· Clase»).
+    expect(screen.getByTestId("mini-e1")).not.toHaveTextContent("Clase");
+
+    // Al tocar una tarjeta se abre el detalle en solo lectura, sin botón «Terminar».
+    await fireEvent.press(screen.getByTestId("ahora-e2"));
+    expect(await screen.findByTestId("pantalla-tarea")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Terminar" })).toBeNull();
   });
 
-  it("«Ver semana» abre la semana del alumno (06b)", async () => {
+  it("refleja las preferencias del alumno (p. ej. vista semanal) en solo visualización", async () => {
+    mockPrefsAlumno = {
+      ...PREFERENCIAS_POR_DEFECTO,
+      avisoPrevio: "no",
+      vistaAgenda: "semanal",
+    };
     await render(<Agenda />);
-    await screen.findByTestId("bloque-ahora");
 
-    await fireEvent.press(screen.getByRole("button", { name: /Ver semana/ }));
-    expect(await screen.findByText("Ver hoy")).toBeTruthy();
+    expect(await screen.findByTestId("pantalla-06b-semana")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver hoy" }));
+    await screen.findByTestId("bloque-ahora");
+    expect(screen.getByTestId("aviso-solo-mirar")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ver semana" })).toBeTruthy();
   });
 });
 
-describe("Pantalla 40: la familia abre la agenda de su hijo", () => {
-  it("solo lectura en horario de clase y «Nueva tarea» lleva a su biblioteca", async () => {
+describe("Pantalla 40: la familia visualiza también la agenda exacta del alumno en solo lectura", () => {
+  it("muestra aviso de solo lectura sin acciones de edición ni «Nueva tarea»", async () => {
     mockRol = "familiar";
     await render(<Agenda />);
     await screen.findByTestId("bloque-ahora");
 
     expect(screen.getByTestId("chip-usuario-agenda")).toHaveTextContent("FGFamilia García");
-    expect(screen.getByTestId("pildora-permiso-ahora")).toHaveTextContent(
-      "En clase · Solo lectura (gestiona tutor)",
-    );
-
-    await fireEvent.press(screen.getByTestId("btn-nueva-tarea-agenda"));
-    expect(mockPush).toHaveBeenCalledWith("/familiar/resumen?vista=31");
+    expect(screen.getByTestId("aviso-solo-mirar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Empezar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Terminar" })).toBeNull();
+    expect(screen.queryByTestId("pildora-permiso-ahora")).toBeNull();
+    expect(screen.queryByTestId("btn-nueva-tarea-agenda")).toBeNull();
   });
 });

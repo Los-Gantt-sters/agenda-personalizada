@@ -610,7 +610,7 @@ function BloqueAhora({
               <View style={estilos.soloMirar} testID="aviso-solo-mirar">
                 <Icono nombre="ojo" color={colores.textoSecundario} tam={26} />
                 <Texto style={[estilos.subTexto, { fontSize: 18 * escala }]}>
-                  Solo para mirar: la tarea la marca el alumno o su tutor
+                  Solo para mirar: las tareas solo las completa el alumno
                 </Texto>
               </View>
             ) : (

@@ -15,7 +15,7 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { Image, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import type { Paleta } from "../../temas";
 import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
@@ -133,7 +133,7 @@ export function BibliotecaTareas31({
       textoAdelante="Asignar"
     >
       <View style={estilos.contenedor} testID="pantalla-31-biblioteca-tareas">
-        {/* Fila superior: buscador, filtros Todas / Creadas por mí y botón Crear nueva tarea */}
+        {/* Fila superior fija: buscador y botón Crear nueva tarea (sin «Todas las tareas») */}
         <View style={estilos.barraSuperior}>
           <View style={estilos.campoBusqueda}>
             <Icono nombre="buscar" tam={20} color={colores.textoSecundario} />
@@ -146,10 +146,6 @@ export function BibliotecaTareas31({
               accessibilityLabel="Buscar tarea por título"
               style={estilos.inputBusqueda}
             />
-          </View>
-
-          <View style={estilos.etiquetaTodas} testID="etiqueta-todas-tareas-31">
-            <Texto style={[estilos.textoFiltro, estilos.textoFiltroActivo]}>Todas las tareas</Texto>
           </View>
 
           <Pressable
@@ -170,62 +166,70 @@ export function BibliotecaTareas31({
           </View>
         ) : null}
 
-        {/* Rejilla de 2 columnas con las tareas del rol activo */}
-        <View style={estilos.rejilla} testID="rejilla-tareas-31">
-          {tareasVisibles.map((tarea) => {
-            const activa = tareaActiva?.id === tarea.id;
-            return (
-              <Pressable
-                key={tarea.id}
-                testID={`tarjeta-tarea-31-${tarea.id}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: activa }}
-                accessibilityLabel={`${tarea.titulo}, ${tarea.subtitulo}`}
-                onPress={() => manejarSeleccion(tarea)}
-                style={[estilos.tarjetaTarea, activa && estilos.tarjetaTareaActiva]}
-              >
-                <Image
-                  source={{ uri: tarea.pictogramaUrl }}
-                  style={estilos.imagenPictograma}
-                  accessibilityIgnoresInvertColors
-                />
+        {/* Lista desplazable con las tareas del rol activo */}
+        <ScrollView
+          style={estilos.scrollTareas}
+          contentContainerStyle={estilos.scrollContenido}
+          showsVerticalScrollIndicator
+          keyboardShouldPersistTaps="handled"
+          testID="scroll-tareas-31"
+        >
+          <View style={estilos.rejilla} testID="rejilla-tareas-31">
+            {tareasVisibles.map((tarea) => {
+              const activa = tareaActiva?.id === tarea.id;
+              return (
+                <Pressable
+                  key={tarea.id}
+                  testID={`tarjeta-tarea-31-${tarea.id}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: activa }}
+                  accessibilityLabel={`${tarea.titulo}, ${tarea.subtitulo}`}
+                  onPress={() => manejarSeleccion(tarea)}
+                  style={[estilos.tarjetaTarea, activa && estilos.tarjetaTareaActiva]}
+                >
+                  <Image
+                    source={{ uri: tarea.pictogramaUrl }}
+                    style={estilos.imagenPictograma}
+                    accessibilityIgnoresInvertColors
+                  />
 
-                <View style={estilos.infoTarea}>
-                  <Texto style={estilos.tituloTarea}>{tarea.titulo}</Texto>
-                  <Texto style={estilos.subtituloTarea}>{tarea.subtitulo}</Texto>
-                </View>
+                  <View style={estilos.infoTarea}>
+                    <Texto style={estilos.tituloTarea}>{tarea.titulo}</Texto>
+                    <Texto style={estilos.subtituloTarea}>{tarea.subtitulo}</Texto>
+                  </View>
 
-                <View style={estilos.accionesTarjeta}>
-                  <Pressable
-                    testID={`btn-31-editar-${tarea.id}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Editar ${tarea.titulo}`}
-                    onPress={() => {
-                      manejarSeleccion(tarea);
-                      alEditarTarea?.(tarea);
-                    }}
-                    style={({ pressed }) => [estilos.botonEditar, pressed && estilos.pulsado]}
-                  >
-                    <Icono nombre="lista" tam={16} color={colores.texto} />
-                    <Texto style={estilos.textoBotonEditar}>Editar</Texto>
-                  </Pressable>
-                  {alEliminarTarea ? (
+                  <View style={estilos.accionesTarjeta}>
                     <Pressable
-                      testID={`btn-31-eliminar-${tarea.id}`}
+                      testID={`btn-31-editar-${tarea.id}`}
                       accessibilityRole="button"
-                      accessibilityLabel={`Eliminar ${tarea.titulo}`}
-                      onPress={() => alEliminarTarea(tarea)}
-                      style={({ pressed }) => [estilos.botonEliminar, pressed && estilos.pulsado]}
+                      accessibilityLabel={`Editar ${tarea.titulo}`}
+                      onPress={() => {
+                        manejarSeleccion(tarea);
+                        alEditarTarea?.(tarea);
+                      }}
+                      style={({ pressed }) => [estilos.botonEditar, pressed && estilos.pulsado]}
                     >
-                      <Icono nombre="cerrar" tam={16} color={colores.peligro} />
-                      <Texto style={estilos.textoBotonEliminar}>Eliminar</Texto>
+                      <Icono nombre="lista" tam={16} color={colores.texto} />
+                      <Texto style={estilos.textoBotonEditar}>Editar</Texto>
                     </Pressable>
-                  ) : null}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
+                    {alEliminarTarea ? (
+                      <Pressable
+                        testID={`btn-31-eliminar-${tarea.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Eliminar ${tarea.titulo}`}
+                        onPress={() => alEliminarTarea(tarea)}
+                        style={({ pressed }) => [estilos.botonEliminar, pressed && estilos.pulsado]}
+                      >
+                        <Icono nombre="cerrar" tam={16} color={colores.peligro} />
+                        <Texto style={estilos.textoBotonEliminar}>Eliminar</Texto>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </ScrollView>
       </View>
     </MarcoPantalla>
   );
@@ -273,6 +277,7 @@ const crearEstilos = (c: Paleta) =>
     },
     contenedor: {
       flex: 1,
+      minHeight: 0,
       padding: 16,
       gap: 12,
       backgroundColor: c.fondo,
@@ -301,25 +306,6 @@ const crearEstilos = (c: Paleta) =>
       color: c.texto,
       paddingVertical: 6,
     },
-    etiquetaTodas: {
-      minHeight: 44,
-      flexDirection: "row",
-      alignItems: "center",
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      backgroundColor: c.superficieDestacada,
-      borderWidth: FORMA.borde,
-      borderColor: c.primario,
-      borderRadius: FORMA.radioPequeno,
-    },
-    textoFiltro: {
-      fontSize: 15,
-      fontWeight: "700",
-      color: c.texto,
-    },
-    textoFiltroActivo: {
-      color: c.primario,
-    },
     botonPrimario: {
       minHeight: 44,
       flexDirection: "row",
@@ -335,12 +321,18 @@ const crearEstilos = (c: Paleta) =>
       fontWeight: "700",
       color: "#FFFFFF",
     },
-    rejilla: {
+    scrollTareas: {
       flex: 1,
+      minHeight: 0,
+    },
+    scrollContenido: {
+      paddingBottom: 8,
+    },
+    rejilla: {
       flexDirection: "row",
       flexWrap: "wrap",
       gap: 10,
-      alignContent: "stretch",
+      alignItems: "flex-start",
     },
     tarjetaTarea: {
       width: "49%",

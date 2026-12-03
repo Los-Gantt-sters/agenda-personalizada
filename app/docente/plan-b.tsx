@@ -11,7 +11,6 @@ import React, { useEffect, useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { hoyISO } from "../../src/componentes/agenda/useAgendaDia";
-import { idFormaAula } from "../../src/componentes/administracion/formasAula";
 import { ElegirAlumno26d, type AlumnoElegible26d } from "../../src/componentes/permisos-alumno";
 import { ElegirPlanB, PantallaPlanB } from "../../src/componentes/plan-b";
 import { supabase, supabaseConfigurado } from "../../src/lib/supabaseClient";
@@ -51,42 +50,26 @@ export default function DocentePlanBScreen() {
           setError(ERROR_CARGA);
           return;
         }
-        const aulasMap = new Map<
-          string,
-          { nombre: string; forma: string; iconoUrl: string | null }
-        >();
+        const aulasMap = new Map<string, string>();
         if (supabaseConfigurado) {
-          const { data: aulasData } = await supabase
-            .from("aulas")
-            .select("id, nombre, icono_forma, icono_url");
-          for (const aula of (aulasData ?? []) as {
-            id: string;
-            nombre: string | null;
-            icono_forma: string | null;
-            icono_url: string | null;
-          }[]) {
-            aulasMap.set(aula.id, {
-              nombre: aula.nombre ?? "",
-              forma: idFormaAula(aula.icono_forma),
-              iconoUrl: aula.icono_url ?? null,
-            });
+          const { data: aulasData } = await supabase.from("aulas").select("id, nombre");
+          for (const aula of (aulasData ?? []) as { id: string; nombre: string | null }[]) {
+            aulasMap.set(aula.id, aula.nombre ?? "");
           }
         }
         if (!activo) return;
         setAlumnos(
-          res.data.map((a) => {
-            const aula = aulasMap.get(a.aulaId);
-            return {
-              id: a.id,
-              nombre: a.nombre,
-              apellidos: a.apellidos,
-              color: a.colorIdentificativo,
-              aulaNombre: aula?.nombre ?? null,
-              aulaForma: aula?.forma ?? null,
-              aulaIconoUrl: aula?.iconoUrl ?? null,
-              iconoPersonal: a.iconoPersonal ?? null,
-            };
-          }),
+          res.data.map((a) => ({
+            id: a.id,
+            nombre: a.nombre,
+            apellidos: a.apellidos,
+            color: a.colorIdentificativo,
+            aulaNombre: aulasMap.get(a.aulaId) ?? null,
+            // En Plan B de un alumno se muestra el icono personal del alumno, no el de su clase.
+            aulaForma: null,
+            aulaIconoUrl: null,
+            iconoPersonal: a.iconoPersonal ?? null,
+          })),
         );
       } catch {
         if (activo) setError(ERROR_CARGA);
