@@ -10,10 +10,68 @@ import {
 import {
   aplicarGuardadoTarea28,
   convertirHoraAMinutos,
+  esDuracionValida28c,
   esHoraPermitidaParaRol28c,
+  esLimiteHora28c,
+  moverDuracion28c,
+  moverHoraInicio28c,
+  moverMinutosInicio28c,
   resolverDestinoConfirmacion28ok,
   validarProgramacionHorario28c,
 } from "../tareasPersonalesService";
+
+describe("Pantalla 28c · selectores «−/+» de hora de inicio y duración", () => {
+  it("mueve la hora del Tutor entre las 08 y las 14 sin pasarse ni tocar los minutos", () => {
+    expect(moverHoraInicio28c("tutor", "10:35", 1)).toBe("11:35");
+    expect(moverHoraInicio28c("tutor", "10:35", -1)).toBe("09:35");
+    expect(moverHoraInicio28c("tutor", "14:20", 1)).toBe("14:20");
+    expect(moverHoraInicio28c("tutor", "08:00", -1)).toBe("08:00");
+    expect(esLimiteHora28c("tutor", "08:15", -1)).toBe(true);
+    expect(esLimiteHora28c("tutor", "14:55", 1)).toBe(true);
+    expect(esLimiteHora28c("tutor", "11:00", 1)).toBe(false);
+  });
+
+  it("mueve la hora de Familia de 15 a 07 pasando por la medianoche", () => {
+    expect(moverHoraInicio28c("familia", "23:10", 1)).toBe("00:10");
+    expect(moverHoraInicio28c("familia", "00:10", -1)).toBe("23:10");
+    expect(moverHoraInicio28c("familia", "07:45", 1)).toBe("07:45");
+    expect(moverHoraInicio28c("familia", "15:00", -1)).toBe("15:00");
+    expect(esLimiteHora28c("familia", "15:30", -1)).toBe(true);
+    expect(esLimiteHora28c("familia", "07:00", 1)).toBe(true);
+  });
+
+  it("mueve los minutos de 5 en 5 dando la vuelta como un reloj", () => {
+    expect(moverMinutosInicio28c("10:00", 1)).toBe("10:05");
+    expect(moverMinutosInicio28c("10:55", 1)).toBe("10:00");
+    expect(moverMinutosInicio28c("10:00", -1)).toBe("10:55");
+    // Si llega una hora con minutos sueltos, primero se redondea al múltiplo de 5 más cercano
+    expect(moverMinutosInicio28c("10:12", 1)).toBe("10:15");
+  });
+
+  it("mueve la duración de 5 en 5 entre 5 y 120 minutos", () => {
+    expect(moverDuracion28c(45, 1)).toBe(50);
+    expect(moverDuracion28c(45, -1)).toBe(40);
+    expect(moverDuracion28c(5, -1)).toBe(5);
+    expect(moverDuracion28c(120, 1)).toBe(120);
+    expect(esDuracionValida28c(25)).toBe(true);
+    expect(esDuracionValida28c(0)).toBe(false);
+    expect(esDuracionValida28c(22)).toBe(false);
+    expect(esDuracionValida28c(125)).toBe(false);
+  });
+
+  it("valida horas con minutos de 5 en 5 y duraciones fuera de 15/30/45/60", () => {
+    const base = { rol: "tutor" as const, diasSemana: ["Lunes"], alumnosIds: ["ale"] };
+    expect(
+      validarProgramacionHorario28c({ ...base, horaInicio: "10:35", duracionMinutos: 25 }).valido,
+    ).toBe(true);
+    expect(
+      validarProgramacionHorario28c({ ...base, horaInicio: "10:37", duracionMinutos: 25 }).valido,
+    ).toBe(false);
+    expect(
+      validarProgramacionHorario28c({ ...base, horaInicio: "10:35", duracionMinutos: 130 }).valido,
+    ).toBe(false);
+  });
+});
 
 describe("SCRUM-92 · tareasPersonalesService (Aislamiento por rol y edición individual)", () => {
   it("aísla estrictamente el catálogo de Biblioteca (31) entre Tutor y Familia", () => {
