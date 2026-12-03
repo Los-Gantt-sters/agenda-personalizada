@@ -372,7 +372,7 @@ export function AgendaDelDia({
         }
         nota={
           soloMirar
-            ? "Solo para mirar: la tarea la retoma el alumno o su tutor"
+            ? "Solo para mirar: la tarea solo la retoma el alumno"
             : otraEnCurso
               ? "Antes hay que terminar la tarea que está en curso"
               : undefined
