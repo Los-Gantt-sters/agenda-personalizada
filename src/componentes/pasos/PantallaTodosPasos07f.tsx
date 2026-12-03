@@ -1,6 +1,7 @@
 // Pantalla 07f: todos los pasos de la tarea a la vez (SCRUM-95 · T-10.2, HU-10).
 // Se abre con «Mostrar pasos» en la tarjeta de «Ahora» de la agenda (06). Según el boceto:
 // - Cabecera «<Tarea> · Todos los pasos».
+// - A la izquierda, el pictograma de la tarea en grande (si hay sitio y el alumno ve dibujos).
 // - Una tarjeta por paso, en fila: «Paso N», dibujo, título y texto en Lectura Fácil.
 // - Debajo, los mismos 5 botones de formato que en 07 (afectan a todas las tarjetas) y, a la
 //   derecha, «Empezar tarea» (→ 07).
@@ -26,8 +27,13 @@ import { BotonesFormato, FotoPaso, SinMedio, VideoPaso, useAudioPaso } from "./M
 
 /** Cuántas tarjetas caben en una fila según el ancho (como mucho 5, como en el boceto). */
 export function pasosPorPagina(ancho: number): number {
-  return Math.max(1, Math.min(5, Math.floor((ancho + 12) / (176 + 12))));
+  return Math.max(1, Math.min(5, Math.floor((ancho + 12) / (160 + 12))));
 }
+
+/** Ancho desde el que cabe el pictograma de la tarea y, a su lado, al menos 3 pasos. */
+const ANCHO_CON_PICTOGRAMA = 720;
+/** Separación entre el pictograma de la tarea y los pasos. */
+const HUECO_PICTOGRAMA = 24;
 
 export function PantallaTodosPasos07f({
   tarea,
@@ -53,15 +59,21 @@ export function PantallaTodosPasos07f({
   const pasos = pasosOrdenados(tarea);
   const permitidos = formatosPermitidos(tarea, formatosAlumno);
   // 26d: sin «Texto» para este alumno, las tarjetas no enseñan ni el título ni el texto del paso.
-  const conTexto = permisosDeVista(formatosAlumno).texto;
+  const permisosVista = permisosDeVista(formatosAlumno);
+  const conTexto = permisosVista.texto;
   const [formato, setFormato] = useState<FormatoPaso>(() =>
     formatoInicial(canal, permitidos, preferencias?.formatoTarea),
   );
   const [pagina, setPagina] = useState(0);
   const audio = useAudioPaso();
 
-  const ancho = (area?.width ?? ventana.width) - 48;
+  const anchoTotal = (area?.width ?? ventana.width) - 48;
   const alto = (area?.height ?? ventana.height - 170) - 90 - 48;
+  const altoTarjeta = Math.max(200, Math.min(alto, 360));
+  const conPictogramaTarea =
+    canal !== "soloTexto" && permisosVista.dibujo && anchoTotal >= ANCHO_CON_PICTOGRAMA;
+  const ladoTarea = Math.min(240, anchoTotal * 0.26, altoTarjeta);
+  const ancho = conPictogramaTarea ? anchoTotal - ladoTarea - HUECO_PICTOGRAMA : anchoTotal;
   const porPagina = pasosPorPagina(ancho);
   const paginas = Math.max(1, Math.ceil(pasos.length / porPagina));
   const pag = Math.min(pagina, paginas - 1);
@@ -70,7 +82,6 @@ export function PantallaTodosPasos07f({
     220,
     (ancho - 12 * (visibles.length - 1)) / Math.max(1, visibles.length),
   );
-  const altoTarjeta = Math.max(200, Math.min(alto, 360));
   const ladoMedio = Math.max(64, Math.min(anchoTarjeta - 24, altoTarjeta * 0.42));
 
   const elegir = (f: FormatoPaso) => {
@@ -168,39 +179,46 @@ export function PantallaTodosPasos07f({
             setArea({ width, height });
         }}
       >
-        <View style={e.filaPasos} testID="lista-todos-pasos">
-          {visibles.map((p) => {
-            const n = pasos.indexOf(p) + 1;
-            return (
-              <View
-                key={p.id ?? `${p.orden}`}
-                style={[e.tarjeta, { width: anchoTarjeta, height: altoTarjeta }]}
-                accessible
-                accessibilityLabel={`Paso ${n}: ${tituloDe(p)}. ${p.texto}`}
-                testID={`tarjeta-paso-${n}`}
-              >
-                <View style={e.insignia}>
-                  <Texto style={e.textoInsignia}>{`Paso ${n}`}</Texto>
-                </View>
-                {medio(p)}
-                {conTexto ? (
-                  <>
-                    <Texto style={e.tituloPaso} numberOfLines={2}>
-                      {tituloDe(p)}
-                    </Texto>
-                    {canal !== "soloPictograma" || formato === "texto" ? (
-                      <Texto
-                        style={[e.textoPaso, formato === "texto" && e.textoPasoGrande]}
-                        numberOfLines={formato === "texto" ? 8 : 4}
-                      >
-                        {p.texto}
+        <View style={e.filaTarea}>
+          {conPictogramaTarea ? (
+            <View testID="pictograma-tarea-07f">
+              <PictogramaTarea tarea={tarea} tam={ladoTarea} />
+            </View>
+          ) : null}
+          <View style={e.filaPasos} testID="lista-todos-pasos">
+            {visibles.map((p) => {
+              const n = pasos.indexOf(p) + 1;
+              return (
+                <View
+                  key={p.id ?? `${p.orden}`}
+                  style={[e.tarjeta, { width: anchoTarjeta, height: altoTarjeta }]}
+                  accessible
+                  accessibilityLabel={`Paso ${n}: ${tituloDe(p)}. ${p.texto}`}
+                  testID={`tarjeta-paso-${n}`}
+                >
+                  <View style={e.insignia}>
+                    <Texto style={e.textoInsignia}>{`Paso ${n}`}</Texto>
+                  </View>
+                  {medio(p)}
+                  {conTexto ? (
+                    <>
+                      <Texto style={e.tituloPaso} numberOfLines={2}>
+                        {tituloDe(p)}
                       </Texto>
-                    ) : null}
-                  </>
-                ) : null}
-              </View>
-            );
-          })}
+                      {canal !== "soloPictograma" || formato === "texto" ? (
+                        <Texto
+                          style={[e.textoPaso, formato === "texto" && e.textoPasoGrande]}
+                          numberOfLines={formato === "texto" ? 8 : 4}
+                        >
+                          {p.texto}
+                        </Texto>
+                      ) : null}
+                    </>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
         </View>
 
         <BotonesFormato
@@ -224,6 +242,12 @@ const crearEstilos = (c: Paleta) =>
       paddingHorizontal: 24,
       paddingVertical: 12,
       backgroundColor: c.fondo,
+    },
+    filaTarea: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: HUECO_PICTOGRAMA,
     },
     filaPasos: { flexDirection: "row", gap: 12, justifyContent: "center" },
     tarjeta: {
