@@ -125,6 +125,10 @@ describe("PantallaBibliotecaPictogramas51 (SCRUM-241 · SCRUM-275 y SCRUM-279)",
     const alCambiar = jest.fn();
     await render(<PantallaBibliotecaPictogramas51 rol="tutor" alCambiarBiblioteca={alCambiar} />);
 
+    // El botón de editar solo dice «Editar»: quitar es la ✕ de al lado
+    expect(screen.getAllByText("Editar").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Editar / Quitar")).toBeNull();
+
     // Iniciar edición de 'pic-tutor-1'
     await fireEvent.press(screen.getByTestId("boton-editar-picto-51-pic-tutor-1"));
     await fireEvent.changeText(

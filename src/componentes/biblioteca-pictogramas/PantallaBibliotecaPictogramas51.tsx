@@ -13,7 +13,7 @@
  *     el recuadro punteado «+» (`data-upload-plus`), cambiando su estado a verde con el mensaje
  *     «✓ Archivo propio seleccionado y adjuntado a tu biblioteca» y añadiendo el pictograma
  *     a la biblioteca aislada del rol activo.
- *   - Tabla con columnas `IMAGEN`, `PALABRA CLAVE`, `TEXTO ALTERNATIVO` y botón `Editar / Quitar`.
+ *   - Tabla con columnas `IMAGEN`, `PALABRA CLAVE`, `TEXTO ALTERNATIVO` y botones `Editar` y `✕` (quitar).
  */
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -392,13 +392,13 @@ export function PantallaBibliotecaPictogramas51({
                       accessibilityLabel={
                         estaEditando
                           ? `Guardar cambios de ${item.palabraClave}`
-                          : `Editar o quitar ${item.palabraClave}`
+                          : `Editar ${item.palabraClave}`
                       }
                       onPress={() => manejarIniciarOGuardarEdicion(item)}
                       style={({ pressed }) => [estilos.botonAccionFila, pressed && estilos.pulsado]}
                     >
                       <Texto style={estilos.textoBotonAccionFila}>
-                        {estaEditando ? "Guardar" : "Editar / Quitar"}
+                        {estaEditando ? "Guardar" : "Editar"}
                       </Texto>
                     </Pressable>
 
