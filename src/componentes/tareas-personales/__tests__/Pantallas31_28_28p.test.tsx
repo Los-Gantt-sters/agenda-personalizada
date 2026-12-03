@@ -32,9 +32,11 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
 
       expect(screen.getByTestId("pantalla-31-biblioteca-tareas")).toBeTruthy();
       expect(screen.getByText("Carmen Ruiz")).toBeTruthy();
-      expect(screen.getByText("Todas las tareas")).toBeTruthy();
+      expect(screen.queryByTestId("etiqueta-todas-tareas-31")).toBeNull();
+      expect(screen.queryByText("Todas las tareas")).toBeNull();
       expect(screen.queryByTestId("filtro-31-mine")).toBeNull();
       expect(screen.queryByText("Creadas por mí")).toBeNull();
+      expect(screen.getByTestId("scroll-tareas-31")).toBeTruthy();
       expect(screen.getByText("Lavarse las manos")).toBeTruthy();
       expect(screen.getByText("Comedor: Recuento comensales")).toBeTruthy();
 
