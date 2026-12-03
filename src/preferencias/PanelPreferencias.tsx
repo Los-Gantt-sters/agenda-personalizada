@@ -755,7 +755,9 @@ function TarjetasCategoriasSubpantalla({
                 <Text style={e.textoStepperPrimario}>+</Text>
               </Pressable>
 
-              <Text style={e.ayudaStepper24}>Sumar de 1 a 5 con + y − (después de 5: «Todas»)</Text>
+              <Text style={e.ayudaStepper24}>
+                De 0 a 5 con + y − (con 0, solo «Ahora»; después de 5: «Todas»)
+              </Text>
             </View>
           </View>
         </View>

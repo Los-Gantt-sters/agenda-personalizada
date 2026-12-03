@@ -83,13 +83,15 @@ describe("mayúsculas y tareas que se ven (mejoras de la profesora y SCRUM-251)"
     expect(TAREAS_VISIBLES.una.maximo).toBe(1);
     expect(TAREAS_VISIBLES.tres.maximo).toBe(3);
     expect(TAREAS_VISIBLES.todas.maximo).toBeGreaterThan(20);
-    expect(ORDEN_TAREAS_VISIBLES.map((t) => TAREAS_VISIBLES[t].maximo).slice(0, 5)).toEqual([
-      1, 2, 3, 4, 5,
+    expect(TAREAS_VISIBLES.ninguna.maximo).toBe(0);
+    expect(ORDEN_TAREAS_VISIBLES.map((t) => TAREAS_VISIBLES[t].maximo).slice(0, 6)).toEqual([
+      0, 1, 2, 3, 4, 5,
     ]);
     expect(moverTareasVisibles("tres", 1)).toBe("cuatro");
     expect(moverTareasVisibles("cinco", 1)).toBe("todas");
     expect(moverTareasVisibles("todas", 1)).toBe("todas");
-    expect(moverTareasVisibles("una", -1)).toBe("una");
+    expect(moverTareasVisibles("una", -1)).toBe("ninguna");
+    expect(moverTareasVisibles("ninguna", -1)).toBe("ninguna");
   });
 
   it("normalizarPreferencias conserva caja, tareas y vistaAgenda válidas y sanea las demás", () => {

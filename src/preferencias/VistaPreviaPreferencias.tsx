@@ -308,14 +308,16 @@ function BloquesMuestra24({
       ))}
     </View>
   );
+  // Con 0 tareas a los lados (SCRUM-303), solo «Ahora», ocupando toda la muestra.
+  const soloAhora = n === 0;
   return (
     <View style={e.bloquesMuestra}>
-      {columna("Hecho")}
-      <View style={[e.columnaBloque, e.columnaAhora]}>
+      {soloAhora ? null : columna("Hecho")}
+      <View style={[e.columnaBloque, e.columnaAhora]} testID="muestra-Ahora">
         <Text style={[e.tituloBloque, e.tituloAhora]}>Ahora</Text>
         <PictogramaTarea tarea={PICTOGRAMA_MUESTRA} tam={72} />
       </View>
-      {columna("Después")}
+      {soloAhora ? null : columna("Después")}
     </View>
   );
 }

@@ -174,13 +174,20 @@ export const CAJAS_LETRA: Record<
   },
 };
 
-// ---- Tareas que se ven en «Hecho» y en «Después» (SCRUM-251 / boceto 24: + y − de 1 a 5 y «Todas») ----
-export type TareasVisibles = "una" | "dos" | "tres" | "cuatro" | "cinco" | "todas";
+// ---- Tareas que se ven en «Hecho» y en «Después» (SCRUM-251 / boceto 24: + y − de 0 a 5 y «Todas») ----
+// SCRUM-303: con 0 («ninguna») no se ven «Hecho» ni «Después» y «Ahora» ocupa toda la pantalla.
+export type TareasVisibles = "ninguna" | "una" | "dos" | "tres" | "cuatro" | "cinco" | "todas";
 
 export const TAREAS_VISIBLES: Record<
   TareasVisibles,
   { etiqueta: string; etiquetaStepper: string; resumenMenu: string; maximo: number }
 > = {
+  ninguna: {
+    etiqueta: "Ninguna",
+    etiquetaStepper: "0 tareas",
+    resumenMenu: "Solo «Ahora»",
+    maximo: 0,
+  },
   una: { etiqueta: "Solo 1", etiquetaStepper: "1 tarea", resumenMenu: "Hasta 1", maximo: 1 },
   dos: { etiqueta: "Hasta 2", etiquetaStepper: "2 tareas", resumenMenu: "Hasta 2", maximo: 2 },
   tres: { etiqueta: "Hasta 3", etiquetaStepper: "3 tareas", resumenMenu: "Hasta 3", maximo: 3 },
@@ -253,6 +260,7 @@ export const ORDEN_FORMAS: FormaBoton[] = ["round", "square", "pill"];
 export const ORDEN_MODOS_CANAL: ModoCanal[] = ["ambos", "soloPictograma", "soloTexto"];
 export const ORDEN_CAJAS_LETRA: CajaLetra[] = ["normal", "mayusculas"];
 export const ORDEN_TAREAS_VISIBLES: TareasVisibles[] = [
+  "ninguna",
   "una",
   "dos",
   "tres",

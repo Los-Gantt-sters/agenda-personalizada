@@ -123,7 +123,8 @@ export function dividirEnBloques(
   const hechas = secuencia.filter((e) => e.estado === "hecha");
   const porRetomar = secuencia.filter(esPendienteRetomar);
   // Las que hay que retomar van las últimas: así nunca se esconden detrás de «y 2 antes».
-  const hecho = [...hechas, ...porRetomar].slice(-maxHecho);
+  // Ojo: `slice(-0)` es `slice(0)` y devolvería todas; con 0 no se enseña ninguna (SCRUM-303).
+  const hecho = maxHecho > 0 ? [...hechas, ...porRetomar].slice(-maxHecho) : [];
 
   if (i < 0) {
     return {
