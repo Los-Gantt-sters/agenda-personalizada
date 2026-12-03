@@ -9,11 +9,12 @@
  *     la base. Desde cualquiera de ellas, «Atrás» vuelve a la ficha.
  *     Con `?alumno=<id>` se abre directamente la ficha de ese alumno: es adonde lleva «Atrás» en
  *     su agenda si se ha recargado la página (y ya no hay pantalla anterior).
- *   - Biblioteca de tareas: 31 -> 28 -> 28b -> 28c.
+ *   - Mi biblioteca de tareas: 31 -> 28 -> 28b -> 28c.
  *   - Mi biblioteca de pictogramas: `/biblioteca-pictogramas`.
  *   - Alertas SOS (Push): pantalla 47, solo con los avisos de los alumnos de sus aulas. Lleva
  *     `?vista=alertas` en la dirección para seguir en ella si se recarga la página.
  *   - Plan B del día: `/docente/plan-b`.
+ *   - «Preferencias» (abajo a la derecha): `/preferencias`, con las de su propia interfaz.
  */
 
 import React, { useEffect, useState } from "react";
@@ -191,6 +192,7 @@ export default function PanelTutorScreen() {
         inicialesTutor={inicialesTutor}
         alertasSosSinLeer={sinLeer}
         alCerrarSesion={handleLogout}
+        alAbrirPreferencias={() => router.push("/preferencias")}
         alNavegar={(destino) => {
           if (destino === "35" || destino === "31" || destino === "47") {
             abrirVista(destino);

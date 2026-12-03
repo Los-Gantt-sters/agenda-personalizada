@@ -17,6 +17,7 @@ import type { Paleta } from "../temas";
 import { Icono, type NombreIcono } from "../ui/Icono";
 import { Texto } from "../ui/Texto";
 import { colorSobre, useApariencia, useEstilos } from "../ui/apariencia";
+import { useBotonesAdulto } from "./useBotonesAdulto";
 
 /** Alto de los botones de la barra inferior (muy por encima de los 48 px mínimos). */
 export const ALTO_BOTON_BARRA = 72;
@@ -190,6 +191,8 @@ export function BotonBarra({
 }) {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
+  // Los adultos los ven del tamaño y la forma de sus Preferencias; el alumnado, siempre igual.
+  const { escala, radioBoton } = useBotonesAdulto();
   const activo = alPulsar !== null;
   const sobreVerde = colorSobre(colores.exito);
   const colorTinta = verde ? sobreVerde : destacado ? colores.textoSobrePrimario : colores.texto;
@@ -202,7 +205,7 @@ export function BotonBarra({
         : colores.primario;
   // Todo pictograma va acompañado de su texto corto visible.
   const verTexto = true;
-  const dibujoFinal = <Icono nombre={icono} color={colorIcono} tam={32} />;
+  const dibujoFinal = <Icono nombre={icono} color={colorIcono} tam={Math.round(32 * escala)} />;
 
   return (
     <Pressable
@@ -214,7 +217,14 @@ export function BotonBarra({
       testID={testID}
       style={({ pressed }) => [
         e.botonBarra,
-        ancho ? { width: ancho } : null,
+        escala !== 1 || radioBoton(16) !== 16
+          ? {
+              minHeight: Math.round(ALTO_BOTON_BARRA * escala),
+              minWidth: Math.round(160 * escala),
+              borderRadius: radioBoton(16),
+            }
+          : null,
+        ancho ? { width: Math.round(ancho * escala) } : null,
         textoPequeno && e.botonVertical,
         destacado && e.botonDestacado,
         verde && e.botonVerde,
@@ -229,7 +239,9 @@ export function BotonBarra({
           escalar={!textoPequeno}
           style={[
             e.textoBoton,
+            escala !== 1 ? { fontSize: Math.round(22 * escala) } : null,
             textoPequeno && e.textoPequeno,
+            textoPequeno && escala !== 1 ? { fontSize: Math.round(15 * escala) } : null,
             { color: activo ? colorTinta : colores.textoSecundario },
           ]}
           numberOfLines={1}

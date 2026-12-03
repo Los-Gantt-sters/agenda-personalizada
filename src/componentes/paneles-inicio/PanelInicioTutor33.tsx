@@ -9,11 +9,13 @@
  * - Saludo: «Hola, Carmen · Gestión del aula, biblioteca de tareas y alertas SOS».
  * - Exactamente 5 tarjetas en cuadrícula de 2 columnas:
  *   1. «Mis alumnos» (-> 35): destacada en color primario.
- *   2. «Biblioteca de tareas» (-> 31).
+ *   2. «Mi biblioteca de tareas» (-> 31), como la de pictogramas (reunión del 03/12/2026).
  *   3. «Mi biblioteca de pictogramas» (-> 51).
  *   4. «Alertas SOS (Push)» (-> 47): borde rojo de 3px e insignia «Push · N sin leer» si hay push pendientes.
  *   5. «Plan B del día» (-> 47c).
  * - SIN tarjeta de «Menú» / «Comedor» (la gestión de menús y alergias es exclusiva del Administrador en 48 -> 46).
+ * - Abajo a la derecha, «Preferencias» (-> 16) para que el tutor cambie su propia interfaz: colores,
+ *   letra y botones (reunión del 03/12/2026).
  */
 
 import React from "react";
@@ -32,6 +34,8 @@ export interface PanelInicioTutor33Props {
   alNavegar?: (destino: DestinoPanelTutor33) => void;
   /** Acción al pulsar «Salir» (-> Pantalla 05 `/login`). */
   alCerrarSesion: () => void;
+  /** Acción de «Preferencias» (-> 16 con las suyas). Sin ella no sale el botón. */
+  alAbrirPreferencias?: () => void;
 }
 
 /**
@@ -45,6 +49,7 @@ export function PanelInicioTutor33({
   alertasSosSinLeer = 1,
   alNavegar,
   alCerrarSesion,
+  alAbrirPreferencias,
 }: PanelInicioTutor33Props) {
   const primerNombre = nombreTutor.trim().split(/\s+/)[0] || "Carmen";
   const haySosSinLeer = alertasSosSinLeer > 0;
@@ -63,10 +68,10 @@ export function PanelInicioTutor33({
       id: "biblioteca-tareas",
       testID: "tarjeta-tutor-33-biblioteca-tareas",
       icono: "lista",
-      titulo: "Biblioteca de tareas",
+      titulo: "Mi biblioteca de tareas",
       descripcion: "Consulta tus tareas creadas, edítalas o asígnalas a clases y alumnos.",
       etiquetaAccesible:
-        "Biblioteca de tareas: consulta tus tareas creadas, edítalas o asígnalas a clases y alumnos",
+        "Mi biblioteca de tareas: consulta tus tareas creadas, edítalas o asígnalas a clases y alumnos",
       alPulsar: () => alNavegar?.("31"),
     },
     {
@@ -116,6 +121,7 @@ export function PanelInicioTutor33({
       alCerrarSesion={alCerrarSesion}
       etiquetaCerrarSesion="Salir y cerrar sesión"
       textoCerrarSesion="Salir"
+      alAbrirPreferencias={alAbrirPreferencias}
     />
   );
 }
