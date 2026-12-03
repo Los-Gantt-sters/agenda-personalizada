@@ -59,10 +59,10 @@ async function empezarLavarse() {
 }
 
 /**
- * Pulsa «Terminar» y espera a la pantalla 08 («¿Has terminado?»). En una tarea con pasos (07),
- * «Terminar tarea» está en el último paso: se avanza hasta él.
+ * Pulsa «Terminar» y espera a la felicitación (desde el 03/12 ya no se pregunta «¿Has terminado?»).
+ * En una tarea con pasos (07), «Terminar tarea» está en el último paso: se avanza hasta él.
  */
-async function pedirTerminar() {
+async function terminarTarea() {
   await pasaElBloqueo();
   if (screen.queryByTestId("pantalla-07-pasos")) {
     for (let i = 0; i < 20 && !screen.queryByRole("button", { name: "Terminar tarea" }); i++)
@@ -71,18 +71,6 @@ async function pedirTerminar() {
   } else {
     tocar(screen.getByRole("button", { name: "Terminar" }));
   }
-  await screen.findByTestId("pantalla-confirmar-fin");
-}
-
-/** Contesta «Sí, he terminado» en la pantalla 08. */
-async function decirQueSi() {
-  tocar(screen.getByRole("button", { name: "Sí, he terminado" }));
-}
-
-/** Pulsa «Terminar», confirma en la pantalla 08 y espera a la felicitación. */
-async function terminarTarea() {
-  await pedirTerminar();
-  await decirQueSi();
   await screen.findByText("¡Muy bien!");
 }
 
@@ -228,8 +216,7 @@ describe("Pantalla agenda del día (SCRUM-74 y mejoras de la profesora: un toque
     await screen.findByTestId("bloque-ahora");
     // Sin pasar por la pantalla de la tarea: «Terminar» en la agenda.
     expect(screen.queryByRole("button", { name: "Empezar" })).toBeNull();
-    await pedirTerminar();
-    await decirQueSi();
+    await terminarTarea();
     await screen.findByText("Has terminado: Lavarse las manos");
 
     await user.press(screen.getByTestId("btn-barra-atras"));
@@ -311,13 +298,12 @@ describe("Cómo se ha sentido al terminar (HU-21: SCRUM-135 y SCRUM-136)", () =>
     return demo;
   };
 
-  it("al pulsar «Seguir» guarda la emoción elegida con esa tarea y vuelve a la agenda (09c)", async () => {
+  it("al tocar una emoción la guarda con esa tarea y vuelve a la agenda, sin pulsar «Seguir» (09c)", async () => {
     const demo = await terminarLavarse();
     fireEvent.press(screen.getByTestId("emocion-tranquilo"));
-    expect(demo.emociones.size).toBe(0); // todavía puede cambiar de idea
-    await userEvent.setup().press(screen.getByRole("button", { name: "Seguir" }));
 
     await screen.findByTestId("bloque-ahora");
+    expect(screen.queryByText("¡Muy bien!")).toBeNull();
     await waitFor(() => expect(demo.emociones.get("e2")).toBe("tranquilo"));
   });
 
@@ -331,18 +317,16 @@ describe("Cómo se ha sentido al terminar (HU-21: SCRUM-135 y SCRUM-136)", () =>
 });
 
 describe("Etiqueta del alumno en la cabecera (bocetos 08, 08b, 10 y 10b)", () => {
-  it("en la demo sale «Alejandro» arriba a la derecha en la 08", async () => {
+  it("en la demo sale «Alejandro» arriba a la derecha en la felicitación", async () => {
     await render(<PantallaAgendaSinAviso />);
     await empezarLavarse();
-    await pedirTerminar();
+    await terminarTarea();
     expect(screen.getByTestId("chip-alumno").props.accessibilityLabel).toBe("Agenda de Alejandro");
     expect(screen.getByText("Alejandro")).toBeTruthy();
-    await decirQueSi();
-    await screen.findByText("¡Muy bien!");
   });
 });
 
-describe("Pantalla 08 «¿Has terminado?» (SCRUM-262: T-08.4)", () => {
+describe("Terminar sin preguntar «¿Has terminado?» (reunión con el tutor, 03/12; antes SCRUM-262)", () => {
   const abrirAgenda = async () => {
     const demo = crearRepositorioMemoria(agendaDemo(hoyISO()));
     await render(
@@ -378,51 +362,28 @@ describe("Pantalla 08 «¿Has terminado?» (SCRUM-262: T-08.4)", () => {
     expect(screen.getByTestId("texto-paso")).toHaveTextContent(/Quita la espuma con agua/);
   };
 
-  it("«Terminar» pregunta antes, sin ventana emergente y sin dar la tarea por hecha", async () => {
+  it("«Terminar» pasa directamente a la felicitación con un solo toque y da la tarea por hecha", async () => {
     const { repo } = await abrirAgenda();
-    await pedirTerminar();
+    await terminarTarea();
 
-    expect(screen.getByTestId("titulo-pantalla")).toHaveTextContent("¿Has terminado?");
-    // «No, sigo» a la izquierda y «Sí, he terminado» a la derecha.
-    const nombres = screen.getAllByRole("button").map((b) => b.props.accessibilityLabel);
-    expect(nombres.indexOf("No, sigo")).toBeGreaterThanOrEqual(0);
-    expect(nombres.indexOf("Sí, he terminado")).toBe(nombres.indexOf("No, sigo") + 1);
+    expect(screen.queryByText("¿Has terminado?")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sí, he terminado" })).toBeNull();
+    expect(screen.getByTestId("titulo-pantalla")).toHaveTextContent("¡Tarea terminada!");
     expect(JSON.stringify(screen.toJSON())).not.toContain("RCTModalHostView");
-    expect(await estadoLavarse(repo)).toBe("en_curso");
+    await waitFor(async () => expect(await estadoLavarse(repo)).toBe("hecha"));
   });
 
-  it("«No, sigo» vuelve al último paso, con el mismo formato", async () => {
+  it("si se equivoca, «Atrás» en la felicitación la deja en curso y «Terminar» sigue funcionando", async () => {
     const { repo } = await abrirAgenda();
     await irAlUltimoPasoEnTexto();
-    await pedirTerminar();
-
-    await userEvent.setup().press(screen.getByRole("button", { name: "No, sigo" }));
-
-    await sigueEnUltimoPasoEnTexto();
-    expect(await estadoLavarse(repo)).toBe("en_curso");
-  });
-
-  it("«Atrás» también vuelve al último paso y «Terminar» sigue funcionando", async () => {
-    await abrirAgenda();
-    await irAlUltimoPasoEnTexto();
-    await pedirTerminar();
+    await terminarTarea();
 
     await userEvent.setup().press(screen.getByTestId("btn-barra-atras"));
     await sigueEnUltimoPasoEnTexto();
+    await waitFor(async () => expect(await estadoLavarse(repo)).toBe("en_curso"));
 
-    await pedirTerminar();
-    expect(screen.getByTestId("pantalla-confirmar-fin")).toBeTruthy();
-  });
-
-  it("un solo toque en «Sí», nada más aparecer, pasa a la felicitación", async () => {
-    const { repo } = await abrirAgenda();
-    await pedirTerminar();
-
-    // Sin esperar: el primer toque siempre vale.
-    tocar(screen.getByRole("button", { name: "Sí, he terminado" }));
-
-    expect(await screen.findByText("¡Muy bien!")).toBeTruthy();
-    await waitFor(async () => expect(await estadoLavarse(repo)).toBe("hecha"));
+    await terminarTarea();
+    expect(screen.getByTestId("titulo-pantalla")).toHaveTextContent("¡Tarea terminada!");
   });
 
   it("«Atrás» en la felicitación también vuelve al último paso", async () => {
@@ -448,16 +409,6 @@ describe("Pantalla 08 «¿Has terminado?» (SCRUM-262: T-08.4)", () => {
     await empezarLavarse();
 
     expect(screen.getByLabelText("Paso 1 de 4: Abre el grifo")).toBeTruthy();
-  });
-
-  it("si el tutor bloquea la tarea mientras se pregunta, vuelve a la agenda", async () => {
-    const { tutor } = await abrirAgenda();
-    await pedirTerminar();
-
-    await act(async () => tutor.bloquear("e2"));
-
-    await waitFor(() => expect(screen.queryByTestId("pantalla-confirmar-fin")).toBeNull());
-    await waitFor(() => expect(etiqueta("bloque-ahora")).toBe("Ahora: Desayuno"));
   });
 });
 

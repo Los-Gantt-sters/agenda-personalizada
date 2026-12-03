@@ -1,8 +1,7 @@
 // SCRUM-266 (T-AUTO.2): cómo se ve una tarea que pasa sola a Pendiente al acabarse su tiempo
 // (SCRUM-265). Agenda del alumno (06), agendas de tutor y familia (39, 40) y aviso de 41 y 42b.
-import { act, render, screen, userEvent, within } from "@testing-library/react-native";
+import { render, screen, userEvent, within } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
-import { BLOQUEO_AL_APARECER_MS } from "../../ejecucion-tarea/BotonAccionTarea";
 import { AVISO_POR_DEFECTO } from "../../aviso-anticipado/tipos";
 import { AgendaDelDia } from "../AgendaDelDia";
 import { ESTUDIANTE_DEMO, agendaDemo, agendaDemoPendiente } from "../datosDemo";
@@ -83,23 +82,6 @@ describe("Agenda del alumno (06): tarea que pasa sola a Pendiente (SCRUM-266)", 
 
     expect(await screen.findByTestId("bloque-ahora")).toBeTruthy();
     expect(within(screen.getByTestId("mini-e2")).getByText(/tiempo agotado/)).toBeTruthy();
-  });
-
-  it("también si estaba en «¿Has terminado?»", async () => {
-    const { tutor, user } = await abrir(conE2EnCurso());
-    await screen.findByTestId("pantalla-07-pasos");
-    // «Terminar» no hace caso a los toques justo al aparecer (pulsaciones sin querer).
-    await act(() => new Promise((listo) => setTimeout(listo, BLOQUEO_AL_APARECER_MS + 50)));
-    // HU-10: «Terminar tarea» está en el último paso de la 07.
-    for (const n of [2, 3, 4])
-      await user.press(screen.getByRole("button", { name: `Siguiente: paso ${n}` }));
-    await user.press(screen.getByRole("button", { name: "Terminar tarea" }));
-    expect(screen.getByTestId("pantalla-confirmar-fin")).toBeTruthy();
-
-    tutor.modificar("e2", { estado: "pendiente", pendiente_motivo: "tiempo_agotado" });
-
-    expect(await screen.findByTestId("pantalla-tarea-pendiente")).toBeTruthy();
-    expect(screen.queryByTestId("pantalla-confirmar-fin")).toBeNull();
   });
 
   it("si el profesor la deja pendiente con la tarea abierta, la 10b dice por qué", async () => {

@@ -47,13 +47,21 @@ export function useAgendaDia(
   const guardando = useRef(new Map<string, Partial<EntradaAgenda>>());
   // Último envío pendiente de cada tarea: el siguiente cambio de esa tarea espera a que acabe.
   const colas = useRef(new Map<string, Promise<void>>());
+  // Número de cada carga, la última que se ha mostrado y la primera que vale (las de antes eran de
+  // otro alumno o de otro día).
   const peticion = useRef(0);
+  const mostrada = useRef(0);
+  const primeraValida = useRef(1);
 
   const recargar = useCallback(async () => {
     const n = ++peticion.current;
     try {
       const datos = await repo.obtenerSecuenciaDia(estudianteId, fecha);
-      if (n !== peticion.current) return; // llegó otra respuesta más nueva
+      // Al abrir se carga dos veces (al montar y al conectarse Realtime): la primera respuesta se
+      // enseña en cuanto llega, sin esperar a la segunda. Solo se descarta una respuesta más vieja
+      // que la que ya se ve.
+      if (n < primeraValida.current || n <= mostrada.current) return;
+      mostrada.current = n;
       setEntradas(
         datos.map((e) => {
           const cambio = guardando.current.get(e.id);
@@ -66,7 +74,8 @@ export function useAgendaDia(
     } catch (e: any) {
       if (n === peticion.current) setError(e?.message ?? "No se ha podido cargar la agenda");
     } finally {
-      if (n === peticion.current) setCargando(false);
+      // También deja de cargar con la primera respuesta, aunque haya otra pedida detrás.
+      if (n === peticion.current || n === mostrada.current) setCargando(false);
     }
   }, [repo, estudianteId, fecha]);
 
@@ -78,6 +87,8 @@ export function useAgendaDia(
   }, [recargar]);
 
   useEffect(() => {
+    // Lo que se pidió antes de este alumno y este día ya no vale
+    primeraValida.current = peticion.current + 1;
     recargar();
     const baja = repo.suscribir(estudianteId, fecha, recargarPronto, () => {
       const ids = new Set<string>();
@@ -129,6 +140,9 @@ export function useAgendaDia(
         // Si mientras tanto llegó otro cambio de esta tarea, su protección y su fila siguen.
         if (guardando.current.get(idEntrada) === esperado) guardando.current.delete(idEntrada);
         if (colas.current.get(idEntrada) === envio) colas.current.delete(idEntrada);
+        // Una carga pedida antes de terminar de guardar puede traer la tarea como estaba: no se
+        // enseña y manda la recarga de ahora.
+        primeraValida.current = peticion.current + 1;
         recargarPronto();
       }
       return true;

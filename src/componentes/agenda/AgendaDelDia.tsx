@@ -12,14 +12,15 @@
 // - Basta un toque en «Empezar» y «Terminar»; «Atrás» los deshace por si el alumno se equivoca:
 //   en la tarea en curso vuelve a la agenda sin empezar y en la felicitación, a la tarea sin terminar.
 // - Las familias (soloMirar) ven la agenda pero no empiezan ni terminan tareas.
-// T-08.4 (SCRUM-262): «Terminar» pregunta «¿Has terminado?» (pantalla 08). «No, sigo» y «Atrás»
-// vuelven siempre al último paso de la tarea, con el formato que tenía.
+// T-08.4 (SCRUM-262) preguntaba «¿Has terminado?» (pantalla 08) al pulsar «Terminar». Tras la reunión
+// con un tutor del centro (03/12/2026) ya no se pregunta, porque confundía más: «Terminar» pasa
+// directamente a la felicitación y su «Atrás» vuelve al último paso, con el formato que tenía.
 // T-08.5 (SCRUM-263): al abrir una tarea hecha sale la pantalla 10, sin descripción ni valoración.
 // T-08.6 (SCRUM-264): una tarea a medias abre la pantalla 10b («Retomar tarea»). El aviso de 5 minutos
 // es la pantalla 08b para el alumno: espera a «Vale» y le devuelve justo donde estaba. Nunca corta la
-// felicitación ni «¿Has terminado?»; a los adultos solo les sale la franja de arriba.
+// felicitación; a los adultos solo les sale la franja de arriba.
 // HU-10 (SCRUM-95): una tarea con pasos se hace paso a paso (07-07d) al pulsar «Empezar»; su último
-// paso lleva a «¿Has terminado?» (08) y «No, sigo» vuelve a ese paso. «Mostrar pasos» en «Ahora»
+// paso lleva a la felicitación y su «Atrás» vuelve a ese paso. «Mostrar pasos» en «Ahora»
 // abre todos los pasos a la vez (07f), desde donde también se puede empezar.
 // T-AUTO.2 (SCRUM-266): si se acaba el tiempo con la tarea en curso abierta, sale su 10b («Se acabó
 // el tiempo») en lugar de volver de golpe a la agenda con otra tarea en «Ahora».
@@ -36,7 +37,6 @@ import { PantallaTareaPendiente } from "./PantallaTareaPendiente";
 import { esPendienteRetomar, horaCorta, necesitaEmpezar } from "./logica";
 import { Pantalla } from "../../pantalla/Pantalla";
 import { Texto, useApariencia } from "../../ui";
-import { PantallaConfirmarFin } from "../ejecucion-tarea/PantallaConfirmarFin";
 import { PantallaPasos07, type VistaPasos } from "../pasos/PantallaPasos07";
 import { PantallaTodosPasos07f } from "../pasos/PantallaTodosPasos07f";
 import { RefuerzoPositivo } from "../ejecucion-tarea/RefuerzoPositivo";
@@ -147,8 +147,6 @@ export function AgendaDelDia({
   const [terminada, setTerminada] = useState<{ id: string; titulo: string } | null>(null);
   // Tarea empezada desde esta pantalla (para los adultos, que no entran directos a la tarea).
   const [empezadaAqui, setEmpezadaAqui] = useState<string | null>(null);
-  // Tarea por la que se está preguntando «¿Has terminado?» (pantalla 08).
-  const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
   // Paso y formato de cada tarea, para volver a ellos desde otra pantalla.
   const [vistas, setVistas] = useState<Record<string, VistaTarea>>({});
   // Lo mismo para el detalle abierto, aparte: mirar los pasos no adelanta la tarea al empezarla.
@@ -162,10 +160,6 @@ export function AgendaDelDia({
   const todosPasos = entradas.find((e) => e.id === todosPasosId) ?? null;
   // Cerrar el aviso solo lo quita de la pantalla: la tarea en curso sigue igual.
   const { aviso, cerrar: cerrarAviso } = useAvisoAnticipado(entradas, preferenciasAviso, onAviso);
-
-  // Si la tarea deja de ser la de «Ahora» (la cambia el tutor), ya no se pregunta por ella.
-  const aConfirmar = bloques.ahora?.id === confirmandoId ? bloques.ahora : null;
-  if (confirmandoId && !aConfirmar) setConfirmandoId(null);
 
   // La tarea en curso que se ve sola. Al alumno se le abre directamente; un adulto solo la ve así
   // si la ha empezado él desde esta pantalla.
@@ -204,16 +198,12 @@ export function AgendaDelDia({
     setVistaDetalle(undefined);
   };
 
-  const pedirFin = (idEntrada: string) => {
-    if (bloques.ahora?.id === idEntrada) setConfirmandoId(idEntrada);
-  };
-
-  // El refuerzo sale al momento, igual que la tarea pasa a «Hecho» al momento (actualización
-  // optimista); si no se guarda, la tarea vuelve a «Ahora» y se avisa abajo.
+  // «Terminar» (un solo toque, sin preguntar): el refuerzo sale al momento, igual que la tarea pasa
+  // a «Hecho» al momento (actualización optimista); si no se guarda, la tarea vuelve a «Ahora» y se
+  // avisa abajo. «Atrás» en la felicitación lo deshace.
   const terminar = (idEntrada: string) => {
     if (bloques.ahora?.id !== idEntrada) return;
     setTerminada({ id: idEntrada, titulo: bloques.ahora.tarea.titulo });
-    setConfirmandoId(null);
     cerrarDetalle();
     void confirmarFin(idEntrada);
   };
@@ -259,20 +249,6 @@ export function AgendaDelDia({
           void guardarEmocion(terminada.id, emocion);
           onEmocion?.(terminada.id, emocion);
         }}
-      />
-    );
-  }
-
-  // ---- «¿Has terminado?»: «No, sigo» y «Atrás» vuelven al último paso ----
-  if (aConfirmar) {
-    return (
-      <PantallaConfirmarFin
-        key={`confirmar-${aConfirmar.id}`}
-        tarea={aConfirmar.tarea}
-        onSi={() => terminar(aConfirmar.id)}
-        onNo={() => setConfirmandoId(null)}
-        conSonido={marco.conSonido}
-        derecha={marco.alumno}
       />
     );
   }
@@ -459,7 +435,7 @@ export function AgendaDelDia({
         etiquetaSalir={
           enCurso.pendiente_motivo ? "Atrás: dejarla pendiente" : "Atrás: todavía no he empezado"
         }
-        alTerminar={() => pedirFin(enCurso.id)}
+        alTerminar={() => terminar(enCurso.id)}
         verReloj={verReloj}
         conSonido={marco.conSonido}
         aviso={franjaAviso}
@@ -484,7 +460,7 @@ export function AgendaDelDia({
         etiquetaAtras={
           enCurso.pendiente_motivo ? "Atrás: dejarla pendiente" : "Atrás: todavía no he empezado"
         }
-        onTerminar={() => pedirFin(enCurso.id)}
+        onTerminar={() => terminar(enCurso.id)}
         verReloj={verReloj}
         conSonido={marco.conSonido}
         aviso={franjaAviso}
@@ -523,7 +499,7 @@ export function AgendaDelDia({
               setEmpezadaAqui(id);
               void empezar(id);
             }}
-            onConfirmarFin={pedirFin}
+            onConfirmarFin={terminar}
             maxTareas={tareasVisibles}
             soloMirar={soloMirar}
             verReloj={verReloj}

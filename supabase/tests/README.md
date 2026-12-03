@@ -171,3 +171,16 @@ El alumno entra con 3 dibujos: la app pide a Supabase Auth entrar con el correo 
 - Al aplicarla, crea la cuenta de los alumnos que ya estaban dados de alta sin ella, sin cambiar la contraseña de las cuentas que ya existen.
 
 `asegurar_cuenta_alumno` y la función del disparador escriben en `auth` y se saltan RLS: no las puede llamar la app (ni `anon` ni `authenticated`). `cuenta_alumno_test.sql` comprueba las 9 cosas: la cuenta, la identidad y el perfil del alta; el selector de variante (⭐ + U+FE0F); el cambio de contraseña; que no cambia sin cambiar los dibujos; el rechazo de dibujos que no existen; el paso a acceso visual; las cuentas que ya existían; los permisos, y `contrasena_dibujos`. Para que se pueda cargar en un PostgreSQL normal, `supabase_minimo.sql` tiene las columnas de `auth.users` que rellena y la tabla `auth.identities`. Que la lista de dibujos de la migración coincide con la de la app lo comprueba `src/tipos/__tests__/dibujosCredencialSql.test.ts`.
+
+## Rendimiento y privacidad de la agenda del alumno
+
+Desde que los pasos tienen fotos y vídeos (`recursos_multimedia`), la agenda tardaba unos 2 s por día al entrar como alumno: para cada archivo, la seguridad por filas volvía a mirar el paso, la tarea y todas sus asignaciones. La migración `20261203190000_rendimiento_agenda_alumno.sql` lo arregla sin cambiar lo que ve cada uno:
+
+- **Índices** de `asignaciones` por alumno y fecha y por tarea.
+- **Alumno:** `alumno_ve_tarea` mira de una vez si la tarea es suya, si la tiene asignada o si es el Plan B activo de una de sus asignaciones. `puede_ver_tarea` la usa con el alumno y deja lo de siempre para los adultos. La multimedia pregunta por el paso (`puede_ver_paso` y `puede_editar_paso`) en vez de pasar por la seguridad de `pasos_tarea`.
+- **`secuencia_dia`** comprueba una sola vez quién puede ver la agenda (`puede_ver_agenda`: el propio alumno, su tutor o especialista, su familia, administración y el editor SQL) y devuelve también `plan_b_activado` y `plan_b_tarea_id`, para que la app no tenga que pedirlos aparte.
+- **Privacidad:** antes cualquier alumno podía leer las tareas, asignaciones y ejecuciones de otro. Ahora cada alumno solo lee y guarda lo suyo (y la tarea y los pasos de su Plan B activo). Tutor, familia y administración siguen igual.
+
+`rendimiento_agenda_alumno_test.sql` hace 11 comprobaciones: lo que devuelve `secuencia_dia` (orden, pasos, multimedia, horas reales y Plan B), que tutor, familia de su hijo, administración y el propio alumno ven exactamente lo mismo, que no lo ven otro tutor, otra familia, otro alumno ni la app sin sesión, lo que el alumno lee en cada tabla, que empieza y termina sus tareas pero no las de otro, y los permisos. Sin la migración falla. Como cada alumno solo guarda en sus ejecuciones, el alumno de `emociones_feedback_test.sql` usa ahora su correo técnico, como al entrar con los dibujos.
+
+En la app (`src/servicios/agendaService.ts`), la agenda del día ya no pide aparte las horas reales ni el Plan B si `secuencia_dia` los trae. Con una base sin la migración sigue funcionando como antes.

@@ -1,10 +1,7 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 import { AgendaSemanal06b } from "../AgendaSemanal06b";
 import { agendaDemoSemana } from "../datosDemoSemana";
-import { crearRepositorioMemoria } from "../../agenda/repositorioMemoria";
-import { ESTUDIANTE_DEMO } from "../../agenda/datosDemo";
-import type { EntradaAgenda } from "../../agenda/tipos";
 import { PreferenciasProvider, type PreferenciasApariencia } from "../../../preferencias";
 import { TemaProvider } from "../../../temas";
 
@@ -13,28 +10,18 @@ jest.mock("../../../servicios/sonidos", () => ({ reproducirSonido: jest.fn() }))
 // Jueves 12 de noviembre de 2026, como en el boceto 06b (semana del 9 al 15).
 const HOY = "2026-11-12";
 
-async function abrir(
-  datos: EntradaAgenda[] = agendaDemoSemana(HOY),
-  preferencias: Partial<PreferenciasApariencia> = {},
-) {
-  const { repo, tutor } = crearRepositorioMemoria(datos);
+async function abrir(preferencias: Partial<PreferenciasApariencia> = {}) {
   const alAbrirDia = jest.fn();
   const alVerHoy = jest.fn();
   await render(
     <TemaProvider>
       <PreferenciasProvider preferenciasIniciales={preferencias}>
-        <AgendaSemanal06b
-          repo={repo}
-          estudianteId={ESTUDIANTE_DEMO}
-          hoy={HOY}
-          alAbrirDia={alAbrirDia}
-          alVerHoy={alVerHoy}
-        />
+        <AgendaSemanal06b hoy={HOY} alAbrirDia={alAbrirDia} alVerHoy={alVerHoy} />
       </PreferenciasProvider>
     </TemaProvider>,
   );
   await screen.findByTestId("dias-semana");
-  return { alAbrirDia, alVerHoy, tutor };
+  return { alAbrirDia, alVerHoy };
 }
 
 describe("Pantalla 06b: agenda semanal (SCRUM-124: T-17.1)", () => {
@@ -55,9 +42,9 @@ describe("Pantalla 06b: agenda semanal (SCRUM-124: T-17.1)", () => {
 
     const hoy = screen.getByTestId(`tarjeta-dia-${HOY}`);
     expect(hoy.props.accessibilityState).toMatchObject({ selected: true });
-    expect(hoy.props.accessibilityLabel).toBe("Jueves 12 de noviembre, hoy: 6 tareas");
+    expect(hoy.props.accessibilityLabel).toBe("Jueves 12 de noviembre, hoy");
     expect(screen.getByTestId("tarjeta-dia-2026-11-15").props.accessibilityLabel).toBe(
-      "Domingo 15 de noviembre: 2 tareas",
+      "Domingo 15 de noviembre",
     );
   });
 
@@ -72,23 +59,25 @@ describe("Pantalla 06b: agenda semanal (SCRUM-124: T-17.1)", () => {
     expect(new Set(colores).size).toBe(7);
   });
 
-  it("cada día con tareas lleva el dibujo de la primera; un día sin tareas, no", async () => {
-    const datos = agendaDemoSemana(HOY).filter((e) => e.fecha !== "2026-11-13");
-    await abrir(datos);
-    for (let i = 0; i < 7; i++) {
-      const dibujo = within(screen.getByTestId(`dibujo-dia-${i}`));
-      if (i === 4) {
-        expect(dibujo.queryByLabelText(/^Dibujo de/)).toBeNull();
-        continue;
-      }
-      const primera = datos.find((e) => e.fecha === `2026-11-${String(9 + i).padStart(2, "0")}`);
-      expect(dibujo.getByLabelText(`Dibujo de ${primera?.tarea.titulo}`)).toBeTruthy();
+  it("reunión con el tutor (03/12): cada día lleva solo su nombre, su número y su letra, sin sus tareas", async () => {
+    await abrir();
+    for (const [i, numero] of ["9", "10", "11", "12", "13", "14", "15"].entries()) {
+      const fecha = `2026-11-${numero.padStart(2, "0")}`;
+      expect(screen.getByTestId(`tarjeta-dia-${fecha}`)).toHaveTextContent(numero, {
+        exact: false,
+      });
+      expect(screen.queryByTestId(`dibujo-dia-${i}`)).toBeNull();
     }
+    // Ni el dibujo de las tareas ni cuántas hay (el jueves de la demo tiene 6).
+    expect(screen.queryByLabelText(/^Dibujo de/)).toBeNull();
+    expect(screen.queryByText(/tareas?$/)).toBeNull();
+    expect(screen.queryByText("Sin tareas")).toBeNull();
+    for (const tarea of agendaDemoSemana(HOY))
+      expect(screen.queryByText(tarea.tarea.titulo)).toBeNull();
   });
 
-  it("con «solo texto» no hay dibujos, pero sí las letras", async () => {
-    await abrir(undefined, { canal: "soloTexto" });
-    expect(screen.queryByLabelText(/^Dibujo de/)).toBeNull();
+  it("con «solo texto» se ven igual las letras", async () => {
+    await abrir({ canal: "soloTexto" });
     expect(screen.getByTestId("letra-dia-0")).toHaveTextContent("L");
   });
 
@@ -141,21 +130,5 @@ describe("Pantalla 06b: agenda semanal (SCRUM-124: T-17.1)", () => {
     await fireEvent.press(screen.getByTestId("btn-cerrar-calendario"));
     expect(screen.queryByTestId("calendario-semana")).toBeNull();
     expect(screen.getByTestId("btn-selector-semana")).toHaveTextContent(/Del 9 al 15 de noviembre/);
-  });
-
-  it("un día sin tareas dice «Sin tareas» y se actualiza si el tutor añade una (RF4.7)", async () => {
-    const soloHoy = agendaDemoSemana(HOY).filter((e) => e.fecha !== "2026-11-13");
-    const { tutor } = await abrir(soloHoy);
-    expect(screen.getByTestId("tarjeta-dia-2026-11-13").props.accessibilityLabel).toMatch(
-      /Sin tareas$/,
-    );
-
-    await act(async () => {
-      tutor.crear({ ...soloHoy[0], id: "nueva", fecha: "2026-11-13" });
-      await new Promise((r) => setTimeout(r, 20));
-    });
-    expect(screen.getByTestId("tarjeta-dia-2026-11-13").props.accessibilityLabel).toMatch(
-      /1 tarea$/,
-    );
   });
 });

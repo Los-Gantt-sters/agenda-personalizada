@@ -4,10 +4,12 @@
 -- ==============================================================================
 BEGIN;
 
+-- La cuenta del alumno usa su correo técnico (alu-<id de la ficha>@alumnos.agensible), como al
+-- entrar con los dibujos: desde 20261203190000 cada alumno solo guarda en SUS ejecuciones.
 INSERT INTO auth.users (id, email) VALUES
-    ('00000000-0000-0000-0000-00000000e001', 'emociones.alumno@test.local');
+    ('00000000-0000-0000-0000-00000000e001', 'alu-00000000-0000-0000-0000-00000000e101@alumnos.agensible');
 INSERT INTO public.perfiles (id, email, nombre_completo, rol) VALUES
-    ('00000000-0000-0000-0000-00000000e001', 'emociones.alumno@test.local', 'Alumno', 'estudiante')
+    ('00000000-0000-0000-0000-00000000e001', 'alu-00000000-0000-0000-0000-00000000e101@alumnos.agensible', 'Alumno', 'estudiante')
 ON CONFLICT (id) DO UPDATE SET rol = EXCLUDED.rol;
 INSERT INTO public.centros (id, nombre, codigo)
 VALUES ('00000000-0000-0000-0000-00000000e0c1', 'CEE Purísima', 'PRUEBA-136');

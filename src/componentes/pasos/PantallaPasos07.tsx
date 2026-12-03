@@ -7,8 +7,8 @@
 //   texto del paso actual en Lectura Fácil), Foto (07c), Vídeo (07d) y Audio (suena sin tapar la
 //   imagen). Solo salen los que el profesor permite y se empieza por el de Preferencias.
 // - Los pasos se pasan con «Atrás» y «Siguiente» de la barra de abajo. En el último paso,
-//   «Siguiente» se cambia por el botón verde «Terminar tarea» (→ 08). «Atrás» en el Paso 1 hace lo
-//   que diga quien la usa (en la agenda: «todavía no he empezado»).
+//   «Siguiente» se cambia por el botón verde «Terminar tarea» (→ felicitación). «Atrás» en el
+//   Paso 1 hace lo que diga quien la usa (en la agenda: «todavía no he empezado»).
 // RNF4.1: sin scroll; el contenido se ajusta al hueco.
 import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
@@ -32,7 +32,7 @@ import {
 } from "./formatosPaso";
 import { BotonesFormato, FotoPaso, VideoPaso, useAudioPaso } from "./MultimediaPaso";
 
-/** Por dónde va el alumno: se guarda para volver al mismo paso desde 08 («No, sigo»). */
+/** Por dónde va el alumno: se guarda para volver al mismo paso con «Atrás» desde la felicitación. */
 export interface VistaPasos {
   /** Índice del paso (0 = Paso 1). */
   paso: number;
@@ -58,7 +58,7 @@ export function PantallaPasos07({
   formatosAlumno,
 }: {
   entrada: EntradaAgenda;
-  /** «Terminar tarea» del último paso (→ 08). Sin él, el último paso no tiene botón verde. */
+  /** «Terminar tarea» del último paso (→ felicitación). Sin él, el último paso no tiene botón verde. */
   alTerminar?: () => void;
   /** «Atrás» en el Paso 1. */
   alSalir: () => void;

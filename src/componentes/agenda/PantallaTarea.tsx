@@ -71,8 +71,8 @@ const FORMATOS: {
 ];
 
 /**
- * Por dónde va el alumno dentro de la tarea. AgendaDelDia lo guarda para que, al volver de
- * «¿Has terminado?» (T-08.4), siga en el mismo paso y con el formato que había elegido.
+ * Por dónde va el alumno dentro de la tarea. AgendaDelDia lo guarda para que, al volver con «Atrás»
+ * desde la felicitación, siga en el mismo paso y con el formato que había elegido.
  */
 export interface VistaTarea {
   paso: number;
