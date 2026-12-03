@@ -31,7 +31,7 @@ import { FORMA, Icono, PictogramaInterfaz, Texto, useApariencia, useEstilos } fr
 export interface PantallaEjecucionRestringida07eProps {
   /** Título de la tarea en cabecera (`"Lavarse las manos"` por defecto como en `07e.html`). */
   tituloTarea?: string;
-  /** Nombre del alumno en cabecera (`"Alejandro"` por defecto). */
+  /** Ya no se muestra: el nombre del alumno no sale en sus pantallas (03/12/2026). */
   nombreAlumno?: string;
   /** Lista de pasos de la tarea (5 pasos de «Lavarse las manos» por defecto). */
   pasos?: readonly PasoEjecucionTarea07e[];
@@ -67,7 +67,6 @@ export interface PantallaEjecucionRestringida07eProps {
  */
 export function PantallaEjecucionRestringida07e({
   tituloTarea = "Lavarse las manos",
-  nombreAlumno = "Alejandro",
   pasos = PASOS_LAVARSE_MANOS_07E,
   pasoInicial = 1,
   formatosPermitidos = FORMATOS_RESTRINGIDOS_DEMO_07E,
@@ -142,15 +141,10 @@ export function PantallaEjecucionRestringida07e({
 
   return (
     <SafeAreaView style={estilos.seguro} testID="pantalla-07e-ejecucion-restringida">
-      {/* Barra superior (72px): título de tarea e insignia del alumno */}
+      {/* Barra superior (72px): título de la tarea. Sin el nombre del alumno a la derecha, como en el
+          resto de sus pantallas (03/12/2026). */}
       <View style={estilos.barraSuperior}>
         <Texto style={estilos.tituloCabecera}>{tituloTarea}</Texto>
-        <View style={estilos.chipAlumno} testID="chip-alumno-07e">
-          <View style={estilos.avatarAlumno}>
-            <Icono nombre="persona" tam={20} color={colores.primario} />
-          </View>
-          <Texto style={estilos.nombreAlumno}>{nombreAlumno}</Texto>
-        </View>
       </View>
 
       {/* Cuerpo central: Píldora Paso X de 5 + Tarjeta central + Botones multimedia permitidos */}
@@ -346,31 +340,6 @@ const crearEstilos = (c: Paleta) =>
     },
     tituloCabecera: {
       fontSize: 24,
-      fontWeight: "700",
-      color: c.texto,
-    },
-    chipAlumno: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      height: 46,
-      paddingRight: 14,
-      paddingLeft: 5,
-      borderRadius: 23,
-      borderWidth: 1,
-      borderColor: c.borde,
-      backgroundColor: c.superficie,
-    },
-    avatarAlumno: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: c.superficieDestacada,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    nombreAlumno: {
-      fontSize: 15,
       fontWeight: "700",
       color: c.texto,
     },

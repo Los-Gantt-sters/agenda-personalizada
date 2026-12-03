@@ -8,7 +8,6 @@ import { AYUDAS_POR_DEFECTO, claveBasicaDeAyuda } from "../preferencias/ayudas";
 import { usePreferenciasOpcional } from "../preferencias/PreferenciasProvider";
 import { enviarAvisoAyudaSupabase } from "../servicios/alertasSosService";
 import { useSesionOpcional } from "../sesion/SesionProvider";
-import { ChipAlumno } from "../ui/ChipAlumno";
 import { BotonNecesidades } from "./BotonNecesidades";
 import { PantallaNecesidades } from "./PantallaNecesidades";
 import {
@@ -174,7 +173,7 @@ export const ProveedorNecesidades: React.FC<ProveedorNecesidadesProps> = ({
           nombreTutora={nombreTutora}
           variante={varianteBoton}
           canal={canalVisual}
-          derecha={nombreAlumno ? <ChipAlumno nombre={nombreAlumno} /> : undefined}
+          // Sin el nombre del alumno arriba a la derecha, como en el resto de sus pantallas (03/12/2026)
         />
       </View>
     </NecesidadesContext.Provider>

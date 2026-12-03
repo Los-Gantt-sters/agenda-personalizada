@@ -126,6 +126,9 @@ describe("Pantallas 26d y 07e (HU-23 · SCRUM-143 · Permisos simplificados y ej
 
   it("filtra dinámicamente en 07e los formatos multimedia mostrando solo Pictograma y Audio según el boceto 07e.html", async () => {
     await render(<PantallaEjecucionRestringida07e />);
+    // Sin el nombre del alumno en la cabecera (03/12/2026)
+    expect(screen.queryByTestId("chip-alumno-07e")).toBeNull();
+    expect(screen.queryByText("Alejandro")).toBeNull();
 
     expect(screen.getByText("Lavarse las manos")).toBeTruthy();
     expect(screen.getByText("Paso 1 de 5")).toBeTruthy();
