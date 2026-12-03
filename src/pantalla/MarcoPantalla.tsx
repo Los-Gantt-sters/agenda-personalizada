@@ -2,14 +2,16 @@
 // - Cabecera arriba con el nombre de la pantalla: el alumno sabe siempre dónde está.
 // - Barra abajo, siempre igual y en el mismo sitio: un hueco a la izquierda, «Atrás» y «Adelante» en
 //   el centro y un hueco a la derecha. Pantalla pone «Ayuda» y «Accesibilidad» en los huecos.
-// - En medio, el contenido: cabe en una sola pantalla, sin scroll.
+// - En medio, el contenido: para el alumno cabe en una sola pantalla, sin scroll. En las pantallas
+//   de los adultos (tutor, familia, administración...) se puede desplazar si no cabe.
 // Las pantallas de Ayuda y de Accesibilidad también usan este marco, con `encima`: tapan la pantalla
 // de debajo sin quitarla (no hay ventanas emergentes, pero lo de debajo no se pierde ni se recarga).
 import type { ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { usePreferenciasOpcional } from "../preferencias/PreferenciasProvider";
+import { useSesionOpcional } from "../sesion/SesionProvider";
 import { reproducirSonido } from "../servicios/sonidos";
 import type { Paleta } from "../temas";
 import { Icono, type NombreIcono } from "../ui/Icono";
@@ -48,6 +50,11 @@ export interface MarcoPantallaProps {
   centroExtra?: ReactNode;
   /** Se pinta encima de la pantalla actual, tapándola entera (pantallas de Ayuda y Accesibilidad). */
   encima?: boolean;
+  /**
+   * Si el contenido se puede desplazar cuando no cabe. Sin indicar: sí con la sesión de un adulto
+   * (tutor, familia, administración, cocina, especialista) y no con la del alumno ni sin sesión.
+   */
+  desplazable?: boolean;
   children: ReactNode;
   testID?: string;
   idTitulo?: string;
@@ -70,6 +77,7 @@ export function MarcoPantalla({
   barraDerecha,
   centroExtra,
   encima = false,
+  desplazable,
   children,
   testID,
   idTitulo = "titulo-pantalla",
@@ -78,6 +86,9 @@ export function MarcoPantalla({
 }: MarcoPantallaProps) {
   const e = useEstilos(crearEstilos);
   const canal = usePreferenciasOpcional()?.preferencias.canal ?? "ambos";
+  // La regla de «una sola pantalla, sin scroll» es para el alumno; a los adultos no les limita
+  const rol = useSesionOpcional()?.sesion?.user.role;
+  const conScroll = desplazable ?? (rol !== undefined && rol !== "estudiante");
 
   const conToque = (accion: () => void) => () => {
     if (conSonido) reproducirSonido("toque");
@@ -104,7 +115,17 @@ export function MarcoPantalla({
         </View>
       </SafeAreaView>
 
-      <View style={e.contenido}>{children}</View>
+      {conScroll ? (
+        <ScrollView
+          style={e.contenidoDesplazable}
+          contentContainerStyle={e.contenidoDesplazableDentro}
+          testID="contenido-desplazable"
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={e.contenido}>{children}</View>
+      )}
 
       <SafeAreaView edges={["bottom"]} style={e.barra}>
         <View style={e.filaBarra} accessibilityRole="toolbar">
@@ -250,6 +271,9 @@ const crearEstilos = (c: Paleta) =>
     titulo: { flex: 1, fontSize: 26, fontWeight: "700", color: c.texto },
     derecha: { flexShrink: 0, alignItems: "flex-end" },
     contenido: { flex: 1, overflow: "hidden" },
+    contenidoDesplazable: { flex: 1 },
+    // Ocupa al menos el alto disponible (lo de dentro se reparte igual que sin scroll) y crece si no cabe
+    contenidoDesplazableDentro: { flexGrow: 1 },
     barra: {
       backgroundColor: c.superficie,
       borderTopWidth: 2,
