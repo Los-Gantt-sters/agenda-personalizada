@@ -4,8 +4,8 @@
 //   noviembre ▾») para cambiar de semana; a la derecha, un único botón «Ver hoy» (→ 06), en vez de
 //   pestañas Hoy | Semana.
 // - La semana entera, de lunes a domingo (también sábado y domingo): una tarjeta por día con su
-//   nombre, el número, su letra en grande (L, M, X, J, V, S, D; cada una de un color) y cuántas
-//   tareas tiene. La de hoy va marcada
+//   nombre, el número, su letra en grande (L, M, X, J, V, S, D; cada una de un color), el dibujo de
+//   su primera tarea (salvo con «solo texto») y cuántas tareas tiene. La de hoy va marcada
 //   («Jueves · Hoy») y es la elegida al entrar.
 // - «Toca un día de la semana para abrir la agenda»: tocar una tarjeta abre la agenda de ese día (06).
 // - Abajo, «Atrás» apagado (el alumno no sale de su agenda por error) y «Adelante» → 06.
@@ -19,6 +19,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { PictogramaTarea } from "../agenda/PictogramaTarea";
 import type { RepositorioAgenda } from "../agenda/tipos";
 import { hoyISO } from "../agenda/useAgendaDia";
 import { Pantalla } from "../../pantalla/Pantalla";
@@ -38,6 +39,9 @@ const COLORES_DIA = [
   "#0F766E",
   "#BE185D",
 ] as const;
+
+/** Alto de la tarjeta que ocupan el nombre, el número, «N tareas» y los huecos. */
+const ALTO_TEXTOS = 175;
 
 export function AgendaSemanal06b({
   repo,
@@ -67,7 +71,7 @@ export function AgendaSemanal06b({
   /** Oculta «Preferencias» en la barra inferior (adultos). */
   sinAccesibilidad?: boolean;
 }) {
-  const { colores } = useApariencia();
+  const { colores, canal } = useApariencia();
   const e = useEstilos(crearEstilos);
   const ventana = useWindowDimensions();
   const [lunes, setLunes] = useState(() => lunesDe(hoy));
@@ -81,7 +85,13 @@ export function AgendaSemanal06b({
   const anchoTarjeta = Math.max(84, Math.min(190, (anchoUtil - 8 * 6) / 7));
   // El alto que sobra quitando la instrucción y los márgenes.
   const altoTarjeta = Math.max(260, Math.min(420, (area?.height ?? ventana.height - 170) - 130));
-  const tamLetra = Math.min(140, anchoTarjeta - 20, altoTarjeta * 0.4);
+  const conDibujo = canal !== "soloTexto";
+  // Con dibujo, la letra y el dibujo se reparten el alto que dejan los textos.
+  const tamLetra = Math.min(
+    140,
+    anchoTarjeta - 20,
+    conDibujo ? (altoTarjeta - ALTO_TEXTOS) / 2 : altoTarjeta * 0.4,
+  );
 
   return (
     <Pantalla
@@ -138,6 +148,7 @@ export function AgendaSemanal06b({
               const esHoy = d.fecha === hoy;
               const esElegido = d.fecha === elegido;
               const nombre = `${NOMBRES_DIA[i]}${esHoy ? " · Hoy" : ""}`;
+              const primera = d.entradas[0];
               return (
                 <Pressable
                   key={d.fecha}
@@ -188,6 +199,18 @@ export function AgendaSemanal06b({
                       {INICIALES_DIA[i]}
                     </Texto>
                   </View>
+                  {conDibujo ? (
+                    // Sin tareas queda el hueco, para que las letras sigan alineadas.
+                    <View style={{ width: tamLetra, height: tamLetra }} testID={`dibujo-dia-${i}`}>
+                      {primera ? (
+                        <PictogramaTarea
+                          key={primera.tarea.id}
+                          tarea={primera.tarea}
+                          tam={tamLetra}
+                        />
+                      ) : null}
+                    </View>
+                  ) : null}
                   <View style={[e.pildora, esHoy && e.pildoraHoy]}>
                     <Texto style={[e.textoPildora, esHoy && e.textoPildoraHoy]} numberOfLines={1}>
                       {textoTareas(d.entradas.length)}
