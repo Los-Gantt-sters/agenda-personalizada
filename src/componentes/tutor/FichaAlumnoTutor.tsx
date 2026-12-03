@@ -13,9 +13,10 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
+import { CuadriculaAccesos, type AccesoPanel } from "../../pantalla/PanelAdulto";
 import type { Paleta } from "../../temas";
 import type { Estudiante } from "../../tipos/estudiante";
-import { FORMA, Icono, Texto, useApariencia, useEstilos, type NombreIcono } from "../../ui";
+import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
 import { obtenerAlumnoTutor, obtenerAulaTutor, type AulaTutor } from "./datosAulasTutor";
 
 export type DestinoFichaTutor = "39" | "43" | "16" | "26d";
@@ -39,15 +40,6 @@ export interface FichaAlumnoTutorProps {
   alAdelante?: (() => void) | null;
   /** Acción para cerrar sesión. */
   alCerrarSesion?: () => void;
-}
-
-interface TarjetaAccionFicha {
-  destino: DestinoFichaTutor;
-  icono: NombreIcono;
-  titulo: string;
-  descripcion: string;
-  destacada?: boolean;
-  insignia?: string;
 }
 
 /**
@@ -75,37 +67,42 @@ export function FichaAlumnoTutor({
     [aula, datosAlumno.claseId],
   );
 
-  const tarjetas: TarjetaAccionFicha[] = useMemo(
-    () => [
-      {
-        destino: "39",
-        icono: "calendario",
-        titulo: "Agenda y tareas",
-        descripcion: `Agenda diaria y semanal de ${datosAlumno.nombre} (edición individual).`,
-        destacada: true,
-        insignia: "PRINCIPAL",
-      },
-      {
-        destino: "43",
-        icono: "cronometro",
-        titulo: "Progreso e historial",
-        descripcion: "Completadas, pendientes, emociones y filtro por días/mes.",
-      },
-      {
-        destino: "16",
-        icono: "paleta",
-        titulo: "Preferencias",
-        descripcion: "Colores, tipografía, botones, reloj y hasta 3 ayudas.",
-      },
-      {
-        destino: "26d",
-        icono: "candado",
-        titulo: "Permisos del alumno",
-        descripcion: "Formatos multimedia bajo cada paso y acceso a Preferencias y pantallas.",
-      },
-    ],
-    [datosAlumno.nombre],
-  );
+  const opciones: (Pick<AccesoPanel, "icono" | "titulo" | "descripcion"> & {
+    destino: DestinoFichaTutor;
+  })[] = [
+    {
+      destino: "39",
+      icono: "calendario",
+      titulo: "Agenda y tareas",
+      descripcion: `Agenda diaria y semanal de ${datosAlumno.nombre} (edición individual).`,
+    },
+    {
+      destino: "43",
+      icono: "cronometro",
+      titulo: "Progreso e historial",
+      descripcion: "Completadas, pendientes, emociones y filtro por días/mes.",
+    },
+    {
+      destino: "16",
+      icono: "paleta",
+      titulo: "Preferencias",
+      descripcion: "Colores, tipografía, botones, reloj y hasta 3 ayudas.",
+    },
+    {
+      destino: "26d",
+      icono: "candado",
+      titulo: "Permisos del alumno",
+      descripcion: "Formatos multimedia bajo cada paso y acceso a Preferencias y pantallas.",
+    },
+  ];
+
+  const accesos: AccesoPanel[] = opciones.map(({ destino, ...opcion }) => ({
+    ...opcion,
+    id: destino,
+    testID: `enlace-ficha-${destino}`,
+    etiquetaAccesible: `${opcion.titulo}. ${opcion.descripcion}`,
+    alPulsar: () => alNavegarDestino(destino, datosAlumno.id),
+  }));
 
   const derecha = (
     <View style={estilos.cabeceraDerecha}>
@@ -167,34 +164,8 @@ export function FichaAlumnoTutor({
           </View>
         </View>
 
-        {/* Cuadrícula de 5 accesos: 39, 43, 16, 26d y 47b */}
-        <View style={estilos.cuadricula} testID="cuadricula-acciones-37">
-          {tarjetas.map((item) => (
-            <Pressable
-              key={item.destino}
-              testID={`enlace-ficha-${item.destino}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.titulo}. ${item.descripcion}`}
-              onPress={() => alNavegarDestino(item.destino, datosAlumno.id)}
-              style={({ pressed }) => [
-                estilos.tarjetaAccion,
-                item.destacada && estilos.tarjetaDestacada,
-                pressed && estilos.pulsado,
-              ]}
-            >
-              <View style={estilos.cabeceraTarjeta}>
-                <Icono nombre={item.icono} tam={28} color={colores.primario} />
-                {item.insignia ? (
-                  <View style={estilos.insigniaPrincipal}>
-                    <Texto style={estilos.textoInsigniaPrincipal}>{item.insignia}</Texto>
-                  </View>
-                ) : null}
-              </View>
-              <Texto style={estilos.tituloTarjeta}>{item.titulo}</Texto>
-              <Texto style={estilos.descripcionTarjeta}>{item.descripcion}</Texto>
-            </Pressable>
-          ))}
-        </View>
+        {/* Misma distribución de opciones que el panel del tutor (33) */}
+        <CuadriculaAccesos accesos={accesos} testID="cuadricula-acciones-37" />
       </View>
     </MarcoPantalla>
   );
@@ -239,9 +210,11 @@ const crearEstilos = (c: Paleta) =>
     },
     contenedor: {
       flex: 1,
-      paddingHorizontal: 24,
-      paddingVertical: 16,
-      gap: 16,
+      width: "100%",
+      maxWidth: 980,
+      alignSelf: "center",
+      padding: 20,
+      gap: 14,
       backgroundColor: c.fondo,
     },
     estadoAviso: {
@@ -287,57 +260,6 @@ const crearEstilos = (c: Paleta) =>
     },
     subtituloAlumno: {
       fontSize: 16,
-      color: c.textoSecundario,
-    },
-    cuadricula: {
-      flex: 1,
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 14,
-      alignContent: "stretch",
-    },
-    tarjetaAccion: {
-      width: "31%",
-      flexGrow: 1,
-      minHeight: 155,
-      backgroundColor: c.superficie,
-      borderWidth: FORMA.borde,
-      borderColor: c.borde,
-      borderRadius: FORMA.radio,
-      padding: 18,
-      justifyContent: "center",
-      gap: 8,
-    },
-    tarjetaDestacada: {
-      borderColor: c.primario,
-      borderWidth: FORMA.bordeDestacado,
-      backgroundColor: c.superficieDestacada,
-    },
-    cabeceraTarjeta: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    insigniaPrincipal: {
-      paddingVertical: 4,
-      paddingHorizontal: 10,
-      borderRadius: 999,
-      backgroundColor: c.fondo,
-      borderWidth: 1,
-      borderColor: c.primario,
-    },
-    textoInsigniaPrincipal: {
-      fontSize: 12,
-      fontWeight: "700",
-      color: c.primario,
-    },
-    tituloTarjeta: {
-      fontSize: 20,
-      fontWeight: "700",
-      color: c.texto,
-    },
-    descripcionTarjeta: {
-      fontSize: 15,
       color: c.textoSecundario,
     },
     pulsado: {
