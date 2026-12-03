@@ -33,7 +33,7 @@ import { AgendaTresBloques, type OpcionesAdultoAgenda } from "./AgendaTresBloque
 import { PantallaTarea, type VistaTarea } from "./PantallaTarea";
 import { PantallaTareaHecha } from "./PantallaTareaHecha";
 import { PantallaTareaPendiente } from "./PantallaTareaPendiente";
-import { esPendienteRetomar, necesitaEmpezar } from "./logica";
+import { esPendienteRetomar, horaCorta, necesitaEmpezar } from "./logica";
 import { Pantalla } from "../../pantalla/Pantalla";
 import { Texto, useApariencia } from "../../ui";
 import { PantallaConfirmarFin } from "../ejecucion-tarea/PantallaConfirmarFin";
@@ -386,6 +386,45 @@ export function AgendaDelDia({
 
   // ---- El detalle de una tarea (al tocar su tarjeta): «Atrás» vuelve a la agenda ----
   if (abierta) {
+    const esFutura = abierta.estado === "pendiente" && abierta.id !== bloques.ahora?.id;
+    if (esFutura && (abierta.tarea.pasos?.length ?? 0) > 0) {
+      return (
+        <PantallaPasos07
+          key={`futura-pasos-${abierta.id}`}
+          entrada={abierta}
+          alSalir={cerrarDetalle}
+          etiquetaSalir="Atrás: volver a la agenda"
+          verReloj={false}
+          conSonido={marco.conSonido}
+          formatosAlumno={formatosPermitidos}
+          aviso={
+            <View
+              testID="aviso-futura-bloqueada"
+              style={{
+                paddingVertical: 10,
+                paddingHorizontal: 16,
+                backgroundColor: colores.resalteSuave,
+                borderBottomWidth: 2,
+                borderBottomColor: colores.aviso,
+                alignItems: "center",
+              }}
+            >
+              <Texto
+                style={{
+                  fontSize: 18,
+                  fontWeight: "700",
+                  color: colores.aviso,
+                  textAlign: "center",
+                }}
+              >
+                {`Todavía no es su hora${abierta.hora_inicio ? ` · Empieza a las ${horaCorta(abierta)}` : ""}`}
+              </Texto>
+            </View>
+          }
+          pie={pieError}
+        />
+      );
+    }
     return (
       <PantallaTarea
         key={`detalle-${abierta.id}`}
@@ -401,6 +440,7 @@ export function AgendaDelDia({
         vistaInicial={vistaDetalle}
         onCambioVista={setVistaDetalle}
         formatosPermitidos={formatosPermitidos}
+        soloLecturaFutura={esFutura}
       />
     );
   }

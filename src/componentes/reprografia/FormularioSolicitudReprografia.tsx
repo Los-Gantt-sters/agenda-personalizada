@@ -327,9 +327,7 @@ export function FormularioSolicitudReprografia({
 
         {/* Columna derecha: Previsualización de los 5 pasos de Pantalla 12 */}
         <View style={estilos.panelPreview} testID="previsualizacion-5-pasos">
-          <Texto style={estilos.tituloPreview}>
-            5 pasos generados para el alumno (Pantalla 12)
-          </Texto>
+          <Texto style={estilos.tituloPreview}>5 pasos generados para el alumno</Texto>
           {pasosPreview.map((paso) => (
             <View
               key={paso.orden}

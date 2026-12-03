@@ -209,8 +209,10 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
   const [abierto, setAbierto] = useState<ApartadoPreferencias16 | null>(null);
   const [borrador, setBorrador] = useState<PreferenciasApariencia | null>(null);
   const [busquedaAyuda26, setBusquedaAyuda26] = useState<string>("");
+  const [avisoGuardado, setAvisoGuardado] = useState<boolean>(false);
 
   const abrirApartado = (clave: ApartadoPreferencias16) => {
+    setAvisoGuardado(false);
     setBorrador({
       ...preferenciasActivas,
       necesidades: [...preferenciasActivas.necesidades],
@@ -239,6 +241,7 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
         if (borrador.vistaAgenda !== preferencias.vistaAgenda)
           void guardarVistaAgendaDeSesion(borrador.vistaAgenda);
       }
+      setAvisoGuardado(true);
     }
     setBorrador(null);
     setAbierto(null);
@@ -259,8 +262,19 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
             <Text accessibilityRole="header" style={e.pregunta}>
               ¿Qué quieres configurar?
             </Text>
-            <Text style={e.notaMenu16}>El botón Preferencias redirige siempre aquí (16)</Text>
+            <Text style={e.notaMenu16}>Elige qué aspecto o ayuda quieres cambiar</Text>
           </View>
+
+          {avisoGuardado ? (
+            <View
+              testID="aviso-preferencias-guardadas"
+              accessibilityLiveRegion="polite"
+              style={e.bannerGuardado}
+            >
+              <Icono nombre="check" color={colores.exito} tam={18} grosor={3} />
+              <Text style={e.textoBannerGuardado}>Preferencias guardadas</Text>
+            </View>
+          ) : null}
 
           <View style={e.rejilla} testID="menu-preferencias">
             {APARTADOS_MENU_16.map((a) => {
@@ -306,6 +320,7 @@ export function PanelPreferencias({ alumnoId, nombreAlumnoProp }: PanelPreferenc
                 // «Volver a lo de siempre» también vuelve a «Hoy» en Supabase (revisión de Jaime).
                 void guardarVistaAgendaDeSesion(PREFERENCIAS_POR_DEFECTO.vistaAgenda);
               }
+              setAvisoGuardado(true);
             }}
             style={({ pressed }) => [e.botonVolverSiempre, pressed && e.pulsado]}
           >
@@ -813,7 +828,7 @@ function TarjetasCategoriasSubpantalla({
           <View style={e.tarjetaCategoria}>
             <View style={e.cabeceraTarjetaCat}>
               <Text style={e.tituloTarjetaCat}>Modo de interacción por pulsador</Text>
-              <Text style={e.subtituloTarjetaCat}>Accesibilidad motora (RNF3.4)</Text>
+              <Text style={e.subtituloTarjetaCat}>Accesibilidad motora</Text>
             </View>
             <View
               style={e.filaOpcionesCat}
@@ -893,6 +908,23 @@ const crearEstilos = (c: Paleta) =>
     },
     pregunta: { fontSize: 22, fontWeight: "700", color: c.texto },
     notaMenu16: { fontSize: 14, color: c.textoSecundario },
+    bannerGuardado: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      alignSelf: "flex-start",
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 2,
+      borderColor: c.exito,
+      backgroundColor: c.superficie,
+    },
+    textoBannerGuardado: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.texto,
+    },
     rejilla: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
     tarjeta: {
       flexBasis: "22%",

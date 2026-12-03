@@ -44,6 +44,8 @@ export interface MarcoPantallaProps {
   barraIzquierda?: ReactNode;
   /** Hueco derecho de la barra (en Pantalla, «Accesibilidad»). */
   barraDerecha?: ReactNode;
+  /** Botón adicional en el centro de la barra inferior, junto a «Atrás» y «Adelante». */
+  centroExtra?: ReactNode;
   /** Se pinta encima de la pantalla actual, tapándola entera (pantallas de Ayuda y Accesibilidad). */
   encima?: boolean;
   children: ReactNode;
@@ -66,6 +68,7 @@ export function MarcoPantalla({
   conSonido = false,
   barraIzquierda,
   barraDerecha,
+  centroExtra,
   encima = false,
   children,
   testID,
@@ -116,6 +119,7 @@ export function MarcoPantalla({
               alPulsar={atras ? conToque(atras) : null}
               testID={idAtras}
             />
+            {centroExtra}
             <BotonBarra
               icono="adelante"
               texto={textoAdelante}
@@ -175,8 +179,8 @@ export function BotonBarra({
       : destacado
         ? colores.textoSobrePrimario
         : colores.primario;
-  // Las flechas se ven siempre: en «Solo texto» quitan el dibujo, pero una flecha no distrae.
-  const verTexto = canal !== "soloPictograma";
+  // Todo pictograma va acompañado de su texto corto visible.
+  const verTexto = true;
   const dibujoFinal = <Icono nombre={icono} color={colorIcono} tam={32} />;
 
   return (

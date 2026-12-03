@@ -18,6 +18,7 @@ import { useTranscurrido } from "../ejecucion-tarea/useTranscurrido";
 import { RelojVisual } from "../reloj-visual/RelojVisual";
 import { textoTiempoRestante } from "../reloj-visual/textoTiempo";
 import { Pantalla } from "../../pantalla/Pantalla";
+import { usePreferenciasOpcional } from "../../preferencias";
 import type { Paleta } from "../../temas";
 import { FORMA, Texto, useApariencia, useEstilos } from "../../ui";
 import { permisosDeVista } from "../agenda/formatosPermitidos";
@@ -75,6 +76,7 @@ export function PantallaPasos07({
   formatosAlumno?: readonly FormatoPaso[] | null;
 }) {
   const { canal, escalaLetra: L } = useApariencia();
+  const preferencias = usePreferenciasOpcional()?.preferencias;
   const e = useEstilos(crearEstilos);
   const ventana = useWindowDimensions();
   const [area, setArea] = useState<{ width: number; height: number } | null>(null);
@@ -92,12 +94,18 @@ export function PantallaPasos07({
     vistaInicial?.formato ?? null,
   );
   const paso = pasos[Math.min(indice, total - 1)];
-  const inicial = formatoInicial(canal, permitidos);
+  const inicial = formatoInicial(canal, permitidos, preferencias?.formatoTarea);
+  const fallbackInicial =
+    paso && pasoTiene(paso, inicial)
+      ? inicial
+      : permitidos.includes("pictograma")
+        ? "pictograma"
+        : (permitidos.find((f) => f !== "audio" && (!paso || pasoTiene(paso, f))) ?? "pictograma");
   // Si el paso nuevo no tiene el formato elegido (p. ej. sin vídeo), se ve el de inicio.
   const formato =
     formatoElegido && permitidos.includes(formatoElegido) && paso && pasoTiene(paso, formatoElegido)
       ? formatoElegido
-      : inicial;
+      : fallbackInicial;
   const audio = useAudioPaso();
 
   // Al cambiar de paso se calla el audio del anterior.

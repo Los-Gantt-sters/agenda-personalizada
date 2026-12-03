@@ -292,6 +292,7 @@ export function FlujoTareasPersonales({
       setBorrador28((prev) => ({
         ...prev,
         pictogramaId: picto.pictogramaId,
+        pictogramaUrl: picto.pictogramaUrl,
         pictogramaNombre: picto.titulo,
       }));
     }
@@ -318,7 +319,7 @@ export function FlujoTareasPersonales({
         titulo: datos.titulo,
         descripcion: datos.descripcion,
         pictogramaId: datos.pictogramaId,
-        pictogramaUrl: urlImagenPictograma(datos.pictogramaId),
+        pictogramaUrl: datos.pictogramaUrl || urlImagenPictograma(datos.pictogramaId),
         pasosCount: datos.pasosCount,
       },
       tareaActivaId,
@@ -399,6 +400,7 @@ export function FlujoTareasPersonales({
         tituloInicial={borrador28.titulo}
         descripcionInicial={borrador28.descripcion}
         pictogramaIdInicial={borrador28.pictogramaId}
+        pictogramaUrlInicial={borrador28.pictogramaUrl}
         pictogramaNombreInicial={borrador28.pictogramaNombre}
         pasosCountInicial={borrador28.pasosCount}
         alAbrirBuscadorPictograma={(datosActuales) => {

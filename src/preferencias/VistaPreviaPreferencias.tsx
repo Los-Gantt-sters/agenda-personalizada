@@ -144,7 +144,9 @@ export function VistaPreviaEnVivo({
   const paletaBorrador = TEMAS[p.tema].paleta;
   const estilosBorrador = estilosApariencia(p);
   const verDibujo = p.canal === "ambos" || p.canal === "soloPictograma";
-  const verTexto = p.canal === "ambos" || p.canal === "soloTexto";
+  // Todo pictograma incluye siempre su título corto; la descripción se oculta en «Solo pictograma».
+  const verTitulo = true;
+  const verDescripcion = p.canal !== "soloPictograma";
   const enMayusculas = p.caja === "mayusculas";
 
   return (
@@ -200,7 +202,7 @@ export function VistaPreviaEnVivo({
                     />
                   </View>
                 )}
-                {verTexto && (
+                {verTitulo && (
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text
                       escalar={false}
@@ -230,18 +232,20 @@ export function VistaPreviaEnVivo({
                     >
                       Lavarse las manos
                     </Text>
-                    <Text
-                      escalar={false}
-                      testID="preview-descripcion-texto"
-                      style={{
-                        color: paletaBorrador.textoSecundario,
-                        fontFamily: estilosBorrador.fuenteNormal,
-                        fontSize: estilosBorrador.texto(15),
-                        textTransform: enMayusculas ? "uppercase" : "none",
-                      }}
-                    >
-                      Usa agua y jabón.
-                    </Text>
+                    {verDescripcion ? (
+                      <Text
+                        escalar={false}
+                        testID="preview-descripcion-texto"
+                        style={{
+                          color: paletaBorrador.textoSecundario,
+                          fontFamily: estilosBorrador.fuenteNormal,
+                          fontSize: estilosBorrador.texto(15),
+                          textTransform: enMayusculas ? "uppercase" : "none",
+                        }}
+                      >
+                        Usa agua y jabón.
+                      </Text>
+                    ) : null}
                   </View>
                 )}
               </View>
@@ -342,7 +346,7 @@ function RelojMuestra25({
       ) : null}
       {avisoPrevio === "si" ? (
         <Text testID="muestra-aviso-5m" style={e.pildoraAviso5m}>
-          🔔 Aviso 5 min antes (08b)
+          🔔 Aviso 5 min antes
         </Text>
       ) : null}
     </View>

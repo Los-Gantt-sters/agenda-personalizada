@@ -249,7 +249,7 @@ export function PantallaPermisosAlumno26d({
           <View style={estilos.cabeceraSeccion}>
             <Texto style={estilos.tituloSeccion}>Acceso a Preferencias y pantallas</Texto>
             <Texto style={estilos.subtituloSeccion}>
-              Configura la pantalla inicial tras login y el acceso a Preferencias (16)
+              Configura la pantalla inicial al entrar y el acceso a Preferencias
             </Texto>
           </View>
 
@@ -258,7 +258,7 @@ export function PantallaPermisosAlumno26d({
               testID="opcion-entrada-login-06b"
               accessibilityRole="radio"
               accessibilityState={{ checked: entradaTrasLogin === "06b" }}
-              accessibilityLabel="Entrada tras login: Semana (06b)"
+              accessibilityLabel="Entrada tras login: Semana completa"
               onPress={() => manejarSeleccionarEntrada("06b")}
               style={[
                 estilos.opcionTarjeta,
@@ -276,7 +276,7 @@ export function PantallaPermisosAlumno26d({
                   entradaTrasLogin === "06b" && estilos.textoOpcionActiva,
                 ]}
               >
-                Entrada tras login: Semana (06b)
+                Entrada tras login: Semana completa
               </Texto>
             </Pressable>
 
@@ -284,7 +284,7 @@ export function PantallaPermisosAlumno26d({
               testID="opcion-entrada-login-06"
               accessibilityRole="radio"
               accessibilityState={{ checked: entradaTrasLogin === "06" }}
-              accessibilityLabel="Entrada tras login: Solo Hoy (06)"
+              accessibilityLabel="Entrada tras login: Solo Hoy"
               onPress={() => manejarSeleccionarEntrada("06")}
               style={[
                 estilos.opcionTarjeta,
@@ -302,7 +302,7 @@ export function PantallaPermisosAlumno26d({
                   entradaTrasLogin === "06" && estilos.textoOpcionActiva,
                 ]}
               >
-                Entrada tras login: Solo Hoy (06)
+                Entrada tras login: Solo Hoy
               </Texto>
             </Pressable>
 
@@ -310,7 +310,7 @@ export function PantallaPermisosAlumno26d({
               testID="opcion-mostrar-preferencias-16"
               accessibilityRole="checkbox"
               accessibilityState={{ checked: mostrarBotonPreferencias16 }}
-              accessibilityLabel="Mostrar botón Preferencias (16)"
+              accessibilityLabel="Mostrar botón Preferencias"
               onPress={manejarAlternarPreferencias16}
               style={[
                 estilos.opcionTarjeta,
@@ -329,7 +329,7 @@ export function PantallaPermisosAlumno26d({
                   mostrarBotonPreferencias16 && estilos.textoOpcionActiva,
                 ]}
               >
-                Mostrar botón Preferencias (16)
+                Mostrar botón Preferencias
               </Texto>
             </Pressable>
           </View>
@@ -352,7 +352,7 @@ export function PantallaPermisosAlumno26d({
               <Pressable
                 testID="boton-vista-previa-07e"
                 accessibilityRole="button"
-                accessibilityLabel="Ver ejecución restringida del alumno (07e)"
+                accessibilityLabel="Ver ejecución restringida del alumno"
                 onPress={() =>
                   alAbrirVistaPrevia07e({
                     formatosPermitidos,
@@ -362,7 +362,7 @@ export function PantallaPermisosAlumno26d({
                 }
                 style={({ pressed }) => [estilos.botonVistaPrevia, pressed && estilos.pulsado]}
               >
-                <Texto style={estilos.textoBotonVistaPrevia}>Ver ejecución restringida (07e)</Texto>
+                <Texto style={estilos.textoBotonVistaPrevia}>Ver ejecución restringida</Texto>
               </Pressable>
             ) : null}
           </View>

@@ -123,11 +123,11 @@ describe("NavegacionTutor con datos de la base (SCRUM-305)", () => {
     await fireEvent.press(screen.getByTestId("enlace-ficha-43"));
     expect(alAbrirDestinoFicha).toHaveBeenCalledWith("43", "al-1", "Lucía");
 
-    // Permisos (26d) y Plan B (47b) no usan las pantallas de ejemplo del flujo: se abren fuera
+    await fireEvent.press(screen.getByTestId("enlace-ficha-16"));
+    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("16", "al-1", "Lucía");
     await fireEvent.press(screen.getByTestId("enlace-ficha-26d"));
     expect(alAbrirDestinoFicha).toHaveBeenCalledWith("26d", "al-1", "Lucía");
-    await fireEvent.press(screen.getByTestId("enlace-ficha-47b"));
-    expect(alAbrirDestinoFicha).toHaveBeenCalledWith("47b", "al-1", "Lucía");
+    expect(screen.queryByTestId("enlace-ficha-47b")).toBeNull();
     expect(screen.getByTestId("pantalla-37-ficha")).toBeTruthy();
   });
 

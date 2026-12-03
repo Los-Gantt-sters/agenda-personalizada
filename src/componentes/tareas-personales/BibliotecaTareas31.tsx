@@ -65,7 +65,6 @@ export function BibliotecaTareas31({
   rol = "tutor",
   nombreUsuario,
   tareas = CATALOGO_BIBLIOTECA_31,
-  filtroInicial = "all",
   tareaSeleccionadaInicialId,
   alCrearNuevaTarea,
   alEditarTarea,
@@ -79,12 +78,11 @@ export function BibliotecaTareas31({
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
 
-  const [filtro, setFiltro] = useState<FiltroBiblioteca31>(filtroInicial);
   const [busqueda, setBusqueda] = useState<string>("");
 
   const tareasVisibles = useMemo(
-    () => filtrarTareasBiblioteca31(tareas, rol, filtro, busqueda),
-    [tareas, rol, filtro, busqueda],
+    () => filtrarTareasBiblioteca31(tareas, rol, "all", busqueda),
+    [tareas, rol, busqueda],
   );
 
   const idPorDefecto =
@@ -150,36 +148,9 @@ export function BibliotecaTareas31({
             />
           </View>
 
-          <Pressable
-            testID="filtro-31-all"
-            accessibilityRole="button"
-            accessibilityState={{ selected: filtro === "all" }}
-            accessibilityLabel="Todas las tareas"
-            onPress={() => setFiltro("all")}
-            style={[estilos.botonFiltro, filtro === "all" && estilos.botonFiltroActivo]}
-          >
-            <Texto style={[estilos.textoFiltro, filtro === "all" && estilos.textoFiltroActivo]}>
-              Todas las tareas
-            </Texto>
-          </Pressable>
-
-          <Pressable
-            testID="filtro-31-mine"
-            accessibilityRole="button"
-            accessibilityState={{ selected: filtro === "mine" }}
-            accessibilityLabel="Creadas por mí"
-            onPress={() => setFiltro("mine")}
-            style={[estilos.botonFiltro, filtro === "mine" && estilos.botonFiltroActivo]}
-          >
-            <Icono
-              nombre="persona"
-              tam={16}
-              color={filtro === "mine" ? colores.primario : colores.texto}
-            />
-            <Texto style={[estilos.textoFiltro, filtro === "mine" && estilos.textoFiltroActivo]}>
-              Creadas por mí
-            </Texto>
-          </Pressable>
+          <View style={estilos.etiquetaTodas} testID="etiqueta-todas-tareas-31">
+            <Texto style={[estilos.textoFiltro, estilos.textoFiltroActivo]}>Todas las tareas</Texto>
+          </View>
 
           <Pressable
             testID="btn-31-crear-nueva-tarea"
@@ -213,23 +184,6 @@ export function BibliotecaTareas31({
                 onPress={() => manejarSeleccion(tarea)}
                 style={[estilos.tarjetaTarea, activa && estilos.tarjetaTareaActiva]}
               >
-                <View
-                  style={[
-                    estilos.pildoraOrigen,
-                    tarea.mine ? estilos.pildoraMia : estilos.pildoraGeneral,
-                  ]}
-                  testID={`pildora-origen-31-${tarea.id}`}
-                >
-                  <Texto
-                    style={[
-                      estilos.textoPildoraOrigen,
-                      tarea.mine ? estilos.textoPildoraMia : estilos.textoPildoraGeneral,
-                    ]}
-                  >
-                    {tarea.mine ? "Creada por mí" : "General"}
-                  </Texto>
-                </View>
-
                 <Image
                   source={{ uri: tarea.pictogramaUrl }}
                   style={estilos.imagenPictograma}
@@ -347,21 +301,16 @@ const crearEstilos = (c: Paleta) =>
       color: c.texto,
       paddingVertical: 6,
     },
-    botonFiltro: {
+    etiquetaTodas: {
       minHeight: 44,
       flexDirection: "row",
       alignItems: "center",
-      gap: 6,
       paddingHorizontal: 14,
       paddingVertical: 8,
-      backgroundColor: c.superficie,
-      borderWidth: FORMA.borde,
-      borderColor: c.borde,
-      borderRadius: FORMA.radioPequeno,
-    },
-    botonFiltroActivo: {
       backgroundColor: c.superficieDestacada,
+      borderWidth: FORMA.borde,
       borderColor: c.primario,
+      borderRadius: FORMA.radioPequeno,
     },
     textoFiltro: {
       fontSize: 15,
@@ -400,41 +349,15 @@ const crearEstilos = (c: Paleta) =>
       alignItems: "center",
       gap: 12,
       padding: 12,
-      paddingTop: 22,
       backgroundColor: c.superficie,
       borderWidth: FORMA.borde,
       borderColor: c.borde,
       borderRadius: FORMA.radio,
-      position: "relative",
     },
     tarjetaTareaActiva: {
       backgroundColor: c.superficieDestacada,
       borderWidth: FORMA.bordeDestacado,
       borderColor: c.primario,
-    },
-    pildoraOrigen: {
-      position: "absolute",
-      top: 6,
-      right: 10,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 999,
-    },
-    pildoraMia: {
-      backgroundColor: c.superficieDestacada,
-    },
-    pildoraGeneral: {
-      backgroundColor: c.fondo,
-    },
-    textoPildoraOrigen: {
-      fontSize: 12,
-      fontWeight: "700",
-    },
-    textoPildoraMia: {
-      color: c.primario,
-    },
-    textoPildoraGeneral: {
-      color: c.textoSecundario,
     },
     imagenPictograma: {
       width: 64,

@@ -64,7 +64,7 @@ describe("PanelAdministracion - pantalla 48", () => {
     await render(<PanelAdministracion />);
 
     expect(await screen.findByText("Alejandro Pérez")).toBeTruthy();
-    expect(screen.getByText("1. Aulas y Clases (01)")).toBeTruthy();
+    expect(screen.getByText("1. Aulas y Clases")).toBeTruthy();
     expect(screen.getByText("2. Menús y Alergias")).toBeTruthy();
     expect(screen.getByText("3. Nuevo Usuario / Perfil")).toBeTruthy();
     expect(screen.getByText("Clase Triángulo · Tutor: Carmen Ruiz · Familia García")).toBeTruthy();

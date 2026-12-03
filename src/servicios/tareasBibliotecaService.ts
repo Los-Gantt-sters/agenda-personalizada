@@ -136,7 +136,6 @@ function tareaBdABiblioteca(
     .map(pasoBdAEditor);
   const pictogramaId = fila.pictograma_id ?? 2443;
   const mine = !esUuidValido(usuarioId) || fila.creado_por === usuarioId || fila.alumno_id === null;
-  const etiquetaOrigen = mine ? "Creada por mí" : "Compartida";
   const pasosCount = pasosOrdenados.length;
   return {
     id: fila.id,
@@ -147,7 +146,7 @@ function tareaBdABiblioteca(
     pictogramaId,
     pictogramaUrl: urlPictogramaSegura(pictogramaId, fila.pictograma_url),
     pasosCount,
-    subtitulo: `${etiquetaOrigen} · ${pasosCount} ${pasosCount === 1 ? "paso" : "pasos"}`,
+    subtitulo: `${pasosCount} ${pasosCount === 1 ? "paso" : "pasos"}`,
     pasos: pasosOrdenados.length > 0 ? pasosOrdenados : undefined,
   };
 }
@@ -306,7 +305,7 @@ export async function guardarTareaEnBiblioteca({
         pictogramaId,
         pictogramaUrl,
         pasosCount,
-        subtitulo: `Creada por mí · ${pasosCount} ${pasosCount === 1 ? "paso" : "pasos"}`,
+        subtitulo: `${pasosCount} ${pasosCount === 1 ? "paso" : "pasos"}`,
         pasos: pasosEditor,
       },
     };

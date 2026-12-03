@@ -29,6 +29,7 @@ export interface DatosGeneralesTarea28 {
   titulo: string;
   descripcion: string;
   pictogramaId: number;
+  pictogramaUrl?: string;
   pictogramaNombre: string;
   pasosCount: number;
 }
@@ -49,6 +50,8 @@ export interface EditorTarea28Props {
   descripcionInicial?: string;
   /** ID de pictograma ARASAAC inicial. */
   pictogramaIdInicial?: number;
+  /** URL del pictograma actual (ARASAAC o Mi biblioteca). */
+  pictogramaUrlInicial?: string;
   /** Nombre descriptivo del pictograma principal actual. */
   pictogramaNombreInicial?: string;
   /** Número de pasos inicial (1..5, por defecto 5). */
@@ -86,6 +89,7 @@ export function EditorTarea28({
   tituloInicial,
   descripcionInicial = "Tarea de higiene antes del recreo y del comedor con pictogramas y audio.",
   pictogramaIdInicial = 2443,
+  pictogramaUrlInicial,
   pictogramaNombreInicial = "Lavarse las manos",
   pasosCountInicial = 5,
   pasosPreview = PASOS_EDITOR_28_DEMO,
@@ -112,6 +116,7 @@ export function EditorTarea28({
     titulo,
     descripcion,
     pictogramaId: pictogramaIdInicial,
+    pictogramaUrl: pictogramaUrlInicial,
     pictogramaNombre: pictogramaNombreInicial,
     pasosCount,
   };
@@ -200,7 +205,7 @@ export function EditorTarea28({
               <Texto style={estilos.etiquetaCampo}>2. Pictograma principal de la tarea</Texto>
               <View style={estilos.filaPictograma}>
                 <Image
-                  source={{ uri: urlImagenPictograma(pictogramaIdInicial) }}
+                  source={{ uri: pictogramaUrlInicial || urlImagenPictograma(pictogramaIdInicial) }}
                   style={estilos.imagenPictogramaPrincipal}
                   accessibilityIgnoresInvertColors
                 />

@@ -87,10 +87,16 @@ describe("planBService (SCRUM-138)", () => {
     expect(filas.map((f) => f.titulo)).toEqual(["Cuento", "Recreo"]);
   });
 
-  it("la biblioteca de la clase es solo el catálogo común; la de un alumno añade las suyas", async () => {
+  it("permite elegir cualquier tarea normal activa como Plan B (comunes, hogar y de alumnos)", async () => {
     conDatos([]);
     const clase = await cargarPlanB(["ale", "luc"], "2026-11-26");
-    expect(clase.biblioteca.map((t) => t.id)).toEqual(["recreo", "juegos", "cuento"]);
+    expect(clase.biblioteca.map((t) => t.id)).toEqual([
+      "recreo",
+      "juegos",
+      "cuento",
+      "casa",
+      "de-luc",
+    ]);
     const uno = await cargarPlanB(["luc"], "2026-11-26");
     expect(uno.biblioteca.map((t) => t.id)).toContain("de-luc");
   });

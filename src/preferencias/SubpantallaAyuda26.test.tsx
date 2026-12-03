@@ -206,15 +206,30 @@ describe("Subpantalla 26 con buscador real (MOD HU-18, SCRUM-269)", () => {
     expect(una.actualizarBorrador).not.toHaveBeenCalled();
   });
 
-  it("los huecos de la derecha enseñan las ayudas elegidas, también las de fuera del catálogo", async () => {
+  it("enseña «Así se ve» arriba sin el botón azul de guardar y actualiza los 3 seleccionados", async () => {
+    const [bano, agua, descanso] = AYUDAS_POR_DEFECTO;
     const libre: AyudaElegida = {
       id: "propio:p1",
       texto: "Patio del cole",
       imagenUrl: "https://y/p1.png",
       origen: "biblioteca",
     };
-    await montar({ ayudas: [libre] });
+    const { actualizarBorrador } = await montar({ ayudas: [bano, agua, descanso] });
+    expect(screen.getByText("Así se ve")).toBeTruthy();
+    expect(screen.queryByTestId("btn-guardar-tres-ayudas-26")).toBeNull();
+    expect(screen.getByTestId(`muestra-ayuda-${bano.id}`)).toHaveTextContent(/baño/i);
+
+    // Permite quitar una ayuda pulsando su tarjeta dentro de «Así se ve»
+    await fireEvent.press(screen.getByTestId(`muestra-ayuda-${descanso.id}`));
+    expect(actualizarBorrador).toHaveBeenCalledWith({
+      ayudas: [bano, agua],
+      necesidades: ["bano", "agua"],
+    });
+
+    // Con la nueva ayuda elegida se muestra en «Así se ve»
+    const soloUna = await montar({ ayudas: [libre] });
     expect(screen.getByTestId("muestra-ayuda-propio:p1")).toHaveTextContent(/Patio del cole/);
     expect(screen.getByTestId("hueco-vacio-26-1")).toBeTruthy();
+    await soloUna.unmount();
   });
 });

@@ -54,7 +54,8 @@ export const BotonNecesidades: React.FC<BotonNecesidadesProps> = ({
   const colorTexto = variante === "alto-contraste" ? colorSobre(colorFondo) : "#FFFFFF";
 
   const verDibujo = canal !== "soloTexto";
-  const verTexto = canal !== "soloPictograma";
+  // Todo pictograma va acompañado de su etiqueta corta visible (también en «Solo pictograma»).
+  const verTexto = true;
   const ladoDibujo = verTexto
     ? Math.round(dimension * (enBarra ? 0.56 : 0.5))
     : Math.round(dimension * 0.72);

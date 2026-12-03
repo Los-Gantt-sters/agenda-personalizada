@@ -24,6 +24,7 @@ import { FichaAlumnoTutor } from "../../src/componentes/tutor/FichaAlumnoTutor";
 import { NavegacionTutor } from "../../src/componentes/tutor/NavegacionTutor";
 import { inicialesDe } from "../../src/pantalla";
 import {
+  conectarAlertasSosSupabase,
   contarAlertasSosSinLeer,
   marcarAlertaSosAtendida,
   obtenerAlertasSosActivas,
@@ -45,6 +46,14 @@ export default function PanelTutorScreen() {
 
   // La tarjeta «Alertas SOS» y la 47 se actualizan cuando llega o se atiende un aviso
   useEffect(() => suscribirAlertasSosPush(setAlertas), []);
+
+  // Conexión en tiempo real con `public.avisos_peticiones` para tutores con sesión real
+  const conBaseTutor = !cargando && usaBaseDatosTutor() && Boolean(sesion?.user?.id);
+  const tutorIdSesion = sesion?.user?.id ?? "";
+  useEffect(() => {
+    if (!conBaseTutor || !tutorIdSesion) return;
+    return conectarAlertasSosSupabase(tutorIdSesion);
+  }, [conBaseTutor, tutorIdSesion]);
 
   // Se quita «?alumno=» de la dirección para que, si se recarga más tarde, se vuelva al panel.
   // Con la navegación de esta pantalla: `router.setParams` da error si aún no está montada.

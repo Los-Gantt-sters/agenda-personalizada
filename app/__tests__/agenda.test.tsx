@@ -104,9 +104,11 @@ describe("Pantalla agenda del día (SCRUM-69 y SCRUM-70)", () => {
     await user.press(await screen.findByTestId("mini-e3"));
     expect(screen.getByTestId("titulo-pantalla")).toHaveTextContent("Desayuno");
     expect(screen.getByText("Tomamos el desayuno en clase.")).toBeTruthy();
+    expect(screen.getByTestId("aviso-no-es-hora")).toBeTruthy();
     expect(JSON.stringify(screen.toJSON())).not.toContain("RCTModalHostView");
-    // El detalle no tiene «Terminar»: solo se termina la tarea de «Ahora».
+    // El detalle no tiene «Terminar» ni «Empezar»: no se puede empezar hasta su hora.
     expect(screen.queryByRole("button", { name: "Terminar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Empezar" })).toBeNull();
 
     await user.press(screen.getByTestId("btn-barra-atras"));
     expect(await screen.findByTestId("bloque-ahora")).toBeTruthy();
@@ -612,7 +614,9 @@ describe("Pantalla de la tarea (mejoras de la profesora: formato y reloj)", () =
     expect(screen.getByTestId("formato-soloPictograma").props.accessibilityState).toMatchObject({
       checked: true,
     });
-    expect(screen.queryByTestId("tarea-titulo-grande")).toBeNull();
+    // Todo pictograma incluye siempre su título corto (sin descripción larga).
+    expect(screen.getByTestId("tarea-titulo-grande")).toHaveTextContent("Lavarse las manos");
+    expect(screen.queryByTestId("tarea-descripcion")).toBeNull();
 
     await user.press(screen.getByTestId("formato-soloTexto"));
     expect(screen.getByTestId("tarea-titulo-grande")).toHaveTextContent("Lavarse las manos");

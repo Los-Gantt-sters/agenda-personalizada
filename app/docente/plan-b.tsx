@@ -11,8 +11,10 @@ import React, { useEffect, useState } from "react";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 
 import { hoyISO } from "../../src/componentes/agenda/useAgendaDia";
+import { idFormaAula } from "../../src/componentes/administracion/formasAula";
 import { ElegirAlumno26d, type AlumnoElegible26d } from "../../src/componentes/permisos-alumno";
 import { ElegirPlanB, PantallaPlanB } from "../../src/componentes/plan-b";
+import { supabase, supabaseConfigurado } from "../../src/lib/supabaseClient";
 import { MarcoPantalla } from "../../src/pantalla/MarcoPantalla";
 import { obtenerAlumnos } from "../../src/servicios/alumnosService";
 import { repositorioPlanBSupabase } from "../../src/servicios/planBService";
@@ -41,25 +43,56 @@ export default function DocentePlanBScreen() {
 
   useEffect(() => {
     let activo = true;
-    obtenerAlumnos()
-      .then((res) => {
+    const cargar = async () => {
+      try {
+        const res = await obtenerAlumnos();
         if (!activo) return;
         if (!res.success || !res.data) {
           setError(ERROR_CARGA);
           return;
         }
+        const aulasMap = new Map<
+          string,
+          { nombre: string; forma: string; iconoUrl: string | null }
+        >();
+        if (supabaseConfigurado) {
+          const { data: aulasData } = await supabase
+            .from("aulas")
+            .select("id, nombre, icono_forma, icono_url");
+          for (const aula of (aulasData ?? []) as {
+            id: string;
+            nombre: string | null;
+            icono_forma: string | null;
+            icono_url: string | null;
+          }[]) {
+            aulasMap.set(aula.id, {
+              nombre: aula.nombre ?? "",
+              forma: idFormaAula(aula.icono_forma),
+              iconoUrl: aula.icono_url ?? null,
+            });
+          }
+        }
+        if (!activo) return;
         setAlumnos(
-          res.data.map((a) => ({
-            id: a.id,
-            nombre: a.nombre,
-            apellidos: a.apellidos,
-            color: a.colorIdentificativo,
-          })),
+          res.data.map((a) => {
+            const aula = aulasMap.get(a.aulaId);
+            return {
+              id: a.id,
+              nombre: a.nombre,
+              apellidos: a.apellidos,
+              color: a.colorIdentificativo,
+              aulaNombre: aula?.nombre ?? null,
+              aulaForma: aula?.forma ?? null,
+              aulaIconoUrl: aula?.iconoUrl ?? null,
+              iconoPersonal: a.iconoPersonal ?? null,
+            };
+          }),
         );
-      })
-      .catch(() => {
+      } catch {
         if (activo) setError(ERROR_CARGA);
-      });
+      }
+    };
+    void cargar();
     return () => {
       activo = false;
     };

@@ -112,7 +112,7 @@ export function PantallaConfiguracionBarrido({
             <View style={estilos.tarjetaCategoria}>
               <View style={estilos.cabeceraCategoria}>
                 <Text style={estilos.tituloCategoria}>Modo de interacción por pulsador</Text>
-                <Text style={estilos.subtituloCategoria}>Accesibilidad motora (RNF3.4)</Text>
+                <Text style={estilos.subtituloCategoria}>Accesibilidad motora</Text>
               </View>
               <View
                 style={estilos.filaOpciones}

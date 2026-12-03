@@ -7,12 +7,13 @@
 // - «Atrás» vuelve a la agenda. «Adelante» está apagado salvo que haya más pasos de los que caben:
 //   entonces pasa a los siguientes (RNF4.1: nunca scroll).
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import type { FormatoPaso, PasoTarea, Tarea } from "../agenda/tipos";
 import { PictogramaTarea } from "../agenda/PictogramaTarea";
-import { Pantalla } from "../../pantalla/Pantalla";
+import { BotonBarra, Pantalla } from "../../pantalla/Pantalla";
+import { usePreferenciasOpcional } from "../../preferencias";
 import type { Paleta } from "../../temas";
-import { FORMA, Icono, Texto, colorSobre, useApariencia, useEstilos } from "../../ui";
+import { FORMA, Texto, useApariencia, useEstilos } from "../../ui";
 import { permisosDeVista } from "../agenda/formatosPermitidos";
 import {
   formatoInicial,
@@ -44,7 +45,8 @@ export function PantallaTodosPasos07f({
   /** Formatos que el tutor deja a este alumno en la 26d (sin nada, todos). */
   formatosAlumno?: readonly FormatoPaso[] | null;
 }) {
-  const { canal, colores } = useApariencia();
+  const { canal } = useApariencia();
+  const preferencias = usePreferenciasOpcional()?.preferencias;
   const e = useEstilos(crearEstilos);
   const ventana = useWindowDimensions();
   const [area, setArea] = useState<{ width: number; height: number } | null>(null);
@@ -52,12 +54,14 @@ export function PantallaTodosPasos07f({
   const permitidos = formatosPermitidos(tarea, formatosAlumno);
   // 26d: sin «Texto» para este alumno, las tarjetas no enseñan ni el título ni el texto del paso.
   const conTexto = permisosDeVista(formatosAlumno).texto;
-  const [formato, setFormato] = useState<FormatoPaso>(() => formatoInicial(canal, permitidos));
+  const [formato, setFormato] = useState<FormatoPaso>(() =>
+    formatoInicial(canal, permitidos, preferencias?.formatoTarea),
+  );
   const [pagina, setPagina] = useState(0);
   const audio = useAudioPaso();
 
   const ancho = (area?.width ?? ventana.width) - 48;
-  const alto = (area?.height ?? ventana.height - 170) - 90 - 72 - 48;
+  const alto = (area?.height ?? ventana.height - 170) - 90 - 48;
   const porPagina = pasosPorPagina(ancho);
   const paginas = Math.max(1, Math.ceil(pasos.length / porPagina));
   const pag = Math.min(pagina, paginas - 1);
@@ -108,13 +112,51 @@ export function PantallaTodosPasos07f({
     );
   };
 
+  const quedanPaginas = pag < paginas - 1;
+  const mostrarEmpezarDirecto = quedanPaginas && Boolean(onEmpezar);
+  const textoAdelante = quedanPaginas ? "Adelante" : onEmpezar ? "Empezar tarea" : "Adelante";
+  const etiquetaAdelante = quedanPaginas
+    ? "Adelante: más pasos"
+    : onEmpezar
+      ? "Empezar tarea"
+      : "Adelante: no hay más pasos";
+
   return (
     <Pantalla
       titulo={`${tarea.titulo} · Todos los pasos`}
       alAtras={pag > 0 ? () => setPagina(pag - 1) : alAtras}
       etiquetaAtras={pag > 0 ? "Atrás: pasos anteriores" : "Atrás: volver a la agenda"}
-      alAdelante={pag < paginas - 1 ? () => setPagina(pag + 1) : null}
-      etiquetaAdelante="Adelante: más pasos"
+      alAdelante={
+        quedanPaginas
+          ? () => setPagina(pag + 1)
+          : onEmpezar
+            ? () => {
+                audio.parar();
+                onEmpezar();
+              }
+            : null
+      }
+      textoAdelante={textoAdelante}
+      etiquetaAdelante={etiquetaAdelante}
+      adelanteVerde={!quedanPaginas && Boolean(onEmpezar)}
+      centroExtra={
+        mostrarEmpezarDirecto ? (
+          <BotonBarra
+            icono="adelante"
+            texto="Empezar tarea"
+            etiqueta="Empezar tarea"
+            canal={canal}
+            alPulsar={() => {
+              audio.parar();
+              onEmpezar?.();
+            }}
+            iconoDetras
+            destacado
+            verde
+            testID="btn-07f-empezar-barra"
+          />
+        ) : null
+      }
       conSonido={conSonido}
       testID="pantalla-07f-todos-pasos"
     >
@@ -146,12 +188,14 @@ export function PantallaTodosPasos07f({
                     <Texto style={e.tituloPaso} numberOfLines={2}>
                       {tituloDe(p)}
                     </Texto>
-                    <Texto
-                      style={[e.textoPaso, formato === "texto" && e.textoPasoGrande]}
-                      numberOfLines={formato === "texto" ? 8 : 4}
-                    >
-                      {p.texto}
-                    </Texto>
+                    {canal !== "soloPictograma" || formato === "texto" ? (
+                      <Texto
+                        style={[e.textoPaso, formato === "texto" && e.textoPasoGrande]}
+                        numberOfLines={formato === "texto" ? 8 : 4}
+                      >
+                        {p.texto}
+                      </Texto>
+                    ) : null}
                   </>
                 ) : null}
               </View>
@@ -165,24 +209,6 @@ export function PantallaTodosPasos07f({
           sonando={audio.sonando}
           onElegir={elegir}
         />
-
-        {onEmpezar ? (
-          <View style={[e.filaEmpezar, { width: ancho }]}>
-            <Pressable
-              testID="btn-07f-empezar-tarea"
-              accessibilityRole="button"
-              accessibilityLabel="Empezar tarea"
-              onPress={() => {
-                audio.parar();
-                onEmpezar();
-              }}
-              style={({ pressed }) => [e.botonEmpezar, pressed && e.pulsado]}
-            >
-              <Icono nombre="adelante" color={colorSobre(colores.primario)} tam={26} grosor={3} />
-              <Texto style={e.textoEmpezar}>Empezar tarea</Texto>
-            </Pressable>
-          </View>
-        ) : null}
       </View>
     </Pantalla>
   );
@@ -223,18 +249,4 @@ const crearEstilos = (c: Paleta) =>
     tituloPaso: { fontSize: 18, fontWeight: "700", color: c.texto, textAlign: "center" },
     textoPaso: { fontSize: 14, lineHeight: 19, color: c.textoSecundario, textAlign: "center" },
     textoPasoGrande: { fontSize: 18, lineHeight: 25, color: c.texto },
-    filaEmpezar: { flexDirection: "row", justifyContent: "flex-end" },
-    botonEmpezar: {
-      // Igual de grande que «Empezar» en la agenda (revisión de Jaime).
-      minHeight: 72,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      paddingHorizontal: 24,
-      borderRadius: 14,
-      backgroundColor: c.primario,
-      ...Platform.select({ web: { cursor: "pointer", userSelect: "none" }, default: {} }),
-    },
-    textoEmpezar: { fontSize: 22, fontWeight: "700", color: colorSobre(c.primario) },
-    pulsado: { opacity: 0.85 },
   });

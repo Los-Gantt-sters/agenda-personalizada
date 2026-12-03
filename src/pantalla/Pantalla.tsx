@@ -27,7 +27,7 @@ import { useBotonesAlumno } from "./useBotonesAlumno";
 /** Menú de Preferencias (16). */
 export const RUTA_PREFERENCIAS = "/preferencias";
 
-export { ALTO_BOTON_BARRA } from "./MarcoPantalla";
+export { ALTO_BOTON_BARRA, BotonBarra } from "./MarcoPantalla";
 
 export interface PantallaProps {
   /** Nombre de la pantalla, en pocas palabras («¿Cuál es tu clase?», «Mi agenda»...). */
@@ -56,6 +56,8 @@ export interface PantallaProps {
   sinAyuda?: boolean;
   /** Sin botón «Preferencias» (p. ej. en el propio menú 16). El hueco se queda para no mover las flechas. */
   sinAccesibilidad?: boolean;
+  /** Botón adicional junto a «Atrás» y «Adelante» en la barra inferior. */
+  centroExtra?: ReactNode;
   children: ReactNode;
   testID?: string;
 }
@@ -96,6 +98,7 @@ export function Pantalla({
   conSonido = false,
   sinAyuda = false,
   sinAccesibilidad = false,
+  centroExtra,
   children,
   testID,
 }: PantallaProps) {
@@ -124,6 +127,7 @@ export function Pantalla({
           textoAdelante={textoAdelante}
           adelanteVerde={adelanteVerde}
           conSonido={conSonido}
+          centroExtra={centroExtra}
           testID={testID}
           barraIzquierda={
             necesidades && conAyuda && !sinAyuda ? (

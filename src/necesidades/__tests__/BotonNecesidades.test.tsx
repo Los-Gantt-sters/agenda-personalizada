@@ -86,7 +86,7 @@ describe("BotonNecesidades (SCRUM-86: T-18.1 Botón flotante accesible fijado)",
     );
 
     expect(screen.getByLabelText("Dibujo de ayuda", { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.queryByText("Ayuda")).toBeNull();
+    expect(screen.getByText("Ayuda")).toBeTruthy();
 
     await rerender(<BotonNecesidades onPress={jest.fn()} canal="soloTexto" />);
     expect(screen.queryByLabelText("Dibujo de ayuda", { includeHiddenElements: true })).toBeNull();

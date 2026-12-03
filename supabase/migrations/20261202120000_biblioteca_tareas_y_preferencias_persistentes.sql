@@ -326,3 +326,18 @@ COMMENT ON FUNCTION public.guardar_preferencias_alumno(UUID, JSONB) IS
 
 REVOKE ALL ON FUNCTION public.guardar_preferencias_alumno(UUID, JSONB) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.guardar_preferencias_alumno(UUID, JSONB) TO authenticated;
+
+-- ------------------------------------------------------------------------------
+-- 3. Realtime para avisos de Ayuda / SOS (`public.avisos_peticiones`)
+-- ------------------------------------------------------------------------------
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime')
+       AND NOT EXISTS (
+           SELECT 1 FROM pg_publication_tables
+           WHERE pubname = 'supabase_realtime' AND schemaname = 'public'
+             AND tablename = 'avisos_peticiones'
+       ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.avisos_peticiones;
+    END IF;
+END $$;

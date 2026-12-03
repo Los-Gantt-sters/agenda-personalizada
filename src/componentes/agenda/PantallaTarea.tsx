@@ -44,10 +44,30 @@ function horaDe(iso: string): string {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-const FORMATOS: { modo: ModoCanal; etiqueta: string; iconos: NombreIcono[] }[] = [
-  { modo: "ambos", etiqueta: "Ver dibujo y texto", iconos: ["imagen", "lista"] },
-  { modo: "soloPictograma", etiqueta: "Ver solo el dibujo", iconos: ["imagen"] },
-  { modo: "soloTexto", etiqueta: "Ver solo el texto", iconos: ["lista"] },
+const FORMATOS: {
+  modo: ModoCanal;
+  etiqueta: string;
+  etiquetaCorta: string;
+  iconos: NombreIcono[];
+}[] = [
+  {
+    modo: "ambos",
+    etiqueta: "Ver dibujo y texto",
+    etiquetaCorta: "Dibujo y texto",
+    iconos: ["imagen", "lista"],
+  },
+  {
+    modo: "soloPictograma",
+    etiqueta: "Ver solo el dibujo",
+    etiquetaCorta: "Solo dibujo",
+    iconos: ["imagen"],
+  },
+  {
+    modo: "soloTexto",
+    etiqueta: "Ver solo el texto",
+    etiquetaCorta: "Solo texto",
+    iconos: ["lista"],
+  },
 ];
 
 /**
@@ -73,6 +93,7 @@ export function PantallaTarea({
   vistaInicial,
   onCambioVista,
   formatosPermitidos,
+  soloLecturaFutura = false,
 }: {
   entrada: EntradaAgenda;
   /** La tarea se está haciendo: reloj (si se quiere) y «Terminar». Si no, es el detalle. */
@@ -94,6 +115,8 @@ export function PantallaTarea({
   onCambioVista?: (vista: VistaTarea) => void;
   /** Formatos que el tutor deja ver al alumno (pantalla 26d). Sin ellos se ve todo. */
   formatosPermitidos?: readonly FormatoMultimediaAlumno[] | null;
+  /** Tarea futura de «Después»: se muestra igual pero bloqueada hasta su hora. */
+  soloLecturaFutura?: boolean;
 }) {
   const { colores, canal, escalaLetra: L } = useApariencia();
   const e = useEstilos(crearEstilos);
@@ -108,10 +131,14 @@ export function PantallaTarea({
   const formatosVisibles = FORMATOS.filter((f) => formatoPermitido(f.modo, permisos));
   const formato = ajustarFormato(formatoElegido ?? canal, permisos);
   const verDibujo = formato !== "soloTexto";
+  // Todo pictograma va acompañado de su título corto (nunca descripción larga en «Solo pictograma»).
+  const verTitulo = permisos.texto;
   const verTexto = formato !== "soloPictograma";
 
   const t = entrada.tarea;
   const pasos = (t.pasos ?? []).slice().sort((a, b) => a.orden - b.orden);
+  const sinPasos = pasos.length === 0;
+  const mostrarSelectorFormato = formatosVisibles.length > 1;
   const [paso, setPaso] = useState(vistaInicial?.paso ?? 0);
   const p = pasos[Math.min(paso, Math.max(0, pasos.length - 1))];
   const irAPaso = (n: number) => {
@@ -149,12 +176,13 @@ export function PantallaTarea({
   const ancho = area?.width ?? ventana.width;
   const alto = area?.height ?? ventana.height - 170;
   const horizontal = ancho >= alto;
-  const altoTitulo = verDibujo && verTexto ? 2 * 34 * 1.3 * L + 12 : 0;
+  const altoTitulo = verDibujo && verTitulo ? 2 * 34 * 1.3 * L + 12 : 0;
+  const altoSelector = sinPasos && mostrarSelectorFormato ? 76 : 0;
   const tamPicto = Math.max(
     96,
     horizontal
-      ? Math.min(ancho * 0.48 - 40, alto - 40 - altoTitulo, 460)
-      : Math.min(ancho - 40, alto * 0.45 - altoTitulo, 420),
+      ? Math.min(ancho * 0.48 - 40, alto - 40 - altoTitulo - altoSelector, 460)
+      : Math.min(ancho - 40, alto * 0.45 - altoTitulo - altoSelector, 420),
   );
   const nPaso = p ? pasos.indexOf(p) : 0;
   // Con letra grande, lo primero es que el paso se lea entero. Para que quepa sin scroll se quitan
@@ -165,48 +193,60 @@ export function PantallaTarea({
   const verHora = !(letraGrande && conReloj);
   const quedan = textoTiempoRestante(entrada.duracion_prevista_min * 60_000 - transcurridoMs);
 
+  // Con un solo formato permitido no hay nada que elegir. Si la tarea no tiene pasos, los
+  // botones van debajo del pictograma; si tiene pasos, quedan discretos en la cabecera.
+  const selectorFormato = mostrarSelectorFormato ? (
+    <View
+      style={[e.formatos, sinPasos && e.formatosDebajo]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Cómo se ve la tarea"
+      testID="selector-formato"
+    >
+      {formatosVisibles.map((f) => {
+        const elegido = formato === f.modo;
+        return (
+          <Pressable
+            key={f.modo}
+            accessibilityRole="radio"
+            accessibilityLabel={f.etiqueta}
+            accessibilityState={{ checked: elegido, selected: elegido }}
+            testID={`formato-${f.modo}`}
+            onPress={() => elegirFormato(f.modo)}
+            style={({ pressed }) => [
+              e.formato,
+              sinPasos && e.formatoConEtiqueta,
+              elegido && e.formatoElegido,
+              pressed && e.pulsado,
+            ]}
+          >
+            <View style={e.iconosFormato}>
+              {f.iconos.map((n) => (
+                <Icono
+                  key={n}
+                  nombre={n}
+                  color={elegido ? colores.textoSobrePrimario : colores.primario}
+                  tam={24}
+                />
+              ))}
+            </View>
+            {sinPasos ? (
+              <Texto
+                style={[e.etiquetaFormato, elegido && e.etiquetaFormatoElegida]}
+                numberOfLines={1}
+              >
+                {f.etiquetaCorta}
+              </Texto>
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  ) : null;
+
   return (
     <Pantalla
       titulo={t.titulo}
-      derecha={
-        // Con un solo formato permitido no hay nada que elegir.
-        formatosVisibles.length > 1 ? (
-          <View
-            style={e.formatos}
-            accessibilityRole="radiogroup"
-            accessibilityLabel="Cómo se ve la tarea"
-            testID="selector-formato"
-          >
-            {formatosVisibles.map((f) => {
-              const elegido = formato === f.modo;
-              return (
-                <Pressable
-                  key={f.modo}
-                  accessibilityRole="radio"
-                  accessibilityLabel={f.etiqueta}
-                  accessibilityState={{ checked: elegido, selected: elegido }}
-                  testID={`formato-${f.modo}`}
-                  onPress={() => elegirFormato(f.modo)}
-                  style={({ pressed }) => [
-                    e.formato,
-                    elegido && e.formatoElegido,
-                    pressed && e.pulsado,
-                  ]}
-                >
-                  {f.iconos.map((n) => (
-                    <Icono
-                      key={n}
-                      nombre={n}
-                      color={elegido ? colores.textoSobrePrimario : colores.primario}
-                      tam={24}
-                    />
-                  ))}
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null
-      }
+      derecha={!sinPasos ? selectorFormato : null}
       alAtras={alAtras}
       etiquetaAtras={etiquetaAtras}
       conSonido={conSonido}
@@ -222,23 +262,25 @@ export function PantallaTarea({
         }}
       >
         {/* En medio y en grande: el dibujo de la tarea (y su nombre, si se quiere ver). */}
-        <View
-          style={[e.visual, horizontal ? { width: ancho * 0.5 } : null]}
-          testID="tarea-visual"
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={`${t.titulo}${enCurso ? ", en curso" : ""}`}
-        >
-          {verDibujo ? <PictogramaTarea tarea={t} tam={tamPicto} /> : null}
-          {verTexto ? (
-            <Texto
-              style={[e.tituloGrande, { fontSize: verDibujo ? 34 : 60 }]}
-              numberOfLines={verDibujo ? 2 : 4}
-              testID="tarea-titulo-grande"
-            >
-              {t.titulo}
-            </Texto>
-          ) : null}
+        <View style={[e.visual, horizontal ? { width: ancho * 0.5 } : null]} testID="tarea-visual">
+          <View
+            style={e.visualPrincipal}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel={`${t.titulo}${enCurso ? ", en curso" : ""}`}
+          >
+            {verDibujo ? <PictogramaTarea tarea={t} tam={tamPicto} /> : null}
+            {verTitulo ? (
+              <Texto
+                style={[e.tituloGrande, { fontSize: verDibujo ? 34 : 60 }]}
+                numberOfLines={verDibujo ? 2 : 4}
+                testID="tarea-titulo-grande"
+              >
+                {t.titulo}
+              </Texto>
+            ) : null}
+          </View>
+          {sinPasos ? selectorFormato : null}
         </View>
 
         {/* Al lado: el reloj pequeño y cuánto queda, la descripción, los pasos y «Terminar». */}
@@ -322,6 +364,16 @@ export function PantallaTarea({
           <View style={e.filaBotones}>
             {onTerminar ? (
               <BotonAccionTarea accion="terminar" onConfirmar={onTerminar} anchoMinimo={260} />
+            ) : soloLecturaFutura ? (
+              <View
+                testID="aviso-no-es-hora"
+                accessibilityState={{ disabled: true }}
+                accessibilityLabel="Todavía no es su hora"
+                style={e.bloqueadoFutura}
+              >
+                <Icono nombre="candado" color={colores.aviso} tam={24} />
+                <Texto style={e.textoBloqueadoFutura}>Todavía no es su hora</Texto>
+              </View>
             ) : null}
             {puedeLeer && permisos.audio ? (
               <BotonPequeno
@@ -422,6 +474,7 @@ function Flecha({
 const crearEstilos = (c: Paleta) =>
   StyleSheet.create({
     formatos: { flexDirection: "row", gap: 8 },
+    formatosDebajo: { flexWrap: "wrap", justifyContent: "center", gap: 10 },
     formato: {
       minWidth: 56,
       minHeight: 52,
@@ -436,14 +489,28 @@ const crearEstilos = (c: Paleta) =>
       backgroundColor: c.superficie,
       ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
     },
+    formatoConEtiqueta: {
+      minHeight: 54,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      gap: 8,
+    },
+    iconosFormato: { flexDirection: "row", alignItems: "center", gap: 2 },
+    etiquetaFormato: { fontSize: 16, fontWeight: "700", color: c.primario },
+    etiquetaFormatoElegida: { color: c.textoSobrePrimario },
     formatoElegido: { backgroundColor: c.primario },
     cuerpo: { flex: 1, gap: 24, padding: 20, minHeight: 0 },
     visual: {
       flexShrink: 1,
       alignItems: "center",
       justifyContent: "center",
-      gap: 12,
+      gap: 14,
       minHeight: 0,
+    },
+    visualPrincipal: {
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 12,
     },
     tituloGrande: { fontWeight: "700", color: c.texto, textAlign: "center" },
     panel: { flex: 1, justifyContent: "center", gap: 14, minHeight: 0, minWidth: 0 },
@@ -466,6 +533,19 @@ const crearEstilos = (c: Paleta) =>
       ...Platform.select({ web: { cursor: "pointer" }, default: {} }),
     },
     textoBotonPequeno: { fontSize: 20, fontWeight: "700", color: c.primario },
+    bloqueadoFutura: {
+      minHeight: 56,
+      paddingHorizontal: 18,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: c.aviso,
+      backgroundColor: c.resalteSuave,
+      opacity: 0.85,
+    },
+    textoBloqueadoFutura: { fontSize: 19, fontWeight: "700", color: c.aviso },
     descripcion: { fontSize: 24, lineHeight: 32, color: c.texto },
     paso: {
       flexDirection: "row",

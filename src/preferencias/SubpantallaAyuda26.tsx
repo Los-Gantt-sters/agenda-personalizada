@@ -45,7 +45,7 @@ export interface SubpantallaAyuda26Props {
   busqueda: string;
   onChangeBusqueda: (q: string) => void;
   actualizarBorrador: (c: Partial<PreferenciasApariencia>) => void;
-  alGuardar: () => void;
+  alGuardar?: () => void;
   /** Cliente de ARASAAC (por defecto, el compartido de la app; en las pruebas, uno simulado). */
   clienteArasaac?: ClienteArasaac;
   /**
@@ -60,7 +60,6 @@ export function SubpantallaAyuda26({
   busqueda,
   onChangeBusqueda,
   actualizarBorrador,
-  alGuardar,
   clienteArasaac,
   cargarBiblioteca,
 }: SubpantallaAyuda26Props) {
@@ -233,41 +232,59 @@ export function SubpantallaAyuda26({
         </View>
       </View>
 
-      {/* Columna derecha: 3 huecos activos + Urgencia fija + botón Guardar (26.html) */}
-      <View style={e.tarjetaDerecha26}>
+      {/* Columna derecha («Así se ve»): 3 ayudas seleccionadas en vivo + Urgencia fija */}
+      <View style={e.tarjetaDerecha26} testID="vista-previa-ayudas-26">
         <View style={e.cabeceraIzquierda26}>
-          <Text style={e.tituloSeccion26}>Ayudas activas (máx. 3)</Text>
+          <Text style={e.tituloSeccion26}>Así se ve</Text>
           <View style={e.pildoraExito26}>
-            <Text style={e.textoPildoraExito26}>Límite: 3</Text>
+            <Text style={e.textoPildoraExito26}>{elegidas.length} de 3</Text>
           </View>
         </View>
 
         <View style={e.filaHuecos26}>
           {[0, 1, 2].map((idx) => {
             const item = elegidas[idx];
-            return (
-              <View
-                key={idx}
-                testID={item ? `muestra-ayuda-${item.id}` : `hueco-vacio-26-${idx}`}
-                style={[e.hueco26, !item && e.hueco26Vacio]}
-              >
-                <View style={e.pildoraPrimaria26}>
-                  <Text style={e.textoHuecoBadge26}>Hueco {idx + 1} de 3</Text>
-                </View>
-                {item ? (
-                  <>
-                    <PictogramaTarea
-                      tarea={{ titulo: item.texto, pictograma_url: item.imagenUrl }}
-                      tam={52}
-                    />
-                    <Text style={e.textoHuecoNombre26} numberOfLines={2}>
-                      {item.texto}
-                    </Text>
-                  </>
-                ) : (
+            if (!item) {
+              return (
+                <View
+                  key={idx}
+                  testID={`hueco-vacio-26-${idx}`}
+                  style={[e.hueco26, e.hueco26Vacio]}
+                >
+                  <View style={e.pildoraPrimaria26}>
+                    <Text style={e.textoHuecoBadge26}>Hueco {idx + 1} de 3</Text>
+                  </View>
                   <Text style={e.textoHuecoVacio26}>Libre</Text>
-                )}
-              </View>
+                </View>
+              );
+            }
+            const puedeQuitar = elegidas.length > 1;
+            return (
+              <Pressable
+                key={idx}
+                testID={`muestra-ayuda-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  puedeQuitar ? `Quitar ${item.texto} de las ayudas activas` : item.texto
+                }
+                disabled={!puedeQuitar}
+                onPress={() => alternarAyuda(item)}
+                style={({ pressed }) => [e.hueco26, pressed && puedeQuitar && { opacity: 0.8 }]}
+              >
+                <View style={e.cabeceraHueco26}>
+                  <View style={e.pildoraPrimaria26}>
+                    <Text style={e.textoHuecoBadge26}>Hueco {idx + 1} de 3</Text>
+                  </View>
+                  {puedeQuitar ? <Text style={e.quitarHueco26}>✕</Text> : null}
+                </View>
+                <PictogramaTarea
+                  tarea={{ titulo: item.texto, pictograma_url: item.imagenUrl }}
+                  tam={52}
+                />
+                <Text style={e.textoHuecoNombre26} numberOfLines={2}>
+                  {item.texto}
+                </Text>
+              </Pressable>
             );
           })}
         </View>
@@ -275,16 +292,6 @@ export function SubpantallaAyuda26({
         <View style={e.bannerUrgenciaFija26}>
           <Text style={e.textoBannerUrgencia26}>⚠ Urgencia (siempre fija abajo)</Text>
         </View>
-
-        <Pressable
-          testID="btn-guardar-tres-ayudas-26"
-          accessibilityRole="button"
-          accessibilityLabel="Guardar las 3 ayudas"
-          onPress={alGuardar}
-          style={e.botonGuardar26}
-        >
-          <Text style={e.textoBotonGuardar26}>✓ Guardar las 3 ayudas</Text>
-        </Pressable>
       </View>
     </View>
   );
@@ -418,6 +425,13 @@ const crearEstilos = (c: Paleta) =>
       backgroundColor: c.fondo,
       borderStyle: "dashed",
     },
+    cabeceraHueco26: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      width: "100%",
+    },
+    quitarHueco26: { fontSize: 12, fontWeight: "700", color: c.peligro },
     textoHuecoBadge26: { fontSize: 10.5, fontWeight: "700", color: c.primario },
     textoHuecoNombre26: {
       fontSize: 12,
@@ -436,18 +450,6 @@ const crearEstilos = (c: Paleta) =>
     textoBannerUrgencia26: {
       color: colorSobre(c.peligro),
       fontSize: 15,
-      fontWeight: "700",
-    },
-    botonGuardar26: {
-      height: 52,
-      borderRadius: 12,
-      backgroundColor: c.primario,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    textoBotonGuardar26: {
-      color: c.textoSobrePrimario,
-      fontSize: 17,
       fontWeight: "700",
     },
   });

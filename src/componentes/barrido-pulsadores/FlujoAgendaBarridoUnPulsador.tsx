@@ -417,8 +417,8 @@ export function FlujoAgendaBarridoUnPulsador({
                   id="agenda-btn-cambiar-comedor"
                   etiqueta={
                     tipoTarea === "manos"
-                      ? "Seleccionar tarea Recuento comedor (11)"
-                      : "Seleccionar tarea Lavarse las manos (07)"
+                      ? "Seleccionar tarea Recuento comedor"
+                      : "Seleccionar tarea Lavarse las manos"
                   }
                   orden={2}
                   alActivar={() => setTipoTarea((prev) => (prev === "manos" ? "comedor" : "manos"))}
