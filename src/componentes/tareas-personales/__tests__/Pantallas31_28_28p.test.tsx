@@ -102,7 +102,9 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
       // Ajustar número de pasos con + y −
       await fireEvent.press(screen.getByTestId("btn-28-incrementar-pasos"));
       expect(screen.getByText("4 pasos")).toBeTruthy();
-      expect(screen.getByTestId("paso-preview-28-4")).toBeTruthy();
+      // Solo el número: sin lista de pasos de ejemplo debajo, que confundía al crear la tarea
+      expect(screen.queryByTestId("lista-pasos-preview-28")).toBeNull();
+      expect(screen.queryByText(/Abrir el grifo/)).toBeNull();
 
       await fireEvent.press(screen.getByTestId("btn-28-decrementar-pasos"));
       await fireEvent.press(screen.getByTestId("btn-28-decrementar-pasos"));
@@ -208,6 +210,12 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
           "Tarea fantasma bloqueada",
         );
         await fireEvent.press(screen.getByLabelText("Pasos"));
+        await screen.findByTestId("pantalla-28s-editor-pasos");
+        // Una tarea nueva llega a 28s con los pasos vacíos: se escribe un título en cada uno
+        for (let i = 1; i <= 4; i++) {
+          await fireEvent.press(screen.getByTestId(`fila-paso-${i}`));
+          await fireEvent.changeText(screen.getByTestId("campo-titulo-paso"), `Paso ${i}`);
+        }
         await fireEvent.press(screen.getByLabelText("Guardar"));
 
         expect(await screen.findByText("No se pudo guardar en Supabase")).toBeTruthy();

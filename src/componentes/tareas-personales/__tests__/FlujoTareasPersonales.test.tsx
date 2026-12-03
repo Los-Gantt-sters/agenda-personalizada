@@ -8,6 +8,14 @@ import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { FlujoTareasPersonales } from "../FlujoTareasPersonales";
 
+/** En 28s, escribe un título en cada uno de los `n` pasos (vacíos en una tarea nueva). */
+async function titularPasos28s(n: number) {
+  for (let i = 1; i <= n; i++) {
+    await fireEvent.press(screen.getByTestId(`fila-paso-${i}`));
+    await fireEvent.changeText(screen.getByTestId("campo-titulo-paso"), `Mi paso ${i}`);
+  }
+}
+
 describe("SCRUM-92 · FlujoTareasPersonales (Flujo integrado HU-07)", () => {
   it("completa el flujo 31 -> 28 -> 28p -> 28 -> 28ok -> 31 guardando una nueva tarea en la Biblioteca", async () => {
     await render(<FlujoTareasPersonales rol="tutor" />);
@@ -34,8 +42,12 @@ describe("SCRUM-92 · FlujoTareasPersonales (Flujo integrado HU-07)", () => {
     expect(screen.getByText("Pictograma actual: Toallitas húmedas")).toBeTruthy();
     await fireEvent.press(screen.getByLabelText("Pasos"));
 
-    // 4b. HU-10: Pantalla 28s (pasos y multimedia) -> «Guardar»
+    // 4b. HU-10: Pantalla 28s (pasos y multimedia), con los pasos vacíos -> «Guardar»
     expect(await screen.findByTestId("pantalla-28s-editor-pasos")).toBeTruthy();
+    expect(screen.getByText("Pasos de la tarea (4)")).toBeTruthy();
+    expect(screen.getByText("Paso 1: (sin título)")).toBeTruthy();
+    expect(screen.queryByText(/Abrir el grifo/)).toBeNull();
+    await titularPasos28s(4);
     await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
 
     // 5. Pantalla 28ok (Confirmación) -> «Aceptar» vuelve a 31
@@ -141,6 +153,27 @@ describe("HU-10 (SCRUM-95): editor de pasos 28s dentro del flujo 28 -> 28s -> 28
     await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
 
     expect(await screen.findByTestId("pantalla-28ok-confirmacion")).toBeTruthy();
+  });
+
+  it("una tarea nueva abre 28s con los pasos vacíos aunque antes se haya creado otra", async () => {
+    await render(<FlujoTareasPersonales rol="tutor" />);
+
+    await fireEvent.press(screen.getByTestId("btn-31-crear-nueva-tarea"));
+    await fireEvent.press(screen.getByLabelText("Pasos"));
+    await screen.findByTestId("pantalla-28s-editor-pasos");
+    await titularPasos28s(4);
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
+    await screen.findByTestId("pantalla-28ok-confirmacion");
+    await fireEvent.press(screen.getByLabelText("Aceptar"));
+
+    await fireEvent.press(screen.getByTestId("btn-31-crear-nueva-tarea"));
+    await fireEvent.press(screen.getByLabelText("Disminuir número de pasos"));
+    await fireEvent.press(screen.getByLabelText("Pasos"));
+    await screen.findByTestId("pantalla-28s-editor-pasos");
+
+    expect(screen.getByText("Pasos de la tarea (3)")).toBeTruthy();
+    expect(screen.getByText("Paso 1: (sin título)")).toBeTruthy();
+    expect(screen.queryByText(/Mi paso/)).toBeNull();
   });
 
   it("«Elegir pictograma» en 28s abre el buscador 28p de la HU-07 (ARASAAC + Mi biblioteca)", async () => {

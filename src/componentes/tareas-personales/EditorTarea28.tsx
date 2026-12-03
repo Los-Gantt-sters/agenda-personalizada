@@ -8,7 +8,9 @@
  * - SIN bloque «Tipo de tarea / Plan B».
  * - Navegación exclusivamente mediante los botones inferiores («Atrás» y «Pasos»).
  * - Permite editar título, pictograma principal (-> 28p), descripción en texto
- *   y selector `+` / `−` del número de pasos (entre 1 y 5).
+ *   y selector `+` / `−` del número de pasos (entre 1 y 5). Solo se elige el número:
+ *   no se enseña una lista de pasos de ejemplo, que confundía a quien crea la tarea;
+ *   los pasos se escriben desde cero en 28s.
  * - Soporta edición en biblioteca general (Tutor / Familia) o edición exclusiva
  *   para un alumno concreto (`alumnoEditado`).
  */
@@ -19,11 +21,7 @@ import { urlImagenPictograma } from "../../arasaac/urls";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import type { Paleta } from "../../temas";
 import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
-import {
-  PASOS_EDITOR_28_DEMO,
-  type PasoTareaEditor28,
-  type RolBibliotecaAdulto,
-} from "./datosTareasPersonales";
+import type { RolBibliotecaAdulto } from "./datosTareasPersonales";
 
 export interface DatosGeneralesTarea28 {
   titulo: string;
@@ -56,8 +54,6 @@ export interface EditorTarea28Props {
   pictogramaNombreInicial?: string;
   /** Número de pasos inicial (1..5, por defecto 5). */
   pasosCountInicial?: number;
-  /** Lista de pasos de vista previa (hasta 5). */
-  pasosPreview?: PasoTareaEditor28[];
   /** Se invoca al pulsar «Elegir en buscador (ARASAAC / Mi biblioteca)» (-> Pantalla 28p). */
   alAbrirBuscadorPictograma?: (datosActuales: DatosGeneralesTarea28) => void;
   /** Se invoca al pulsar el botón inferior «Pasos» (-> Pantalla 28s / 28ok). */
@@ -92,7 +88,6 @@ export function EditorTarea28({
   pictogramaUrlInicial,
   pictogramaNombreInicial = "Lavarse las manos",
   pasosCountInicial = 5,
-  pasosPreview = PASOS_EDITOR_28_DEMO,
   alAbrirBuscadorPictograma,
   alContinuarPasos,
   alAtras = null,
@@ -120,8 +115,6 @@ export function EditorTarea28({
     pictogramaNombre: pictogramaNombreInicial,
     pasosCount,
   };
-
-  const pasosMostrados = pasosPreview.slice(0, pasosCount);
 
   const textoAmbito = alumnoEditado
     ? `Editando tarea únicamente para ${alumnoEditado} · Pulsa «Pasos» abajo para continuar`
@@ -293,27 +286,6 @@ export function EditorTarea28({
                   <Texto style={estilos.textoBotonStepper}>+</Texto>
                 </Pressable>
               </View>
-            </View>
-
-            {/* Vista previa de los pasos activos (1..pasosCount) */}
-            <View style={estilos.listaPasos} testID="lista-pasos-preview-28">
-              {pasosMostrados.map((paso) => (
-                <View
-                  key={paso.numero}
-                  style={estilos.filaPasoPreview}
-                  testID={`paso-preview-28-${paso.numero}`}
-                >
-                  <Image
-                    source={{ uri: paso.pictogramaUrl }}
-                    style={estilos.imagenPasoPreview}
-                    accessibilityIgnoresInvertColors
-                  />
-                  <View style={estilos.infoPasoPreview}>
-                    <Texto style={estilos.tituloPasoPreview}>{paso.titulo}</Texto>
-                    <Texto style={estilos.subtituloPasoPreview}>{paso.formatosResumen}</Texto>
-                  </View>
-                </View>
-              ))}
             </View>
           </View>
         </View>
@@ -564,39 +536,6 @@ const crearEstilos = (c: Paleta) =>
       fontSize: 16,
       fontWeight: "800",
       color: c.primario,
-    },
-    listaPasos: {
-      flex: 1,
-      gap: 6,
-    },
-    filaPasoPreview: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      backgroundColor: c.fondo,
-      borderWidth: 1,
-      borderColor: c.borde,
-      borderRadius: FORMA.radioPequeno,
-    },
-    imagenPasoPreview: {
-      width: 34,
-      height: 34,
-      borderRadius: 6,
-      backgroundColor: "#FFFFFF",
-    },
-    infoPasoPreview: {
-      flex: 1,
-    },
-    tituloPasoPreview: {
-      fontSize: 14,
-      fontWeight: "700",
-      color: c.texto,
-    },
-    subtituloPasoPreview: {
-      fontSize: 12,
-      color: c.textoSecundario,
     },
     pulsado: {
       backgroundColor: c.superficieDestacada,

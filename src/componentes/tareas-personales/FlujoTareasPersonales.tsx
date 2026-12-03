@@ -37,7 +37,6 @@ import { BuscadorPictogramas28p } from "./BuscadorPictogramas28p";
 import { ConfirmacionTarea28ok } from "./ConfirmacionTarea28ok";
 import {
   CATALOGO_BIBLIOTECA_31,
-  PASOS_EDITOR_28_DEMO,
   type PictogramaBuscador28p,
   type RolBibliotecaAdulto,
   type TareaBiblioteca31,
@@ -55,14 +54,15 @@ export type PantallaFlujoTareas = "31" | "28" | "28p" | "28s" | "28ok" | "28b" |
 const TAREA_NUEVA = "nueva";
 
 /**
- * Pasos con los que se abre 28s la primera vez: los de la vista previa de 28, tantos como diga
- * «¿Cuántos pasos tiene la tarea?» (y vacíos si faltan).
+ * Pasos con los que se abre 28s la primera vez: tantos como diga «¿Cuántos pasos tiene la
+ * tarea?». Si la tarea ya tenía pasos se cargan; si es nueva (o no los tiene), van vacíos para
+ * escribirlos desde cero, sin pasos de ejemplo que confundan a quien la crea.
  */
 export function pasosInicialesDe28(
   tarea: Pick<TareaBiblioteca31, "pasos"> | undefined,
   pasosCount: number,
 ): PasoTarea[] {
-  const base = tarea?.pasos ?? PASOS_EDITOR_28_DEMO;
+  const base = tarea?.pasos ?? [];
   return Array.from({ length: pasosCount }, (_, i) => {
     const p = base[i];
     return p
@@ -298,6 +298,12 @@ export function FlujoTareasPersonales({
 
   const abrirCrearNuevaTarea = () => {
     archivosPendientesRef.current.clear();
+    // Una tarea nueva empieza sin pasos, aunque antes se haya creado otra en esta sesión.
+    setPasosPorTarea((prev) => {
+      const resto = { ...prev };
+      delete resto[TAREA_NUEVA];
+      return resto;
+    });
     setAvisoError(null);
     setTareaActivaId(null);
     setAlumnoEditado(null);
