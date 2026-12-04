@@ -1,5 +1,9 @@
 // Tipos de la pantalla 43 «Progreso e historial» (HU-25, SCRUM-146). Son los del JSON que devuelve
-// la función progreso_alumno de Supabase (SCRUM-145, supabase/migrations/20261128000000_progreso_alumno.sql).
+// la función progreso_alumno de Supabase (SCRUM-145, supabase/migrations/20261128000000_progreso_alumno.sql;
+// porcentajes, semanas y resumen de avisos desde SCRUM-296, 20261204100000_progreso_emociones_y_metricas.sql).
+
+/** Las 5 emociones de la pantalla 09: lo único que admite ejecuciones.valoracion_emocional. */
+export type EmocionGuardada = "contento" | "tranquilo" | "cansado" | "triste" | "enfadado";
 
 /**
  * Los estados de una tarea en la base: hecha, en curso o pendiente. En la 43 una pendiente se ve
@@ -27,7 +31,7 @@ export interface TareaProgreso {
   /** Se activó su Plan B. */
   plan_b: boolean;
   /** Cómo se sintió al terminar (ejecuciones.valoracion_emocional). */
-  emocion: string | null;
+  emocion: EmocionGuardada | null;
   inicio_real: string | null;
   fin_real: string | null;
 }
@@ -42,11 +46,15 @@ export interface ResumenProgreso {
   sin_terminar: number;
   /** Tareas con el Plan B activado. */
   planes_b: number;
+  /** % de tareas hechas, redondeado (SCRUM-296). Una base sin esa migración no lo trae. */
+  porcentaje_hechas?: number;
 }
 
 export interface EmocionProgreso {
-  emocion: string;
+  emocion: EmocionGuardada;
   total: number;
+  /** Qué parte de las emociones marcadas es esta, redondeada (SCRUM-296). */
+  porcentaje?: number;
 }
 
 export interface DiaProgreso {
@@ -54,6 +62,26 @@ export interface DiaProgreso {
   fecha: string;
   total: number;
   hechas: number;
+  /** % de hechas del día, redondeado (SCRUM-296). */
+  porcentaje?: number;
+}
+
+/** Una semana (de lunes a domingo) con tareas, para la vista «Mes» (SCRUM-296). */
+export interface SemanaProgreso {
+  /** Lunes, AAAA-MM-DD. */
+  desde: string;
+  /** Domingo, AAAA-MM-DD (puede caer en el mes siguiente). */
+  hasta: string;
+  total: number;
+  hechas: number;
+  porcentaje: number;
+}
+
+/** Cuántos avisos de «Ayuda» (alertas SOS) hay en el periodo (SCRUM-296). */
+export interface ResumenAvisos {
+  total: number;
+  urgentes: number;
+  urgentes_sin_atender: number;
 }
 
 /** Lo que ha pedido el alumno con el botón «Ayuda» (tabla avisos_peticiones). */
@@ -75,10 +103,14 @@ export interface ProgresoAlumno {
   emociones: EmocionProgreso[];
   /** Solo los días que tienen tareas, en orden. */
   dias: DiaProgreso[];
+  /** Solo las semanas que tienen tareas, en orden (SCRUM-296). */
+  semanas?: SemanaProgreso[];
   /** En orden de día y hora. */
   tareas: TareaProgreso[];
   /** Del más reciente al más antiguo. */
   avisos: AvisoProgreso[];
+  /** Totales de los avisos del periodo (SCRUM-296). */
+  avisos_resumen?: ResumenAvisos;
   /**
    * Tipo de menú del comedor (alumnos.dieta_comedor: normal, turmix, sin_gluten...). No lo da
    * progreso_alumno: lo añade el servicio. null si no se ha podido leer.
