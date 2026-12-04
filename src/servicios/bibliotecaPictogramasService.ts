@@ -157,6 +157,47 @@ export function seleccionarArchivoImagenPropio(): Promise<ArchivoImagenSeleccion
   });
 }
 
+/** Margen antes de que caduque una URL firmada en el que ya se pide otra (5 minutos). */
+const MARGEN_RENOVAR_MS = 5 * 60 * 1000;
+
+/** URLs firmadas en memoria por ruta, con cuándo caducan (ms desde 1970). */
+const urlsFirmadas = new Map<string, { url: string; caduca: number }>();
+
+/** Vacía la memoria de URLs firmadas (para las pruebas y al cerrar sesión). */
+export function olvidarUrlsFirmadas(): void {
+  urlsFirmadas.clear();
+}
+
+/**
+ * URL firmada nueva para un archivo de `pictogramas-propios` (SCRUM-304). Sirve para las ayudas de
+ * Mi biblioteca (14 y 26): la URL que se guardó caduca, pero con la ruta se puede volver a firmar.
+ * El alumno puede firmar las de sus ayudas gracias a SCRUM-303. Se guarda en memoria mientras le
+ * queden más de 5 minutos. Devuelve null si no se puede (archivo borrado, sin permiso o sin red).
+ */
+export async function firmarRutaPictogramaPropio(
+  ruta: string,
+  ahora: number = Date.now(),
+): Promise<string | null> {
+  const guardada = urlsFirmadas.get(ruta);
+  if (guardada && guardada.caduca - ahora > MARGEN_RENOVAR_MS) return guardada.url;
+  try {
+    const { data, error } = await supabase.storage
+      .from(BUCKET_PICTOGRAMAS_PROPIOS)
+      .createSignedUrl(ruta, DURACION_URL_FIRMADA_SEGUNDOS);
+    if (error || !data?.signedUrl) {
+      urlsFirmadas.delete(ruta);
+      return null;
+    }
+    urlsFirmadas.set(ruta, {
+      url: data.signedUrl,
+      caduca: ahora + DURACION_URL_FIRMADA_SEGUNDOS * 1000,
+    });
+    return data.signedUrl;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Carga desde Supabase (`public.pictogramas_propios`) los pictogramas propios del usuario autenticado
  * para el rol activo (`tutor` o `familia`). La política RLS `propietario_id = auth.uid()` garantiza
