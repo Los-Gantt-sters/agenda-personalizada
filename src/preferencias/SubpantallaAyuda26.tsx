@@ -31,6 +31,7 @@ import {
   ayudaDesdeCatalogo26,
   necesidadesDesdeAyudas,
 } from "./ayudas";
+import { useAyudasFirmadas } from "../necesidades/useAyudasFirmadas";
 import { CATALOGO_AYUDAS_26, type PreferenciasApariencia } from "./opciones";
 
 /** Resultados que caben en la cuadrícula sin scroll (2 filas de 4). */
@@ -66,6 +67,8 @@ export function SubpantallaAyuda26({
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
   const elegidas = p.ayudas;
+  // Para pintarlas, las de Mi biblioteca con la URL recién firmada (SCRUM-304). Se guarda `elegidas`.
+  const elegidasConImagen = useAyudasFirmadas(elegidas);
 
   // Mi biblioteca del adulto que configura: la familia ve la suya; cualquier otro, la del tutor.
   const sesion = useSesionOpcional()?.sesion ?? null;
@@ -278,7 +281,10 @@ export function SubpantallaAyuda26({
                   {puedeQuitar ? <Text style={e.quitarHueco26}>✕</Text> : null}
                 </View>
                 <PictogramaTarea
-                  tarea={{ titulo: item.texto, pictograma_url: item.imagenUrl }}
+                  tarea={{
+                    titulo: item.texto,
+                    pictograma_url: elegidasConImagen[idx]?.imagenUrl || null,
+                  }}
                   tam={52}
                 />
                 <Text style={e.textoHuecoNombre26} numberOfLines={2}>

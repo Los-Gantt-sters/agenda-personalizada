@@ -20,6 +20,7 @@ import { ratioContraste } from "../temas";
 import { Icono, PictogramaInterfaz, Texto, useApariencia } from "../ui";
 import { OPCIONES_NECESIDADES_BASICAS } from "./opcionesNecesidades";
 import type { AyudaElegida, PantallaNecesidadesProps } from "./tipos";
+import { useAyudasFirmadas } from "./useAyudasFirmadas";
 
 /** Blanco o negro, el que más contraste dé sobre `fondo`. */
 const textoSobre = (fondo: string) =>
@@ -45,6 +46,9 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
   // Ayudas cuya imagen no ha cargado (p. ej. la URL firmada de Mi biblioteca ha caducado): en vez
   // de una tarjeta vacía se enseña su texto, aunque el canal sea solo pictograma.
   const [sinImagen, setSinImagen] = useState<ReadonlySet<string>>(() => new Set());
+  // Las de Mi biblioteca, con la URL recién firmada desde su ruta (SCRUM-304). Si no se puede
+  // firmar (pictograma borrado), llegan sin imagen y se enseña su texto.
+  const ayudasConImagen = useAyudasFirmadas(ayudas);
   if (!visible) return null;
 
   const verDibujo = canal !== "soloTexto";
@@ -81,9 +85,12 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
         <View style={estilos.contenido}>
           {/* Las 1-3 ayudas que eligió el adulto en la 26, en su orden. */}
           <View style={estilos.cuadriculaOpciones} testID="cuadricula-opciones-necesidades">
-            {ayudas.map((ayuda) => {
+            {ayudasConImagen.map((ayuda, i) => {
+              // Al pedirla se envía la ayuda tal como se guardó, no la copia con la URL nueva.
+              const guardada = ayudas[i] ?? ayuda;
               const texto = textoEnLa14(ayuda);
-              const imagenRota = sinImagen.has(ayuda.id);
+              const imagenRota =
+                !ayuda.imagenUrl || sinImagen.has(`${ayuda.id}|${ayuda.imagenUrl}`);
               return (
                 <TouchableOpacity
                   key={ayuda.id}
@@ -92,7 +99,7 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
                   accessibilityLabel={texto}
                   accessibilityHint={`Pulsa para pedir: ${texto}`}
                   activeOpacity={0.75}
-                  onPress={() => alSolicitar(ayuda)}
+                  onPress={() => alSolicitar(guardada)}
                   style={[
                     estilos.botonOpcionGigante,
                     { backgroundColor: colores.superficie, borderColor: colores.primario },
@@ -113,7 +120,11 @@ export const PantallaNecesidades: React.FC<PantallaNecesidadesProps> = ({
                         ]}
                         accessibilityIgnoresInvertColors
                         testID={`img-ayuda-${ayuda.id}`}
-                        onError={() => setSinImagen((antes) => new Set(antes).add(ayuda.id))}
+                        onError={() =>
+                          setSinImagen((antes) =>
+                            new Set(antes).add(`${ayuda.id}|${ayuda.imagenUrl}`),
+                          )
+                        }
                       />
                     </View>
                   )}
