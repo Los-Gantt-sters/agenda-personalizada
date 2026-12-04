@@ -36,7 +36,7 @@ import {
   etiquetaAmbito,
   etiquetaEmocion,
   paginar,
-  porcentajeHechas,
+  porcentajeDe,
   tarjetasResumen,
   type TonoTarjeta,
 } from "./resumen";
@@ -324,7 +324,7 @@ function Indicadores({ datos, hoy }: { datos: ProgresoAlumno | null; hoy: string
   const e = useEstilos(crearEstilos);
   const { colores } = useApariencia();
   const r = datos?.resumen;
-  const pct = r ? porcentajeHechas(r.hechas, r.total) : 0;
+  const pct = r ? porcentajeDe(r) : 0;
   const emocion = datos ? emocionMasFrecuente(datos) : null;
   // «Pendientes»: las que se pasaron sin hacer. Debajo, lo que está en curso o aún no toca.
   const pendientes = datos ? contarEstados(datos, hoy).pendientes : 0;
@@ -562,7 +562,7 @@ function FilaDia({
   const e = useEstilos(crearEstilos);
   const { colores, escalaLetra } = useApariencia();
   const ancho = (n: number) => ({ width: Math.round(n * escalaLetra) });
-  const pct = porcentajeHechas(d.hechas, d.total);
+  const pct = porcentajeDe(d);
   return (
     <Pressable
       style={({ pressed }) => [e.fila, { height: altoFila }, pressed && e.pulsado]}
