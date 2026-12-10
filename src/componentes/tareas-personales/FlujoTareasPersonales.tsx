@@ -529,6 +529,7 @@ export function FlujoTareasPersonales({
         tareaId={clave}
         repo={repo}
         pasosIniciales={pasosIniciales28s}
+        numeroPasos={borrador28.pasosCount}
         nombreAdulto={nombreUsuario}
         alSalir={alCerrarSesion}
         alAtras={() => setPantalla("28")}
