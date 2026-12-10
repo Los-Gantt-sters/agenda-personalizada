@@ -160,7 +160,7 @@ export function PantallaPermisosAlumno26d({
       setGuardadoOk(true);
       alGuardar?.(guardado);
     } catch {
-      // Sin conexión o sin permiso (solo el tutor del alumno puede cambiarlos): se avisa en pantalla.
+      // Sin conexión o sin permiso (solo su tutor o su familia pueden cambiarlos): se avisa.
       setGuardadoOk(false);
       setErrorGuardado(true);
     }
@@ -352,7 +352,7 @@ export function PantallaPermisosAlumno26d({
               <Pressable
                 testID="boton-vista-previa-07e"
                 accessibilityRole="button"
-                accessibilityLabel="Ver ejecución restringida del alumno"
+                accessibilityLabel="Ver la agenda del alumno con estos permisos"
                 onPress={() =>
                   alAbrirVistaPrevia07e({
                     formatosPermitidos,
@@ -362,7 +362,7 @@ export function PantallaPermisosAlumno26d({
                 }
                 style={({ pressed }) => [estilos.botonVistaPrevia, pressed && estilos.pulsado]}
               >
-                <Texto style={estilos.textoBotonVistaPrevia}>Ver ejecución restringida</Texto>
+                <Texto style={estilos.textoBotonVistaPrevia}>Ver su agenda</Texto>
               </Pressable>
             ) : null}
           </View>

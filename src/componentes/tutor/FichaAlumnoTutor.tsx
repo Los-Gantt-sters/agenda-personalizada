@@ -78,7 +78,7 @@ export function FichaAlumnoTutor({
     },
     {
       destino: "43",
-      icono: "cronometro",
+      icono: "estrella",
       titulo: "Progreso e historial",
       descripcion: "Completadas, pendientes, emociones y filtro por días/mes.",
     },

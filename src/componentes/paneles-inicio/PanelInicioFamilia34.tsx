@@ -6,19 +6,20 @@
  * Características y restricciones clave del boceto definitivo:
  * - Cabecera: «Panel de control · Familia», icono de casa, chip `FG · Familia García` y botón «Salir» (-> 05).
  * - Saludo: «Hola, Familia García · Alumno vinculado: Alejandro».
- * - Exactamente 5 tarjetas en cuadrícula de 2 columnas:
+ * - 6 tarjetas en cuadrícula de 2 columnas:
  *   1. «Agenda de Alejandro» (-> 40): destacada en color primario.
  *   2. «Progreso e historial» (-> 43).
- *   3. «Biblioteca de tareas» (-> 31).
+ *   3. «Mi biblioteca de tareas» (-> 31), con el mismo nombre que en el panel del tutor.
  *   4. «Mi biblioteca de pictogramas» (-> 51).
  *   5. «Preferencias» (-> 16).
+ *   6. «Permisos de Alejandro» (-> 26d): la familia también decide qué formatos ve su hijo.
  * - SIN tarjeta «Ficha de Alejandro» (antigua pantalla 38 eliminada).
  */
 
 import React from "react";
 import { PanelAdulto, type AccesoPanel } from "../../pantalla/PanelAdulto";
 
-export type DestinoPanelFamilia34 = "40" | "43" | "31" | "51" | "16";
+export type DestinoPanelFamilia34 = "40" | "43" | "31" | "51" | "16" | "26d";
 
 export interface PanelInicioFamilia34Props {
   /** Nombre de la familia mostrado en cabecera y saludo (`"Familia García"` por defecto). */
@@ -68,11 +69,11 @@ export function PanelInicioFamilia34({
       id: "biblioteca-tareas",
       testID: "tarjeta-familia-34-biblioteca-tareas",
       icono: "lista",
-      titulo: "Biblioteca de tareas",
+      titulo: "Mi biblioteca de tareas",
       descripcion:
         "Consulta las tareas que has creado, edítalas o asígnalas en horario de tarde/casa.",
       etiquetaAccesible:
-        "Biblioteca de tareas: consulta las tareas que has creado, edítalas o asígnalas en horario de tarde y casa",
+        "Mi biblioteca de tareas: consulta las tareas que has creado, edítalas o asígnalas en horario de tarde y casa",
       alPulsar: () => alNavegar?.("31"),
     },
     {
@@ -93,6 +94,15 @@ export function PanelInicioFamilia34({
       descripcion: "Colores, tipografía, botones, agenda y hasta 3 ayudas.",
       etiquetaAccesible: "Preferencias: colores, tipografía, botones, agenda y hasta 3 ayudas",
       alPulsar: () => alNavegar?.("16"),
+    },
+    {
+      id: "permisos-alumno",
+      testID: "tarjeta-familia-34-permisos",
+      icono: "candado",
+      titulo: `Permisos de ${nombreAlumnoVinculado}`,
+      descripcion: "Qué formatos ve en cada paso y si puede abrir Preferencias.",
+      etiquetaAccesible: `Permisos de ${nombreAlumnoVinculado}: qué formatos ve en cada paso y si puede abrir Preferencias`,
+      alPulsar: () => alNavegar?.("26d"),
     },
   ];
 
