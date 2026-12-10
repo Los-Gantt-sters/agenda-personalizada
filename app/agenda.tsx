@@ -1,8 +1,8 @@
 // Pantalla «Mi agenda» del estudiante (HU-06).
 // T-06.1: vista de tres bloques. T-06.2: la agenda se carga de Supabase, avanza al pulsar
 // «He terminado» y se actualiza sola con los cambios del tutor (Supabase Realtime).
-// Con /agenda?estudiante=<id> usa Supabase; sin ese parámetro abre la demo con datos de ejemplo
-// (hasta que el inicio de sesión del estudiante, HU-01, dé el id).
+// Con /agenda?estudiante=<id> usa Supabase. Sin ese parámetro, con Supabase vuelve a la entrada;
+// la demo con datos de ejemplo queda solo para las pruebas y para pedirla a propósito en desarrollo.
 // T-06.4: sin barras de scroll, barra de estado ni gestos del navegador que distraigan.
 // Mejoras de la profesora (noviembre de 2026):
 // - Como todas las pantallas, lleva cabecera («Mi agenda» y la fecha) y la barra de abajo.
@@ -28,7 +28,7 @@
 // su chip y «Salir»; el lugar de cada tarea, «Progreso e historial» y, la familia, «Nueva tarea».
 import { useEffect, useMemo, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   AgendaDelDia,
@@ -61,6 +61,7 @@ import {
   type PreferenciasApariencia,
 } from "../src/preferencias";
 import { useSesionOpcional } from "../src/sesion";
+import { supabaseConfigurado } from "../src/lib/supabaseClient";
 import { activarAlumnoDemo } from "../src/pantalla/useBotonesAlumno";
 import { TemaProvider } from "../src/temas";
 import { PictogramaInterfaz, Texto, fechaDeHoy, useApariencia } from "../src/ui";
@@ -174,6 +175,13 @@ export default function PantallaAgenda() {
       vigente = false;
     };
   }, [rolAdulto, estudiante]);
+
+  // Con Supabase no hay agenda de ejemplo: sin alumno se vuelve a la entrada. La demo solo queda
+  // para las pruebas (sin Supabase) y, en desarrollo, si se pide a propósito con ?aviso=prueba,
+  // ?pendiente=…, ?planb=prueba o ?alumnoDemo=1.
+  const demoPedida =
+    __DEV__ && Boolean(avisoPrueba || pendiente || planb === "prueba" || alumnoDemo === "1");
+  if (!estudiante && supabaseConfigurado && !demoPedida) return <Redirect href="/" />;
 
   const contenido = (
     <ContenidoAgenda

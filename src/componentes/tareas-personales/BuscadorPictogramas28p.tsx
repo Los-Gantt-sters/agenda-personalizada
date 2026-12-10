@@ -34,7 +34,10 @@ export interface BuscadorPictogramas28pProps {
   rol?: RolBibliotecaAdulto;
   /** Nombre del usuario mostrado en cabecera (`"Carmen Ruiz"` o `"Familia García"`). */
   nombreUsuario?: string;
-  /** Catálogo unificado de pictogramas ARASAAC + propios. */
+  /**
+   * Catálogo local de pictogramas. Con Supabase no se usa ninguno: los de ARASAAC salen de su API y
+   * los de «Mi biblioteca», de la base. Sin Supabase (pruebas), el de ejemplo.
+   */
   pictogramas?: PictogramaBuscador28p[];
   /** Filtro de fuente inicial (`"all"`, `"arasaac"` o `"mio"`). */
   fuenteInicial?: FuentePictograma28p;
@@ -58,10 +61,10 @@ export interface BuscadorPictogramas28pProps {
 export function BuscadorPictogramas28p({
   rol = "tutor",
   nombreUsuario,
-  pictogramas = PICTOGRAMAS_BUSCADOR_28P,
+  pictogramas = supabaseConfigurado ? [] : PICTOGRAMAS_BUSCADOR_28P,
   fuenteInicial = "all",
   busquedaInicial = "",
-  pictogramaSeleccionadoInicialId = "p-arasaac-agua",
+  pictogramaSeleccionadoInicialId = supabaseConfigurado ? "" : "p-arasaac-agua",
   alSeleccionarPictograma,
   alAtras = null,
   alCerrarSesion,
@@ -94,7 +97,7 @@ export function BuscadorPictogramas28p({
         );
       })
       .catch(() => {
-        // Sin conexión se mantiene el catálogo local de respaldo.
+        // Sin conexión «Mi biblioteca» se queda vacía: nunca se enseñan pictogramas de ejemplo.
       });
     return () => {
       vigente = false;
@@ -122,7 +125,11 @@ export function BuscadorPictogramas28p({
   }, [termino, arasaac.resultados, pictogramas]);
 
   const listaMios = useMemo<PictogramaBuscador28p[]>(() => {
-    const base = miosBd.length > 0 ? miosBd : pictogramas.filter((p) => p.fuente === "mio");
+    // Con Supabase, solo los del tutor o la familia guardados en la base.
+    const base =
+      supabaseConfigurado || miosBd.length > 0
+        ? miosBd
+        : pictogramas.filter((p) => p.fuente === "mio");
     if (termino.length === 0) return base;
     return base.filter((p) => normalizarTexto(p.titulo).includes(termino));
   }, [miosBd, pictogramas, termino]);
@@ -235,6 +242,18 @@ export function BuscadorPictogramas28p({
         {termino.length > 0 && arasaac.estado === "cargando" ? (
           <Texto style={estilos.textoEstadoArasaac} testID="cargando-arasaac-28p">
             Buscando en ARASAAC y Mi biblioteca…
+          </Texto>
+        ) : null}
+        {pictogramasVisibles.length === 0 &&
+        !(termino.length > 0 && arasaac.estado === "cargando") ? (
+          <Texto style={estilos.textoEstadoArasaac} testID="sin-pictogramas-28p">
+            {termino.length > 0 && arasaac.estado === "error"
+              ? "No se ha podido buscar en ARASAAC. Comprueba la conexión."
+              : termino.length > 0
+                ? `No hay pictogramas para «${busqueda.trim()}».`
+                : fuente === "mio"
+                  ? "Todavía no hay pictogramas en Mi biblioteca."
+                  : "Escribe una palabra para buscar en ARASAAC."}
           </Texto>
         ) : null}
         <View style={estilos.rejilla} testID="rejilla-pictogramas-28p">
