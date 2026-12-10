@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { idFormaAula } from "../../src/componentes/administracion/formasAula";
 import {
   ElegirAlumno26d,
@@ -173,11 +173,9 @@ export default function DocentePermisosAlumnoScreen() {
         entradaInicial={datos.entradaTrasLogin}
         mostrarPreferenciasInicial={datos.mostrarBotonPreferencias16}
         alGuardar={(guardados) => setPermisos(guardados)}
+        // Vista previa: su agenda real, que ya enseña solo los formatos que tiene permitidos.
         alAbrirVistaPrevia07e={() => {
-          router.push({
-            pathname: "/ejecucion-restringida",
-            params: { alumnoId: datos.alumnoId, nombre: elegido.nombre || datos.nombreAlumno },
-          });
+          router.push(`/agenda?estudiante=${encodeURIComponent(datos.alumnoId)}` as Href);
         }}
         alAtras={atrasALista ? () => setElegido(null) : volverAlPanel}
         alCerrarSesion={handleLogout}
