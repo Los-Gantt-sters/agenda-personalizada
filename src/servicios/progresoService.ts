@@ -121,7 +121,8 @@ async function leerValoracion(
       .gte("inicio", `${desde}T00:00:00`)
       .lte("inicio", `${hasta}T23:59:59`)
       .not("observaciones", "is", null)
-      .order("inicio", { ascending: false })
+      // La última escrita (aunque sea de una tarea de otro día del periodo)
+      .order("actualizado_en", { ascending: false })
       .limit(5);
     if (error || !data) return null;
     const fila = (data as { observaciones: string | null; inicio: string }[]).find(
@@ -135,7 +136,33 @@ async function leerValoracion(
   }
 }
 
+/**
+ * Valoración docente de una tarea (pantalla 43): se escribe en la ejecución de su asignación. Solo
+ * la pueden escribir los supervisores del alumno (RLS de ejecuciones). Si la tarea aún no se ha
+ * empezado no hay ejecución donde guardarla.
+ */
+export async function guardarValoracionDocente(asignacionId: string, texto: string): Promise<void> {
+  const limpio = texto.trim();
+  if (!limpio) throw new Error("Escribe la valoración antes de guardarla.");
+  const { data, error } = await supabase
+    .from("ejecuciones")
+    .update({ observaciones: limpio, actualizado_en: new Date().toISOString() })
+    .eq("asignacion_id", asignacionId)
+    .select("id");
+  if (error) {
+    throw new Error(
+      error.code === "42501"
+        ? "No tienes permiso para valorar a este alumno."
+        : "No se ha podido guardar la valoración. Comprueba la conexión e inténtalo otra vez.",
+    );
+  }
+  if (!data || data.length === 0) {
+    throw new Error("Esa tarea aún no se ha empezado: elige una que el alumno haya hecho.");
+  }
+}
+
 /** Repositorio del progreso contra Supabase, para pasárselo a la pantalla. */
 export const repositorioProgresoSupabase: RepositorioProgreso = {
   obtener: obtenerProgresoAlumno,
+  guardarValoracion: guardarValoracionDocente,
 };

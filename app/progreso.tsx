@@ -48,6 +48,8 @@ export default function PantallaProgreso() {
     <ProgresoHistorial43
       repo={real ? repositorioProgresoSupabase : repositorioProgresoDemo}
       estudianteId={real ? estudiante! : ESTUDIANTE_DEMO_PROGRESO}
+      // «Añadir valoración» (Valoración docente del resumen): solo el tutor o administración.
+      puedeValorar={rol === "tutor_docente" || rol === "admin"}
       alAtras={() => {
         if (router.canGoBack?.()) router.back();
         else router.replace((rol && PANEL_DE[rol]) || "/");
