@@ -87,8 +87,9 @@ export default function FamiliarPermisosAlumnoScreen() {
     <>
       <Stack.Screen options={{ title: `Permisos · ${alumno.nombre}` }} />
       <PantallaPermisosAlumno26d
-        // Se vuelve a montar al llegar los datos guardados, para que salgan marcados.
-        key={`${datos.alumnoId}-${permisos ? permisos.actualizadoEn : "cargando"}`}
+        // Se vuelve a montar una vez, al llegar los datos guardados, para que salgan marcados. Al
+        // guardar no: si no, se perdería el aviso «Permisos guardados» y parecería que no hace nada.
+        key={`${datos.alumnoId}-${permisos ? "cargados" : "cargando"}`}
         alumnoId={datos.alumnoId}
         nombreAlumno={alumno.nombre}
         nombreTutor={sesion?.user?.fullName ?? "Familia"}
