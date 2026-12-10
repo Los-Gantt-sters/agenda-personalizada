@@ -76,6 +76,23 @@ function obtenerIniciales(nombre: string): string {
     .join("");
 }
 
+/** Formatos con los que se abre: los guardados, o todos si no hay ninguno válido. */
+function formatosDeInicio(
+  formatos: readonly FormatoMultimediaAlumno[] | undefined,
+): FormatoMultimediaAlumno[] {
+  const norm = normalizarFormatosPermitidos(formatos ?? ORDEN_FORMATOS_MULTIMEDIA);
+  return norm.length > 0 ? norm : [...ORDEN_FORMATOS_MULTIMEDIA];
+}
+
+/** Resumen de unos permisos para saber si han cambiado (el orden de los formatos no cuenta). */
+function claveDePermisos(
+  formatos: readonly FormatoMultimediaAlumno[],
+  entrada: DestinoEntradaLoginAlumno,
+  mostrarPreferencias: boolean,
+): string {
+  return JSON.stringify([[...formatos].sort(), entrada, mostrarPreferencias]);
+}
+
 /**
  * Renderiza la Pantalla 26d simplificada de configuración de permisos del alumno.
  * @param props Propiedades de configuración inicial y callbacks
@@ -97,10 +114,9 @@ export function PantallaPermisosAlumno26d({
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
 
-  const [formatosPermitidos, setFormatosPermitidos] = useState<FormatoMultimediaAlumno[]>(() => {
-    const norm = normalizarFormatosPermitidos(formatosIniciales);
-    return norm.length > 0 ? norm : [...ORDEN_FORMATOS_MULTIMEDIA];
-  });
+  const [formatosPermitidos, setFormatosPermitidos] = useState<FormatoMultimediaAlumno[]>(() =>
+    formatosDeInicio(formatosIniciales),
+  );
   const [entradaTrasLogin, setEntradaTrasLogin] =
     useState<DestinoEntradaLoginAlumno>(entradaInicial);
   const [mostrarBotonPreferencias16, setMostrarBotonPreferencias16] = useState<boolean>(
@@ -109,6 +125,18 @@ export function PantallaPermisosAlumno26d({
   const [avisoMinimoFormato, setAvisoMinimoFormato] = useState<boolean>(false);
   const [guardadoOk, setGuardadoOk] = useState<boolean>(false);
   const [errorGuardado, setErrorGuardado] = useState<boolean>(false);
+  const [guardando, setGuardando] = useState<boolean>(false);
+  // Lo último guardado (o lo que había al abrir): «Guardar» solo se activa si algo ha cambiado.
+  const [claveGuardada, setClaveGuardada] = useState<string>(() =>
+    claveDePermisos(
+      formatosDeInicio(formatosIniciales),
+      entradaInicial,
+      mostrarPreferenciasInicial,
+    ),
+  );
+  const hayCambios =
+    claveDePermisos(formatosPermitidos, entradaTrasLogin, mostrarBotonPreferencias16) !==
+    claveGuardada;
 
   const notificarCambio = (
     nuevosFormatos: FormatoMultimediaAlumno[],
@@ -149,6 +177,7 @@ export function PantallaPermisosAlumno26d({
 
   const manejarGuardar = async () => {
     setErrorGuardado(false);
+    setGuardando(true);
     try {
       const guardado = await guardarPermisosAlumno26d({
         alumnoId,
@@ -158,11 +187,16 @@ export function PantallaPermisosAlumno26d({
         mostrarBotonPreferencias16,
       });
       setGuardadoOk(true);
+      setClaveGuardada(
+        claveDePermisos(formatosPermitidos, entradaTrasLogin, mostrarBotonPreferencias16),
+      );
       alGuardar?.(guardado);
     } catch {
       // Sin conexión o sin permiso (solo su tutor o su familia pueden cambiarlos): se avisa.
       setGuardadoOk(false);
       setErrorGuardado(true);
+    } finally {
+      setGuardando(false);
     }
   };
 
@@ -195,7 +229,8 @@ export function PantallaPermisosAlumno26d({
       simbolo={<Icono nombre="candado" tam={28} color={colores.primario} />}
       derecha={derecha}
       atras={alAtras}
-      adelante={manejarGuardar}
+      // Apagado si no hay nada nuevo que guardar (o mientras se guarda).
+      adelante={hayCambios && !guardando ? () => void manejarGuardar() : null}
       textoAdelante="Guardar"
     >
       <View style={estilos.contenedor} testID="pantalla-26d-permisos-alumno">
