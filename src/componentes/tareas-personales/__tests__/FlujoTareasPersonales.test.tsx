@@ -237,3 +237,22 @@ describe("Editar una tarea guardada y subir el «Número de pasos»", () => {
     expect(screen.getByText("Paso 3: (sin título)")).toBeTruthy();
   });
 });
+
+describe("Buscador de pictogramas de un paso (28s → 28p)", () => {
+  it("no se reinicia cuando el panel se repinta (p. ej. al comprobar las alertas SOS)", async () => {
+    const { rerender } = await render(
+      <FlujoTareasPersonales rol="tutor" pantallaInicial="28" alCerrarSesion={() => {}} />,
+    );
+    await fireEvent.press(screen.getByLabelText("Pasos"));
+    await screen.findByTestId("pantalla-28s-editor-pasos");
+    await fireEvent.press(screen.getByTestId("btn-28s-elegir-picto"));
+    await fireEvent.changeText(screen.getByTestId("input-buscar-picto-28p"), "jabón");
+
+    // El panel se repinta y pasa funciones nuevas (como hace cada 5 s con las alertas SOS)
+    await rerender(
+      <FlujoTareasPersonales rol="tutor" pantallaInicial="28" alCerrarSesion={() => {}} />,
+    );
+
+    expect(screen.getByTestId("input-buscar-picto-28p").props.value).toBe("jabón");
+  });
+});

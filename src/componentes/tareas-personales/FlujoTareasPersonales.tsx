@@ -43,7 +43,7 @@ import {
   type TareaBiblioteca31,
 } from "./datosTareasPersonales";
 import { EditorTarea28, type DatosGeneralesTarea28 } from "./EditorTarea28";
-import { EditorPasos28s } from "../pasos/EditorPasos28s";
+import { EditorPasos28s, type PropsBuscadorPictograma } from "../pasos/EditorPasos28s";
 import { crearRepositorioPasosMemoria } from "../pasos/repositorioPasosMemoria";
 import type { PasoTarea } from "../agenda/tipos";
 import { repositorioPasosSupabase, type RepositorioPasos } from "../../servicios/pasosService";
@@ -152,6 +152,38 @@ export function FlujoTareasPersonales({
   usuarioId = null,
 }: FlujoTareasPersonalesProps) {
   const [pantalla, setPantalla] = useState<PantallaFlujoTareas>(pantallaInicial);
+  // «Salir» más reciente, para el buscador de pictogramas de los pasos (que no debe cambiar).
+  const alCerrarSesionRef = useRef(alCerrarSesion);
+  useEffect(() => {
+    alCerrarSesionRef.current = alCerrarSesion;
+  }, [alCerrarSesion]);
+  // Buscador de pictogramas de cada paso en 28s (28p de la HU-07: ARASAAC y «Mi biblioteca»).
+  // Se crea una sola vez: si fuera una función nueva en cada render, React lo montaría de nuevo
+  // cada vez que el panel se repinta (p. ej. al comprobar las alertas SOS cada 5 s) y se perdería
+  // lo escrito y los resultados de ARASAAC.
+  const conSalir = Boolean(alCerrarSesion);
+  const BuscadorPictogramaPasos = useMemo(
+    () =>
+      function BuscadorPictogramaPasos({ alElegir, alAtras }: PropsBuscadorPictograma) {
+        return (
+          <BuscadorPictogramas28p
+            rol={rol}
+            nombreUsuario={nombreUsuario}
+            alSeleccionarPictograma={(picto) => {
+              if (!picto) return alAtras();
+              alElegir({
+                id: picto.pictogramaId,
+                url: picto.pictogramaUrl,
+                origen: picto.fuente === "mio" ? "propio" : "arasaac",
+              });
+            }}
+            alAtras={alAtras}
+            alCerrarSesion={conSalir ? () => alCerrarSesionRef.current?.() : undefined}
+          />
+        );
+      },
+    [rol, nombreUsuario, conSalir],
+  );
   const repoMemoria = useMemo(() => crearRepositorioPasosMemoria(), []);
   const archivosPendientesRef = useRef<Map<string, ArchivoPendientePaso>>(new Map());
   const repo = useMemo<RepositorioPasos>(() => {
@@ -534,23 +566,7 @@ export function FlujoTareasPersonales({
         alSalir={alCerrarSesion}
         alAtras={() => setPantalla("28")}
         onGuardado={manejarPasosGuardados28s}
-        // 28p de la HU-07: ARASAAC y «Mi biblioteca».
-        BuscadorPictograma={({ alElegir, alAtras }) => (
-          <BuscadorPictogramas28p
-            rol={rol}
-            nombreUsuario={nombreUsuario}
-            alSeleccionarPictograma={(picto) => {
-              if (!picto) return alAtras();
-              alElegir({
-                id: picto.pictogramaId,
-                url: picto.pictogramaUrl,
-                origen: picto.fuente === "mio" ? "propio" : "arasaac",
-              });
-            }}
-            alAtras={alAtras}
-            alCerrarSesion={alCerrarSesion}
-          />
-        )}
+        BuscadorPictograma={BuscadorPictogramaPasos}
       />
     );
   }
