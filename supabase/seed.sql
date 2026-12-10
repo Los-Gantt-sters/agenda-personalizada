@@ -292,8 +292,8 @@ VALUES (
     'Lectura relajada de cuentos adaptados o fichas en la biblioteca.',
     'pedagogica',
     'general',
-    2849,
-    'https://static.arasaac.org/pictograms/2849/2849_500.png',
+    7141,
+    'https://static.arasaac.org/pictograms/7141/7141_500.png',
     'centro',
     'media',
     45,
@@ -316,8 +316,8 @@ VALUES
         'Saludo, calendario del día y reparto de responsabilidades.',
         'rutina',
         'general',
-        2841,
-        'https://static.arasaac.org/pictograms/2841/2841_500.png',
+        27574,
+        'https://static.arasaac.org/pictograms/27574/27574_500.png',
         'centro',
         'alta',
         NULL,
@@ -336,8 +336,8 @@ VALUES
         'Encargo vocacional: encuadernar y plastificar documentos del colegio.',
         'encargo',
         'reprografia',
-        3120,
-        'https://static.arasaac.org/pictograms/3120/3120_500.png',
+        8586,
+        'https://static.arasaac.org/pictograms/8586/8586_500.png',
         'centro',
         'alta',
         '55555555-5555-5555-5555-555555555550',
@@ -356,8 +356,8 @@ VALUES
         'Higiene antes del almuerzo.',
         'rutina',
         'general',
-        2450,
-        'https://static.arasaac.org/pictograms/2450/2450_500.png',
+        8975,
+        'https://static.arasaac.org/pictograms/8975/8975_500.png',
         'centro',
         'media',
         NULL,
@@ -376,8 +376,8 @@ VALUES
         'Merendar en casa.',
         'personal',
         'general',
-        2345,
-        'https://static.arasaac.org/pictograms/2345/2345_500.png',
+        4695,
+        'https://static.arasaac.org/pictograms/4695/4695_500.png',
         'hogar',
         'baja',
         NULL,
@@ -395,15 +395,14 @@ SET titulo = EXCLUDED.titulo, tipo = EXCLUDED.tipo, subtipo = EXCLUDED.subtipo;
 -- 10. Pasos y Recursos Multimedia
 INSERT INTO public.pasos_tarea (id, tarea_id, orden, texto, imagen_url)
 VALUES 
-    ('66666666-6666-6666-6666-666666666661', '55555555-5555-5555-5555-555555555552', 1, 'Recoger folios en secretaría', 'https://static.arasaac.org/pictograms/6120/6120_500.png'),
-    ('66666666-6666-6666-6666-666666666662', '55555555-5555-5555-5555-555555555552', 2, 'Colocar la espiral de encuadernar', 'https://static.arasaac.org/pictograms/6121/6121_500.png'),
-    ('66666666-6666-6666-6666-666666666663', '55555555-5555-5555-5555-555555555552', 3, 'Entregar los cuadernos terminados', 'https://static.arasaac.org/pictograms/6122/6122_500.png')
+    ('66666666-6666-6666-6666-666666666661', '55555555-5555-5555-5555-555555555552', 1, 'Recoger folios en secretaría', 'https://static.arasaac.org/pictograms/9876/9876_500.png'),
+    ('66666666-6666-6666-6666-666666666662', '55555555-5555-5555-5555-555555555552', 2, 'Colocar la espiral de encuadernar', 'https://static.arasaac.org/pictograms/16301/16301_500.png'),
+    ('66666666-6666-6666-6666-666666666663', '55555555-5555-5555-5555-555555555552', 3, 'Entregar los cuadernos terminados', 'https://static.arasaac.org/pictograms/17038/17038_500.png')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.recursos_multimedia (id, paso_id, tipo, archivo_url, descripcion_alternativa, origen)
 VALUES 
-    ('77777777-7777-7777-7777-777777777771', '66666666-6666-6666-6666-666666666661', 'pictograma', 'https://static.arasaac.org/pictograms/6120/6120_500.png', 'Folios de papel', 'arasaac'),
-    ('77777777-7777-7777-7777-777777777772', '66666666-6666-6666-6666-666666666662', 'imagen', 'https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=240', 'Máquina encuadernadora', 'propio')
+    ('77777777-7777-7777-7777-777777777771', '66666666-6666-6666-6666-666666666661', 'pictograma', 'https://static.arasaac.org/pictograms/9876/9876_500.png', 'Fotocopia de los folios', 'arasaac')
 ON CONFLICT (id) DO NOTHING;
 
 -- 11. Planificación Diaria / Asignaciones
