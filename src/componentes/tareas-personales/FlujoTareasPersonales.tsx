@@ -12,6 +12,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { urlImagenPictograma } from "../../arasaac/urls";
+import { supabaseConfigurado } from "../../lib/supabaseClient";
 import { obtenerAlumnosDeFamilia } from "../../servicios/agendaAdultoService";
 import { obtenerAlumnosDelAula, obtenerAulasDelTutor } from "../../servicios/aulasTutorService";
 import {
@@ -119,6 +120,15 @@ export interface FlujoTareasPersonalesProps {
   usuarioId?: string | null;
 }
 
+/** Tarea nueva en blanco: sin título, sin pictograma y con un paso. */
+const BORRADOR_VACIO: DatosGeneralesTarea28 = {
+  titulo: "",
+  descripcion: "",
+  pictogramaId: 0,
+  pictogramaNombre: "",
+  pasosCount: 1,
+};
+
 /**
  * Componente integrador del flujo `31 <-> 28 <-> 28p -> 28ok` y `31 -> 28b -> 28c`
  * con aislamiento por rol activo y soporte de edición individual por alumno.
@@ -131,7 +141,8 @@ export function FlujoTareasPersonales({
   pantallaInicial = "31",
   alumnoEditadoInicial = null,
   tareaInicialId,
-  catalogoInicial = CATALOGO_BIBLIOTECA_31,
+  // Con Supabase, la biblioteca sale solo de la base (vacía hasta que carga); sin ella, la de ejemplo.
+  catalogoInicial = supabaseConfigurado ? [] : CATALOGO_BIBLIOTECA_31,
   alVolverPanel,
   alVolverAgendaAlumno,
   alHorarioGuardado,
@@ -271,15 +282,19 @@ export function FlujoTareasPersonales({
 
   const [tareaActivaId, setTareaActivaId] = useState<string | null>(tareaPorDefecto?.id ?? null);
 
-  const [borrador28, setBorrador28] = useState<DatosGeneralesTarea28>(() => ({
-    titulo: tareaPorDefecto?.titulo ?? "Lavarse las manos",
-    descripcion:
-      tareaPorDefecto?.descripcion ??
-      "Tarea de higiene antes del recreo y del comedor con pictogramas y audio.",
-    pictogramaId: tareaPorDefecto?.pictogramaId ?? 2443,
-    pictogramaNombre: tareaPorDefecto?.titulo ?? "Lavarse las manos",
-    pasosCount: tareaPorDefecto?.pasosCount ?? 5,
-  }));
+  const [borrador28, setBorrador28] = useState<DatosGeneralesTarea28>(() =>
+    supabaseConfigurado && !tareaPorDefecto
+      ? BORRADOR_VACIO
+      : {
+          titulo: tareaPorDefecto?.titulo ?? "Lavarse las manos",
+          descripcion:
+            tareaPorDefecto?.descripcion ??
+            "Tarea de higiene antes del recreo y del comedor con pictogramas y audio.",
+          pictogramaId: tareaPorDefecto?.pictogramaId ?? 2443,
+          pictogramaNombre: tareaPorDefecto?.titulo ?? "Lavarse las manos",
+          pasosCount: tareaPorDefecto?.pasosCount ?? 5,
+        },
+  );
 
   const [seleccion28b, setSeleccion28b] = useState<SeleccionAsignacion28b | null>(null);
   const [ultimoOverrideAlumno, setUltimoOverrideAlumno] = useState<{
@@ -307,6 +322,12 @@ export function FlujoTareasPersonales({
     setAvisoError(null);
     setTareaActivaId(null);
     setAlumnoEditado(null);
+    // Con Supabase, una tarea nueva empieza en blanco: nada de datos de ejemplo.
+    if (supabaseConfigurado) {
+      setBorrador28(BORRADOR_VACIO);
+      setPantalla("28");
+      return;
+    }
     setBorrador28({
       titulo: rol === "familia" ? "Preparar la mochila" : "Lavarse las manos",
       descripcion: "Tarea paso a paso en Lectura Fácil con pictogramas y audio.",
@@ -567,8 +588,10 @@ export function FlujoTareasPersonales({
         nombreUsuario={nombreUsuario}
         tituloTarea={borrador28.titulo}
         pictogramaTareaId={borrador28.pictogramaId}
-        clases={clases28b}
-        alumnosPorClase={alumnosPorClase28b}
+        // Con Supabase, solo las clases y alumnos de la base (ninguno mientras cargan).
+        clases={supabaseConfigurado ? (clases28b ?? []) : clases28b}
+        alumnos={supabaseConfigurado ? [] : undefined}
+        alumnosPorClase={supabaseConfigurado ? (alumnosPorClase28b ?? {}) : alumnosPorClase28b}
         claseInicialId={clases28b?.[0]?.id}
         alContinuarHorario={(seleccion) => {
           setSeleccion28b(seleccion);

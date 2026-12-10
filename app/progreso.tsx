@@ -1,11 +1,11 @@
 // Pantalla 43 «Progreso e historial» (HU-25 · SCRUM-144), la misma para el tutor y la familia.
 // Con /progreso?estudiante=<id> usa los datos de Supabase (función progreso_alumno, SCRUM-145); sin
-// ese parámetro, o con un alumno de ejemplo, abre la demo con datos de ejemplo.
+// ese parámetro, o con un alumno de ejemplo, vuelve al panel; la demo queda solo para las pruebas.
 // Se llega desde la ficha del alumno (pantalla 37) y desde el panel de la familia (pantalla 34):
 // esas pantallas solo tienen que abrir esta ruta con el id del alumno.
 import { useEffect } from "react";
 import { Platform } from "react-native";
-import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 
 import {
   ESTUDIANTE_DEMO_PROGRESO,
@@ -15,6 +15,7 @@ import {
 import { esIdDeAlumnoReal } from "../src/servicios/destinoAgendaAlumno";
 import { repositorioProgresoSupabase } from "../src/servicios/progresoService";
 import { useSesionOpcional } from "../src/sesion";
+import { supabaseConfigurado } from "../src/lib/supabaseClient";
 import type { UserRole } from "../src/tipos/auth";
 
 /** Panel al que vuelve cada adulto con «Atrás» si no hay pantalla anterior (p. ej. tras recargar). */
@@ -39,6 +40,9 @@ export default function PantallaProgreso() {
       document.title = "Progreso e historial · Agensible";
     }
   }, []);
+
+  // Con Supabase no hay progreso de ejemplo: sin un alumno de la base se vuelve al panel.
+  if (!real && supabaseConfigurado) return <Redirect href={(rol && PANEL_DE[rol]) || "/"} />;
 
   return (
     <ProgresoHistorial43

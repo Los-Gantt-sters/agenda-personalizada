@@ -4,7 +4,8 @@
  */
 
 import React from "react";
-import { Stack, useRouter } from "expo-router";
+import { Redirect, Stack, useRouter } from "expo-router";
+import { supabaseConfigurado } from "../src/lib/supabaseClient";
 import { PantallaReprografia12 } from "../src/componentes/reprografia";
 import { useNecesidadesOpcional } from "../src/necesidades";
 
@@ -15,6 +16,9 @@ import { useNecesidadesOpcional } from "../src/necesidades";
 export default function ReprografiaScreen() {
   const router = useRouter();
   const necesidades = useNecesidadesOpcional();
+
+  // Sus pasos están escritos en el código, no en la base: con Supabase no se abre.
+  if (supabaseConfigurado) return <Redirect href="/" />;
 
   return (
     <>

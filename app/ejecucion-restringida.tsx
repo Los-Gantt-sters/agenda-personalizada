@@ -4,7 +4,8 @@
  */
 
 import React, { useEffect, useState } from "react";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { supabaseConfigurado } from "../src/lib/supabaseClient";
 import { PantallaEjecucionRestringida07e } from "../src/componentes/permisos-alumno";
 import {
   crearPermisosRestringidosDemo07e,
@@ -46,6 +47,10 @@ export default function EjecucionRestringidaScreen() {
       activo = false;
     };
   }, [alumnoId, nombreParam]);
+
+  // Sus pasos («Lavarse las manos») están escritos en el código, no en la base: con Supabase no se
+  // abre. Los permisos de cada alumno se aplican en su agenda real.
+  if (supabaseConfigurado) return <Redirect href="/" />;
 
   return (
     <>
