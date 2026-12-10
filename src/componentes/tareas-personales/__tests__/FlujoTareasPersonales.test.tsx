@@ -7,12 +7,17 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { FlujoTareasPersonales } from "../FlujoTareasPersonales";
+import { crearRepositorioPasosMemoria } from "../../pasos/repositorioPasosMemoria";
+import * as tareasBibliotecaService from "../../../servicios/tareasBibliotecaService";
 
 /** En 28s, escribe un título en cada uno de los `n` pasos (vacíos en una tarea nueva). */
 async function titularPasos28s(n: number) {
   for (let i = 1; i <= n; i++) {
     await fireEvent.press(screen.getByTestId(`fila-paso-${i}`));
     await fireEvent.changeText(screen.getByTestId("campo-titulo-paso"), `Mi paso ${i}`);
+    // Cada paso necesita pictograma: se elige el primero del buscador (28p)
+    await fireEvent.press(screen.getByTestId("btn-28s-elegir-picto"));
+    await fireEvent.press(screen.getByTestId("btn-barra-adelante"));
   }
 }
 
@@ -150,6 +155,9 @@ describe("HU-10 (SCRUM-95): editor de pasos 28s dentro del flujo 28 -> 28s -> 28
     await screen.findByTestId("pantalla-28s-editor-pasos");
     await fireEvent.press(screen.getByTestId("btn-28s-anadir"));
     await fireEvent.changeText(screen.getByTestId("campo-titulo-paso"), "Cierra el grifo");
+    // Cada paso necesita pictograma: se elige el primero del buscador (28p)
+    await fireEvent.press(screen.getByTestId("btn-28s-elegir-picto"));
+    await fireEvent.press(screen.getByTestId("btn-barra-adelante"));
     await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
 
     expect(await screen.findByTestId("pantalla-28ok-confirmacion")).toBeTruthy();
@@ -187,5 +195,45 @@ describe("HU-10 (SCRUM-95): editor de pasos 28s dentro del flujo 28 -> 28s -> 28
     await fireEvent.press(screen.getByLabelText("Seleccionar"));
 
     expect(screen.getByTestId("pantalla-28s-editor-pasos")).toBeTruthy();
+  });
+});
+
+describe("Editar una tarea guardada y subir el «Número de pasos»", () => {
+  it("28s ya trae los pasos nuevos en blanco, sin tener que pulsar «Añadir paso»", async () => {
+    const ID = "00000000-0000-0000-0000-0000000000a1";
+    jest.spyOn(tareasBibliotecaService, "listarTareasBiblioteca").mockResolvedValue({
+      estado: "ok",
+      datos: [
+        {
+          id: ID,
+          owner: "tutor",
+          mine: true,
+          titulo: "Ir al baño",
+          descripcion: "",
+          pictogramaId: 6929,
+          pictogramaUrl: "https://static.arasaac.org/pictograms/6929/6929_500.png",
+          pasosCount: 2,
+          subtitulo: "2 pasos",
+        },
+      ],
+    });
+    const repo = crearRepositorioPasosMemoria({
+      [ID]: [
+        { id: "a", orden: 1, titulo: "Entra", texto: "", pictograma_url: "https://picto/1.png" },
+        { id: "b", orden: 2, titulo: "Sal", texto: "", pictograma_url: "https://picto/2.png" },
+      ],
+    });
+    await render(
+      <FlujoTareasPersonales rol="tutor" usarBaseDeDatos usuarioId={null} repoPasos={repo} />,
+    );
+
+    await fireEvent.press(await screen.findByTestId(`btn-31-editar-${ID}`));
+    expect(screen.getByTestId("texto-contador-pasos-28")).toHaveTextContent("2 pasos");
+    await fireEvent.press(screen.getByLabelText("Aumentar número de pasos"));
+    await fireEvent.press(screen.getByLabelText("Pasos"));
+
+    expect(await screen.findByText("Pasos de la tarea (3)")).toBeTruthy();
+    expect(screen.getByText("Paso 1: Entra")).toBeTruthy();
+    expect(screen.getByText("Paso 3: (sin título)")).toBeTruthy();
   });
 });
