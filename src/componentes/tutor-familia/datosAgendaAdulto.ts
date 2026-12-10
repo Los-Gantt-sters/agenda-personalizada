@@ -34,11 +34,11 @@ export const FORMATOS_MULTIMEDIA: {
   etiqueta: string;
   pictogramaId: number;
 }[] = [
-  { clave: "pictograma", etiqueta: "Pictograma", pictogramaId: 31907 },
-  { clave: "texto", etiqueta: "Texto", pictogramaId: 24508 },
-  { clave: "foto", etiqueta: "Foto", pictogramaId: 6961 },
-  { clave: "video", etiqueta: "Vídeo", pictogramaId: 6247 },
-  { clave: "audio", etiqueta: "Audio", pictogramaId: 5993 },
+  { clave: "pictograma", etiqueta: "Pictograma", pictogramaId: 15018 },
+  { clave: "texto", etiqueta: "Texto", pictogramaId: 37340 },
+  { clave: "foto", etiqueta: "Foto", pictogramaId: 7107 },
+  { clave: "video", etiqueta: "Vídeo", pictogramaId: 25524 },
+  { clave: "audio", etiqueta: "Audio", pictogramaId: 6572 },
 ];
 
 export const PASOS_LAVARSE_MANOS: PasoTareaAdulto[] = [
@@ -88,8 +88,8 @@ export const PASOS_PREPARAR_MOCHILA: PasoTareaAdulto[] = [
   {
     orden: 2,
     texto: "Guarda el cuaderno y el estuche para mañana.",
-    pictogramaId: 24508,
-    pictogramaUrl: urlImagenPictograma(24508, 500),
+    pictogramaId: 37189,
+    pictogramaUrl: urlImagenPictograma(37189, 500),
     descripcionFoto: "Fotografía real del cuaderno y el estuche de Lucas.",
     descripcionVideo: "Vídeo doméstico: meter el cuaderno y el estuche.",
   },
@@ -191,8 +191,8 @@ export const AGENDA_ADULTO_DEMO: {
       duracionMinutos: 45,
       ambito: "escolar",
       estado: "despues",
-      pictogramaId: 3092,
-      pictogramaUrl: urlImagenPictograma(3092, 500),
+      pictogramaId: 8586,
+      pictogramaUrl: urlImagenPictograma(8586, 500),
       pasos: [],
     },
     {

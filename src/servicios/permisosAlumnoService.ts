@@ -23,11 +23,11 @@ export const ORDEN_FORMATOS_MULTIMEDIA: readonly FormatoMultimediaAlumno[] = [
 ] as const;
 
 export const CATALOGO_FORMATOS_MULTIMEDIA: readonly DefinicionFormatoMultimedia[] = [
-  { clave: "pictograma", etiqueta: "Pictograma", pictogramaId: 31907 },
-  { clave: "texto", etiqueta: "Texto", pictogramaId: 24508 },
-  { clave: "foto", etiqueta: "Foto", pictogramaId: 6961 },
-  { clave: "video", etiqueta: "Vídeo", pictogramaId: 6247 },
-  { clave: "audio", etiqueta: "Audio", pictogramaId: 5993 },
+  { clave: "pictograma", etiqueta: "Pictograma", pictogramaId: 15018 },
+  { clave: "texto", etiqueta: "Texto", pictogramaId: 37340 },
+  { clave: "foto", etiqueta: "Foto", pictogramaId: 7107 },
+  { clave: "video", etiqueta: "Vídeo", pictogramaId: 25524 },
+  { clave: "audio", etiqueta: "Audio", pictogramaId: 6572 },
 ] as const;
 
 export const FORMATOS_RESTRINGIDOS_DEMO_07E: readonly FormatoMultimediaAlumno[] = [
