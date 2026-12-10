@@ -42,6 +42,7 @@ import {
 } from "./resumen";
 import type { DiaProgreso, ProgresoAlumno, RepositorioProgreso, TareaProgreso } from "./tipos";
 import { useProgresoAlumno } from "./useProgresoAlumno";
+import { VentanaValoracion43 } from "./VentanaValoracion43";
 
 /** Alto de una fila de la tabla con la letra normal (con letra grande crece en proporción). */
 export const ALTO_FILA = 46;
@@ -80,6 +81,11 @@ export interface ProgresoHistorial43Props {
   alCerrarSesion?: () => void;
   /** Fecha de hoy: solo para las pruebas. */
   hoy?: Date;
+  /**
+   * Si quien mira puede añadir la valoración docente (el tutor). Hace falta además que el
+   * repositorio sepa guardarla (`guardarValoracion`).
+   */
+  puedeValorar?: boolean;
 }
 
 export function ProgresoHistorial43(props: ProgresoHistorial43Props) {
@@ -100,6 +106,7 @@ function Pantalla43({
   usuario,
   alCerrarSesion,
   hoy: hoyFijo,
+  puedeValorar = false,
 }: ProgresoHistorial43Props) {
   const e = useEstilos(crearEstilos);
   const { colores, escalaLetra } = useApariencia();
@@ -114,6 +121,9 @@ function Pantalla43({
   const [calendario, setCalendario] = useState(false);
   const [pagina, setPagina] = useState(0);
   const { datos, cargando, error, recargar } = useProgresoAlumno(repo, estudianteId, periodo);
+  const [valorando, setValorando] = useState(false);
+  const guardarValoracion = repo.guardarValoracion;
+  const conValoracion = puedeValorar && Boolean(guardarValoracion);
 
   // Al cambiar de periodo o de vista se vuelve a la primera página.
   const setPeriodo = (p: Periodo) => {
@@ -254,10 +264,27 @@ function Pantalla43({
                 hoy={hoyISO}
               />
               {/* 4. Resumen del periodo (derecha) */}
-              <ResumenPeriodo datos={error ? null : datos} hoy={hoyISO} />
+              <ResumenPeriodo
+                datos={error ? null : datos}
+                hoy={hoyISO}
+                alValorar={conValoracion && datos && !error ? () => setValorando(true) : undefined}
+              />
             </View>
           </>
         )}
+        {conValoracion && guardarValoracion ? (
+          <VentanaValoracion43
+            visible={valorando}
+            nombreAlumno={nombre}
+            tareas={datos?.tareas ?? []}
+            alGuardar={async (tareaId, texto) => {
+              await guardarValoracion(tareaId, texto);
+              // Se vuelve a pedir el periodo: la tarjeta «Valoración docente» ya la enseña.
+              recargar();
+            }}
+            alCerrar={() => setValorando(false)}
+          />
+        ) : null}
       </View>
     </MarcoPantalla>
   );
@@ -588,7 +615,16 @@ function FilaDia({
 }
 
 /** El resumen de la derecha: tarjetas de color que se ajustan al alto que hay (sin scroll). */
-function ResumenPeriodo({ datos, hoy }: { datos: ProgresoAlumno | null; hoy: string }) {
+function ResumenPeriodo({
+  datos,
+  hoy,
+  alValorar,
+}: {
+  datos: ProgresoAlumno | null;
+  hoy: string;
+  /** «Añadir valoración» (solo el tutor). Sin él no sale el botón. */
+  alValorar?: () => void;
+}) {
   const e = useEstilos(crearEstilos);
   const [compacto, setCompacto] = useState(false);
   // Con datos nuevos se vuelve al detalle completo y se mide otra vez.
@@ -628,6 +664,14 @@ function ResumenPeriodo({ datos, hoy }: { datos: ProgresoAlumno | null; hoy: str
         {tarjetas.map((t) => (
           <TarjetaDeResumen key={t.id} {...t} lineas={lineas} />
         ))}
+        {alValorar ? (
+          <Boton
+            texto="Añadir valoración"
+            icono="lapiz"
+            alPulsar={alValorar}
+            testID="boton-anadir-valoracion"
+          />
+        ) : null}
       </View>
     </View>
   );
