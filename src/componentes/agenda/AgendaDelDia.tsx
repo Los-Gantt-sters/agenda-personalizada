@@ -153,6 +153,22 @@ export function AgendaDelDia({
   const [vistaDetalle, setVistaDetalle] = useState<VistaTarea | undefined>(undefined);
   // HU-22: cambios a Plan B que el alumno ya ha visto en la 08c (por entrada y tarea nueva).
   const [planesVistos, setPlanesVistos] = useState<string[]>([]);
+  // SCRUM-293: si el tutor quita el Plan B de una tarea, el aviso 08c vuelve a salir cuando lo
+  // active otra vez (la clave sería la misma y se daría por visto). Se recalcula al renderizar,
+  // como `enCursoVista` más abajo.
+  const clavesPlanB = entradas
+    .filter((e) => e.plan_b)
+    .map((e) => `${e.id}:${e.tarea.id}`)
+    .join("|");
+  const [clavesPlanBAntes, setClavesPlanBAntes] = useState(clavesPlanB);
+  if (clavesPlanB !== clavesPlanBAntes) {
+    setClavesPlanBAntes(clavesPlanB);
+    const activos = clavesPlanB.split("|");
+    setPlanesVistos((vistos) => {
+      const siguen = vistos.filter((clave) => activos.includes(clave));
+      return siguen.length === vistos.length ? vistos : siguen;
+    });
+  }
   // HU-10: paso y formato de cada tarea con pasos (07), para volver a ellos desde 08.
   const [vistasPasos, setVistasPasos] = useState<Record<string, VistaPasos>>({});
   // HU-10: tarea cuyos pasos se están viendo todos a la vez (07f).
