@@ -56,6 +56,7 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/migrations/20261110000000_secuencia_dia.sql \
          supabase/migrations/20261123100000_auto_pendiente.sql \
          supabase/migrations/20261124000000_aulas_configurables.sql \
+         supabase/migrations/20261124100000_menus_y_alergias.sql \
          supabase/migrations/20261124230000_requiere_inicio_fin.sql \
          supabase/migrations/20261126000000_seguridad_perfiles_vinculos.sql \
          supabase/migrations/20261128000000_progreso_alumno.sql \
@@ -64,6 +65,7 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/migrations/20261130000000_plan_b_asignaciones.sql \
          supabase/migrations/20261130100000_acceso_alumnos_sin_sesion.sql \
          supabase/migrations/20261130200000_cuenta_alumno_al_dar_de_alta.sql \
+         supabase/migrations/20261211000000_alta_usuarios_50b.sql \
          supabase/tests/secuencia_dia_test.sql \
          supabase/tests/auto_pendiente_test.sql \
          supabase/tests/seguridad_perfiles_vinculos_test.sql \
@@ -72,13 +74,14 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/tests/emociones_feedback_test.sql \
          supabase/tests/plan_b_test.sql \
          supabase/tests/acceso_alumnos_test.sql \
-         supabase/tests/cuenta_alumno_test.sql; do
+         supabase/tests/cuenta_alumno_test.sql \
+         supabase/tests/alta_usuarios_test.sql; do
   docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < "$f" || break
 done
 docker stop pg-prueba
 ```
 
-Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` y `NOTICE: cuenta_alumno: las 9 comprobaciones pasan`.
+Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` `NOTICE: cuenta_alumno: las 9 comprobaciones pasan` y `NOTICE: alta_usuarios: las 12 comprobaciones pasan`.
 
 ## Caducidad automática (SCRUM-265 · T-AUTO.1, SCRUM-237)
 
