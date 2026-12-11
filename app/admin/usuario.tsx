@@ -73,7 +73,8 @@ export default function FichaDeUsuario() {
   }
 
   function elegirRol(rol: RolFicha) {
-    if (!listas || !ficha) return;
+    // Editando no se cambia de rol: vaciaría la ficha y «Guardar» daría de alta a otra persona
+    if (!listas || !ficha || editando) return;
     setError(null);
     const { nombre, apellidos, email } = ficha;
     setFicha({ ...fichaVacia(rol, listas), nombre, apellidos, email });

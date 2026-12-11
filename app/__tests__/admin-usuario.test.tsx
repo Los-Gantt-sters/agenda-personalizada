@@ -223,6 +223,16 @@ describe("Pantalla 50b · editar (SCRUM-277)", () => {
     expect(mockGuardar.mock.calls[0][0]).toMatchObject({ id: "al1" });
   });
 
+  it("tocar su propio rol no vacía la ficha ni la convierte en un alta", async () => {
+    await editar({ id: "al1" });
+
+    await fireEvent.press(screen.getByLabelText("Estudiante"));
+    await guardar();
+
+    expect(screen.getByLabelText("Nombre").props.value).toBe("Sergio");
+    expect(mockGuardar.mock.calls[0][0]).toMatchObject({ id: "al1" });
+  });
+
   it("un tutor que ya no está en las listas no se enseña con su identificador", async () => {
     await editar({ id: "al1", tutorId: "t-baja" });
 
