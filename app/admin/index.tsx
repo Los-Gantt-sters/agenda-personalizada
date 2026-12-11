@@ -491,7 +491,7 @@ export default function PanelAdministracion() {
           </View>
           {abierto === "curso" && (
             <ListaCompleta
-              titulo="Todos los cursos. Al elegir uno, pasa al primer sitio."
+              titulo="Todos los cursos"
               opciones={cursos}
               valor={filtros.curso}
               etiquetaOpcion={(c) => `Solo el curso ${c}`}
@@ -542,7 +542,7 @@ export default function PanelAdministracion() {
           </View>
           {abierto === "aula" && (
             <ListaCompleta
-              titulo="Todas las aulas. Al elegir una, pasa al primer sitio."
+              titulo="Todas las aulas"
               opciones={aulas}
               valor={filtros.aula}
               etiquetaOpcion={(a) => `Solo el aula ${a}`}
