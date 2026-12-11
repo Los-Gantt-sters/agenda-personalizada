@@ -58,7 +58,8 @@ export async function crearAlumno(input: CrearAlumnoInput): Promise<AlumnosResul
   const requiereTutorPresencial = input.requiereTutorPresencial ?? true;
   const dietaComedor = input.dietaComedor || "normal";
   const iconoPersonal = input.iconoPersonal || "⭐";
-  const secuenciaAcceso = input.secuenciaAcceso || ["🍎", "⭐", "🐶"];
+  // Sin dibujos por defecto: los pone su tutor (SCRUM-306)
+  const secuenciaAcceso = input.secuenciaAcceso ?? null;
   const colorIdentificativo = input.colorIdentificativo || "#2f62b8";
 
   try {
@@ -141,7 +142,7 @@ export async function crearAlumno(input: CrearAlumnoInput): Promise<AlumnosResul
       colorIdentificativo,
       fotoUrl: input.fotoUrl,
       iconoPersonal,
-      secuenciaAcceso,
+      secuenciaAcceso: secuenciaAcceso ?? undefined,
       requiereTutorPresencial,
       dietaComedor,
       activo: true,
