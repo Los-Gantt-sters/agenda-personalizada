@@ -30,6 +30,10 @@ export function ZonaProtegida({ children }: { children: ReactNode }) {
   if (!decision.allowed) {
     return <Redirect href={decision.redirectTo as Href} />;
   }
+  // Con una contraseña temporal no se entra en ninguna zona hasta elegir la propia (SCRUM-278)
+  if (sesion?.user.debeCambiarContrasena) {
+    return <Redirect href={"/cambiar-contrasena" as Href} />;
+  }
   return <>{children}</>;
 }
 

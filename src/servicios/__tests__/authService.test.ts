@@ -121,6 +121,26 @@ describe("authService - HU-01 y HU-02 (Backend JWT, bcrypt & RBAC)", () => {
       expect(consulta.eq).toHaveBeenCalledWith("id", "usr-123");
     });
 
+    // SCRUM-278 · contraseña temporal; sin la columna (base sin migrar) se entra igual
+    it.each([
+      [{ ...perfilTutora, debe_cambiar_contrasena: true }, true],
+      [perfilTutora, false],
+    ])("lee de perfiles si tiene que cambiar la contraseña", async (perfil, esperado) => {
+      (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+        data: {
+          user: { id: "usr-123", email: "t@x.es" },
+          session: { access_token: "t", user: { id: "usr-123" } },
+        },
+        error: null,
+      });
+      const consulta = perfilEnBD(perfil);
+
+      const result = await signInSupervisor("t@x.es", "secreta1");
+
+      expect(consulta.select).toHaveBeenCalledWith("*");
+      expect(result.session?.user.debeCambiarContrasena).toBe(esperado);
+    });
+
     // SCRUM-280 · criterios 1 y 2: el rol no se puede cambiar desde user_metadata
     it("toma el rol de la tabla perfiles aunque user_metadata diga admin", async () => {
       (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValueOnce({

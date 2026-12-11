@@ -27,6 +27,10 @@ export default function RootLayout() {
                 <Stack.Screen name="index" options={{ title: "Agensible" }} />
                 <Stack.Screen name="login-estudiantes" options={{ title: "Entrar" }} />
                 <Stack.Screen name="login" options={{ title: "Acceso para adultos" }} />
+                <Stack.Screen
+                  name="cambiar-contrasena"
+                  options={{ title: "Elige tu contraseña" }}
+                />
                 <Stack.Screen name="agenda" options={{ title: "Mi agenda" }} />
                 <Stack.Screen name="preferencias" options={{ title: "Preferencias" }} />
                 <Stack.Screen name="demo-pictogramas" options={{ title: "Pictogramas" }} />
