@@ -3,7 +3,7 @@ import { VigilanteAlertasSosTutor } from "../src/componentes/alertas-sos";
 import { MotorBarridoProvider } from "../src/componentes/barrido-pulsadores";
 import { ProveedorNecesidades } from "../src/necesidades";
 import { PreferenciasProvider, useFuentesPreferencias } from "../src/preferencias";
-import { SesionProvider } from "../src/sesion";
+import { ExigirContrasenaPropia, SesionProvider } from "../src/sesion";
 import { TemaProvider } from "../src/temas";
 
 export default function RootLayout() {
@@ -23,6 +23,7 @@ export default function RootLayout() {
               La pestaña del navegador la nombra Pantalla con el título de cada pantalla; estos
               títulos quedan como nombre de cada ruta para la navegación.
             */}
+              <ExigirContrasenaPropia />
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="index" options={{ title: "Agensible" }} />
                 <Stack.Screen name="login-estudiantes" options={{ title: "Entrar" }} />
