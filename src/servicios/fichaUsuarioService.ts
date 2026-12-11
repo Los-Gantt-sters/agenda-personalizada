@@ -58,6 +58,7 @@ const ERRORES_CONOCIDOS = [
   "La contraseña tiene que tener 6 caracteres como mínimo.",
   "Elige una contraseña distinta de la temporal.",
   "No puedes ponerte como inactivo.",
+  "Ese alumno ya tiene otra familia. Cámbiala desde la ficha del alumno.",
 ];
 
 const ROL_BD = { tutor: "tutor_docente", familia: "familiar", admin: "admin" } as const;

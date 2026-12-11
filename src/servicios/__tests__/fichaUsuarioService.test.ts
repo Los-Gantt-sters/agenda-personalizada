@@ -139,6 +139,13 @@ describe("fichaUsuarioService - SCRUM-278", () => {
     expect((await guardarFicha(ficha)).error).toBe(ERROR_GUARDAR_FICHA);
   });
 
+  it("dice que el alumno ya tiene otra familia", async () => {
+    const error = "Ese alumno ya tiene otra familia. Cámbiala desde la ficha del alumno.";
+    mockRpc.mockResolvedValueOnce({ data: null, error: { message: error } });
+
+    expect((await guardarFicha(fichaVacia("familia", LISTAS))).error).toBe(error);
+  });
+
   it("pone una contraseña temporal", async () => {
     expect((await ponerContrasenaTemporal("t1", "temporal2")).success).toBe(true);
     expect(mockRpc).toHaveBeenCalledWith("admin_poner_contrasena_temporal", {

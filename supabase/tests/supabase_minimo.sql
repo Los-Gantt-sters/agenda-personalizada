@@ -34,6 +34,11 @@ CREATE TABLE IF NOT EXISTS auth.identities (
     updated_at TIMESTAMPTZ,
     UNIQUE (provider_id, provider)
 );
+-- Sesiones abiertas: se borran al poner una contraseña temporal
+CREATE TABLE IF NOT EXISTS auth.sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE
+);
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS UUID LANGUAGE sql STABLE AS $$
     SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::UUID
 $$;

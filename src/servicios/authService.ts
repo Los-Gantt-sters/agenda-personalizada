@@ -310,7 +310,8 @@ export async function cambiarContrasenaTemporal(email: string, nueva: string): P
   const generico = "No se ha podido guardar. Inténtalo otra vez.";
   try {
     const { error } = await supabase.rpc("cambiar_contrasena_temporal", { p_nueva: nueva });
-    if (error) {
+    // «No hay temporal que cambiar»: ya se guardó en un intento anterior; basta con entrar
+    if (error && error.message !== "No tienes ninguna contraseña temporal que cambiar.") {
       return {
         success: false,
         error: conocidos.includes(error.message) ? error.message : generico,
