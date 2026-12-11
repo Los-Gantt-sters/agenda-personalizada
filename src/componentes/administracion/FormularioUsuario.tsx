@@ -14,6 +14,17 @@ export interface FormularioUsuarioProps {
   ficha: FichaUsuario;
   listas: ListasFicha;
   alCambiar: (cambios: Partial<FichaUsuario>) => void;
+  /** En edición: guarda la contraseña temporal escrita. */
+  alPonerTemporal: () => void;
+}
+
+/** Si lo elegido ya no está en la lista (dado de baja), se enseña con un texto y no con su id. */
+function conElegido<T extends { id: string; nombre: string }>(
+  opciones: readonly T[],
+  id: string,
+  nombre: string,
+): readonly { id: string; nombre: string }[] {
+  return !id || opciones.some((o) => o.id === id) ? opciones : [...opciones, { id, nombre }];
 }
 
 const ESTADOS = [
@@ -68,8 +79,14 @@ function Fijo({ etiqueta, texto }: { etiqueta: string; texto: string }) {
   );
 }
 
-export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuarioProps) {
+export function FormularioUsuario({
+  ficha,
+  listas,
+  alCambiar,
+  alPonerTemporal,
+}: FormularioUsuarioProps) {
   const e = useEstilos(crearEstilos);
+  const [cambiandoContrasena, setCambiandoContrasena] = useState(false);
   const [abierto, setAbierto] = useState<string | null>(null);
   const [otra, setOtra] = useState("");
   const { rol } = ficha;
@@ -134,7 +151,7 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
     />
   );
 
-  const contrasena = (
+  const campoContrasena = (
     <View style={e.columna}>
       <Texto style={e.etiqueta}>Contraseña temporal</Texto>
       <View style={e.conBoton}>
@@ -156,9 +173,45 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
         >
           <Texto style={e.textoBoton}>Generar</Texto>
         </Pressable>
+        {ficha.id && (
+          <Pressable
+            style={e.boton}
+            accessibilityRole="button"
+            accessibilityLabel="Guardar la contraseña temporal"
+            onPress={alPonerTemporal}
+          >
+            <Texto style={e.textoBoton}>Poner</Texto>
+          </Pressable>
+        )}
       </View>
     </View>
   );
+
+  const contrasena =
+    !ficha.id || cambiandoContrasena ? (
+      campoContrasena
+    ) : (
+      <View style={e.columna}>
+        <Texto style={e.etiqueta}>Contraseña</Texto>
+        <View style={e.conBoton}>
+          <View style={[e.fijo, e.crece]}>
+            <Texto style={e.textoFijo}>Elegida por el usuario</Texto>
+          </View>
+          <Pressable
+            style={e.boton}
+            accessibilityRole="button"
+            accessibilityLabel="Poner una temporal"
+            onPress={() => setCambiandoContrasena(true)}
+          >
+            <Texto style={e.textoBoton}>Poner una temporal</Texto>
+          </Pressable>
+        </View>
+      </View>
+    );
+
+  const resumen = (texto: string) => <Texto style={e.resumen}>{texto}</Texto>;
+  const nombreDe = (opciones: readonly { id: string; nombre: string }[], id: string) =>
+    opciones.find((o) => o.id === id)?.nombre;
 
   const acceso = <Fijo etiqueta="Método de acceso" texto="Correo electrónico y contraseña" />;
 
@@ -185,13 +238,17 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
         {fila(
           <>
             {lista("Tutor / Docente asignado", {
-              opciones: listas.tutores,
+              opciones: conElegido(listas.tutores, ficha.tutorId, "Persona inactiva"),
               elegidos: uno(ficha.tutorId),
               alCambiar: ([tutorId]) => alCambiar({ tutorId }),
               vacio: "Elige un tutor dado de alta…",
             })}
             {lista("Familia vinculada", {
-              opciones: [{ id: "", nombre: "Sin familia vinculada" }, ...listas.familias],
+              opciones: conElegido(
+                [{ id: "", nombre: "Sin familia vinculada" }, ...listas.familias],
+                ficha.familiaId,
+                "Persona inactiva",
+              ),
               elegidos: [ficha.familiaId],
               alCambiar: ([familiaId]) => alCambiar({ familiaId }),
               vacio: "Sin familia vinculada",
@@ -265,6 +322,13 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
             {ficha.tieneDibujos ? "Ya puesta por su tutor/a" : "Pendiente del tutor/a"}
           </Texto>
         </View>
+        {resumen(
+          ficha.id
+            ? `Ahora: ${nombreDe(listas.tutores, ficha.tutorId) ?? "sin tutor"} · ${
+                nombreDe(listas.familias, ficha.familiaId) ?? "sin familia"
+              }.`
+            : "Historial académico de tutores: vacío. Se irá llenando curso a curso.",
+        )}
       </>
     );
   }
@@ -300,7 +364,14 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
           </>,
           [],
         )}
-        {!ficha.id && fila(contrasena, [])}
+        {fila(contrasena, [])}
+        {resumen(
+          ficha.id
+            ? `Aulas actuales: ${
+                ficha.aulaIds.map((id) => nombreDe(listas.aulas, id) ?? "—").join(", ") || "ninguna"
+              }.`
+            : "Alumnos tutorizados: ninguno todavía.",
+        )}
       </>
     );
   }
@@ -324,7 +395,7 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
               <Fijo etiqueta="Alumnos vinculados" texto={ficha.hijos.join(" · ")} />
             ) : (
               lista("Alumno vinculado", {
-                opciones: listas.alumnos,
+                opciones: conElegido(listas.alumnos, ficha.alumnoId, "Alumno inactivo"),
                 elegidos: uno(ficha.alumnoId),
                 alCambiar: ([alumnoId]) => alCambiar({ alumnoId }),
                 vacio: "Elige un alumno dado de alta…",
@@ -342,13 +413,18 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
         )}
         {fila(
           <>
-            {!ficha.id && contrasena}
+            {contrasena}
             <Fijo
               etiqueta="Tutor de referencia"
               texto={alumno?.tutor ?? "Se rellena al elegir el alumno"}
             />
           </>,
           [],
+        )}
+        {resumen(
+          ficha.id
+            ? `Alumnos vinculados: ${ficha.hijos.join(", ") || "ninguno"}.`
+            : "Historial de vinculación familiar: cuenta nueva.",
         )}
       </>
     );
@@ -376,10 +452,11 @@ export function FormularioUsuario({ ficha, listas, alCambiar }: FormularioUsuari
       {fila(
         <>
           {acceso}
-          {!ficha.id && contrasena}
+          {contrasena}
         </>,
         [],
       )}
+      {resumen("Control total de la configuración del centro.")}
     </>
   );
 }
@@ -436,4 +513,5 @@ const crearEstilos = (c: Paleta) =>
     },
     textoDibujos: { flex: 1, minWidth: 220, fontSize: 15, color: c.texto },
     pildora: { fontSize: 14, fontWeight: "700", color: c.primario },
+    resumen: { fontSize: 14, color: c.textoSecundario },
   });

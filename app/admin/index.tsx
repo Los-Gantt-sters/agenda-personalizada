@@ -133,10 +133,12 @@ function Fila({
   alEditar: () => void;
 }) {
   const estilos = useEstilos(crearEstilos);
-  const puedeEditar = u.rol === "estudiante";
+  const puedeEditar = u.rol !== "especialista";
   return (
     <View style={[estilos.fila, enTabla && estilos.filaTabla]} testID={`usuario-${u.id}`}>
-      <Texto style={[estilos.nombre, enTabla && estilos.colUsuario]}>{u.nombre}</Texto>
+      <Texto style={[estilos.nombre, enTabla && estilos.colUsuario]}>
+        {u.activo === false ? `${u.nombre} · Inactivo` : u.nombre}
+      </Texto>
       <Texto style={[estilos.celda, enTabla && estilos.colRol]}>{NOMBRE_ROL[u.rol]}</Texto>
       <Texto style={[estilos.celda, enTabla && estilos.colCurso]}>
         {u.cursos.length ? u.cursos.join(", ") : "—"}
@@ -383,7 +385,7 @@ export default function PanelAdministracion() {
                 key={u.id}
                 u={u}
                 enTabla={enTabla}
-                alEditar={() => router.push("/admin/vinculos")}
+                alEditar={() => router.push(`/admin/usuario?id=${u.id}&rol=${u.rol}`)}
               />
             ))}
           </ScrollView>

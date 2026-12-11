@@ -1,7 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import FichaDeUsuario from "../admin/usuario";
-import { cargarListasFicha, guardarFicha } from "../../src/servicios/fichaUsuarioService";
+import {
+  cargarFicha,
+  cargarListasFicha,
+  fichaVacia,
+  guardarFicha,
+  ponerContrasenaTemporal,
+  type FichaUsuario,
+} from "../../src/servicios/fichaUsuarioService";
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 let mockParams: Record<string, string> = {};
@@ -174,5 +181,80 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Ya hay una cuenta con ese correo.");
     expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pantalla 50b · editar (SCRUM-277)", () => {
+  const ficha = (cambios: Partial<FichaUsuario>): FichaUsuario => ({
+    ...fichaVacia("estudiante", LISTAS),
+    nombre: "Sergio",
+    apellidos: "Gil",
+    aulaId: "a1",
+    tutorId: "t1",
+    icono: "🦁",
+    ...cambios,
+  });
+
+  async function editar(cambios: Partial<FichaUsuario>) {
+    const datos = ficha(cambios);
+    mockParams = { id: datos.id as string, rol: datos.rol };
+    (cargarFicha as jest.Mock).mockResolvedValue({ success: true, data: datos });
+    await render(<FichaDeUsuario />);
+    await screen.findByText("Administración · Ficha y configuración de usuario");
+    await screen.findByLabelText(/^Estado:/);
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockListas.mockResolvedValue({ success: true, data: LISTAS });
+    mockGuardar.mockResolvedValue({ success: true, data: "x" });
+    (ponerContrasenaTemporal as jest.Mock).mockResolvedValue({ success: true });
+  });
+
+  it("carga la ficha sin dejar cambiar de rol y guarda sobre la misma persona", async () => {
+    await editar({ id: "al1", tieneDibujos: true });
+
+    expect(cargarFicha).toHaveBeenCalledWith("al1", "estudiante");
+    expect(screen.getByLabelText("Nombre").props.value).toBe("Sergio");
+    expect(screen.queryByLabelText("Rol: Familia")).toBeNull();
+    expect(screen.getByText("Ya puesta por su tutor/a")).toBeTruthy();
+
+    await guardar();
+    expect(mockGuardar.mock.calls[0][0]).toMatchObject({ id: "al1" });
+  });
+
+  it("un tutor que ya no está en las listas no se enseña con su identificador", async () => {
+    await editar({ id: "al1", tutorId: "t-baja" });
+
+    expect(screen.getByLabelText("Tutor / Docente asignado: Persona inactiva")).toBeTruthy();
+  });
+
+  it("una familia con dos alumnos los enseña fijos", async () => {
+    await editar({
+      id: "f1",
+      rol: "familia",
+      nombre: "Familia Gil",
+      email: "gil@x.es",
+      hijos: ["Sergio Gil", "Nora Ruiz"],
+    });
+
+    expect(screen.getByText("Sergio Gil · Nora Ruiz")).toBeTruthy();
+    expect(screen.queryByLabelText(/^Alumno vinculado:/)).toBeNull();
+  });
+
+  it("«Poner una temporal» restablece la contraseña", async () => {
+    await editar({ id: "t1", rol: "tutor", nombre: "Carmen", email: "c@x.es" });
+    expect(screen.queryByLabelText("Contraseña temporal")).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText("Poner una temporal"));
+    await escribir("Contraseña temporal", "123");
+    await fireEvent.press(screen.getByLabelText("Guardar la contraseña temporal"));
+    expect(ponerContrasenaTemporal).not.toHaveBeenCalled();
+
+    await escribir("Contraseña temporal", "temporal2");
+    await fireEvent.press(screen.getByLabelText("Guardar la contraseña temporal"));
+
+    expect(ponerContrasenaTemporal).toHaveBeenCalledWith("t1", "temporal2");
+    expect(await screen.findByText(/Contraseña temporal puesta/)).toBeTruthy();
   });
 });

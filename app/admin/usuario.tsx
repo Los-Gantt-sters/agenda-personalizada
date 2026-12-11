@@ -1,16 +1,24 @@
 // Ficha de usuario (pantalla 50b, SCRUM-277): administración da de alta alumnos, tutores, familias y
-// admins. Los datos y el guardado están en fichaUsuarioService. Sin ventanas emergentes ni scroll.
+// admins, y los edita desde «Editar» de la 48 (?id=…&rol=…; el rol no se cambia). Los datos y el
+// guardado están en fichaUsuarioService. Sin ventanas emergentes ni scroll.
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 
-import { ROLES_FICHA, validarFicha } from "../../src/componentes/administracion/fichaUsuario";
+import {
+  ERROR_CONTRASENA_CORTA,
+  LONGITUD_MINIMA_CONTRASENA,
+  ROLES_FICHA,
+  validarFicha,
+} from "../../src/componentes/administracion/fichaUsuario";
 import { FormularioUsuario } from "../../src/componentes/administracion/FormularioUsuario";
 import { Pantalla } from "../../src/pantalla";
 import {
+  cargarFicha,
   cargarListasFicha,
   fichaVacia,
   guardarFicha,
+  ponerContrasenaTemporal,
   type FichaUsuario,
   type ListasFicha,
   type RolFicha,
@@ -22,6 +30,11 @@ export default function FichaDeUsuario() {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
   const router = useRouter();
+  const { id, rol: rolParam } = useLocalSearchParams<{ id?: string; rol?: string }>();
+  const rolEditado = ROLES_FICHA.find((r) => r.id === rolParam)?.id;
+  const editando = id && rolEditado ? { id, rol: rolEditado } : null;
+  const idEditado = editando?.id;
+  const [aviso, setAviso] = useState<string | null>(null);
   const [listas, setListas] = useState<ListasFicha | null>(null);
   const [ficha, setFicha] = useState<FichaUsuario | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,19 +44,31 @@ export default function FichaDeUsuario() {
 
   useEffect(() => {
     let montada = true;
-    cargarListasFicha().then((r) => {
+    async function cargar() {
+      const r = await cargarListasFicha();
       if (!montada) return;
       if (!r.success || !r.data) return setError(r.error ?? null);
+      const vacia = fichaVacia(rolEditado ?? "estudiante", r.data);
+      if (!idEditado || !rolEditado) {
+        setListas(r.data);
+        return setFicha(vacia);
+      }
+      const f = await cargarFicha(idEditado, rolEditado);
+      if (!montada) return;
+      if (!f.success || !f.data) return setError(f.error ?? null);
       setListas(r.data);
-      setFicha(fichaVacia("estudiante", r.data));
-    });
+      // Sin curso guardado se propone el activo
+      setFicha({ ...f.data, cursoId: f.data.cursoId || vacia.cursoId });
+    }
+    void cargar();
     return () => {
       montada = false;
     };
-  }, []);
+  }, [idEditado, rolEditado]);
 
   function cambiar(cambios: Partial<FichaUsuario>) {
     setError(null);
+    setAviso(null);
     setFicha((f) => f && { ...f, ...cambios });
   }
 
@@ -70,11 +95,29 @@ export default function FichaDeUsuario() {
     setError(r.error ?? null);
   }
 
+  async function ponerTemporal() {
+    if (!ficha?.id) return;
+    setAviso(null);
+    if (ficha.contrasena.length < LONGITUD_MINIMA_CONTRASENA) {
+      return setError(ERROR_CONTRASENA_CORTA);
+    }
+    const r = await ponerContrasenaTemporal(ficha.id, ficha.contrasena);
+    if (!r.success) return setError(r.error ?? null);
+    setError(null);
+    setAviso("Contraseña temporal puesta. La cambiará la próxima vez que entre.");
+  }
+
+  const roles = editando ? ROLES_FICHA.filter((r) => r.id === editando.rol) : ROLES_FICHA;
+
   return (
     <Pantalla
       sinAyuda
       sinAccesibilidad
-      titulo="Administración · Nuevo usuario"
+      titulo={
+        editando
+          ? "Administración · Ficha y configuración de usuario"
+          : "Administración · Nuevo usuario"
+      }
       simbolo={<Icono nombre="persona" color={colores.primario} tam={36} />}
       alAdelante={ficha && !guardando ? () => void guardar() : null}
       textoAdelante="Guardar usuario"
@@ -89,17 +132,22 @@ export default function FichaDeUsuario() {
             </Texto>
           </View>
         )}
+        {aviso && (
+          <Texto style={e.estado} accessibilityLiveRegion="polite">
+            {aviso}
+          </Texto>
+        )}
         {!ficha && !error && <Texto style={e.estado}>Cargando…</Texto>}
         {ficha && listas && (
           <View style={e.tarjeta}>
             <View style={e.roles}>
               <Texto style={e.titulo}>Tipo de perfil</Texto>
-              {ROLES_FICHA.map((r) => (
+              {roles.map((r) => (
                 <Pressable
                   key={r.id}
                   style={[e.rol, ficha.rol === r.id && e.rolElegido]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Rol: ${r.nombre}`}
+                  accessibilityLabel={editando ? r.nombre : `Rol: ${r.nombre}`}
                   accessibilityState={{ selected: ficha.rol === r.id }}
                   onPress={() => elegirRol(r.id)}
                 >
@@ -107,7 +155,12 @@ export default function FichaDeUsuario() {
                 </Pressable>
               ))}
             </View>
-            <FormularioUsuario ficha={ficha} listas={listas} alCambiar={cambiar} />
+            <FormularioUsuario
+              ficha={ficha}
+              listas={listas}
+              alCambiar={cambiar}
+              alPonerTemporal={() => void ponerTemporal()}
+            />
           </View>
         )}
       </View>
