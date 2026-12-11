@@ -29,6 +29,8 @@ interface Actualizacion {
 const mockFrom = jest.fn();
 /** Lo que haría Supabase Realtime al cambiar la tabla: volver a leer los avisos. */
 let mockCambioEnLaTabla: () => void = () => {};
+/** Lo que haría Supabase Realtime al conectar, cortarse y volver a conectar el canal. */
+let mockEstadoDelCanal: (estado: string) => void = () => {};
 jest.mock("../../lib/supabaseClient", () => ({
   supabaseConfigurado: true,
   supabase: {
@@ -39,7 +41,10 @@ jest.mock("../../lib/supabaseClient", () => ({
           mockCambioEnLaTabla = alCambiar;
           return canal;
         },
-        subscribe: () => canal,
+        subscribe: (alCambiarEstado?: (estado: string) => void) => {
+          mockEstadoDelCanal = alCambiarEstado ?? (() => {});
+          return canal;
+        },
       };
       return canal;
     },
@@ -206,6 +211,57 @@ describe("alertasSosService con la base de datos", () => {
     await esperar();
     expect(nuevas).toEqual([["Mario"]]);
     dejarDeEscuchar();
+  });
+
+  it("al volver la conexión del canal recupera los avisos que llegaron mientras no la había", async () => {
+    const nuevas: string[][] = [];
+    const dejarDeEscuchar = suscribirAlertasSosNuevas((lista) =>
+      nuevas.push(lista.map((a) => a.nombreAlumno)),
+    );
+    desconectar = conectarAlertasSosSupabase(TUTOR);
+    await esperar();
+    // Primera conexión: no repite la lectura inicial
+    mockEstadoDelCanal("SUBSCRIBED");
+    await esperar();
+    expect(lecturas).toHaveLength(1);
+
+    // Se corta la conexión y, sin Realtime, llega un aviso
+    mockEstadoDelCanal("CLOSED");
+    filas = [
+      {
+        ...filaElena(false),
+        id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2",
+        necesidad: "bano",
+        urgencia: false,
+        alumnos: {
+          id: "e2",
+          nombre: "Lucía",
+          apellidos: null,
+          aulas: { nombre: "Aula Triángulo" },
+        },
+      },
+      filaElena(false),
+    ];
+    await esperar();
+    expect(nuevas).toEqual([]);
+
+    // Vuelve la conexión: lo recupera sin esperar a la lectura de respaldo
+    mockEstadoDelCanal("SUBSCRIBED");
+    await esperar();
+    expect(lecturas).toHaveLength(2);
+    expect(nuevas).toEqual([["Lucía"]]);
+    expect(obtenerAlertasSosActivas().map((a) => a.nombreAlumno)).toContain("Lucía");
+    dejarDeEscuchar();
+  });
+
+  it("los cambios de estado del canal que no son una conexión no leen nada", async () => {
+    desconectar = conectarAlertasSosSupabase(TUTOR);
+    await esperar();
+    mockEstadoDelCanal("SUBSCRIBED");
+    mockEstadoDelCanal("CHANNEL_ERROR");
+    mockEstadoDelCanal("TIMED_OUT");
+    await esperar();
+    expect(lecturas).toHaveLength(1);
   });
 
   it("al desconectarse no deja los avisos de este tutor para el siguiente", async () => {

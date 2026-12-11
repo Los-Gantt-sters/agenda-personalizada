@@ -184,3 +184,25 @@ Desde que los pasos tienen fotos y vídeos (`recursos_multimedia`), la agenda ta
 `rendimiento_agenda_alumno_test.sql` hace 11 comprobaciones: lo que devuelve `secuencia_dia` (orden, pasos, multimedia, horas reales y Plan B), que tutor, familia de su hijo, administración y el propio alumno ven exactamente lo mismo, que no lo ven otro tutor, otra familia, otro alumno ni la app sin sesión, lo que el alumno lee en cada tabla, que empieza y termina sus tareas pero no las de otro, y los permisos. Sin la migración falla. Como cada alumno solo guarda en sus ejecuciones, el alumno de `emociones_feedback_test.sql` usa ahora su correo técnico, como al entrar con los dibujos.
 
 En la app (`src/servicios/agendaService.ts`), la agenda del día ya no pide aparte las horas reales ni el Plan B si `secuencia_dia` los trae. Con una base sin la migración sigue funcionando como antes.
+
+## Avisos SOS en tiempo real (SCRUM-292 · T-RT.1, HU-14)
+
+El aviso del alumno se guarda en `avisos_peticiones` y le llega a su tutor por Realtime (`conectarAlertasSosSupabase`, en `src/servicios/alertasSosService.ts`). Realtime solo envía a cada usuario las filas que su política de lectura le deja ver, así que `avisos_realtime_test.sql` comprueba la base de lo que le llega a cada tutor (6 comprobaciones):
+
+- `avisos_peticiones` y `asignaciones` están en la publicación `supabase_realtime`.
+- El alumno guarda su aviso; su tutora titular lo ve; **una tutora de otra aula ni lo ve ni lo puede marcar como atendido** (CA-4).
+- Al atenderlo se guarda quién y cuándo (CA-3).
+- No se guarda una necesidad que no existe.
+
+Si la publicación no existe (PostgreSQL sin Supabase), la primera comprobación se salta. Para que se compruebe, crearla **antes** de aplicar las migraciones (`CREATE PUBLICATION supabase_realtime;`).
+
+```bash
+# después de las migraciones, como las demás pruebas:
+docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/avisos_realtime_test.sql
+```
+
+Debe terminar con `NOTICE: avisos_realtime: las 6 comprobaciones pasan`.
+
+> **Si no llegan los avisos al momento en Supabase:** comprobar que `avisos_peticiones` está publicada con `select tablename from pg_publication_tables where pubname = 'supabase_realtime';`. La migración que la publica es `20261202120000_biblioteca_tareas_y_preferencias_persistentes.sql`. Mientras tanto el panel del tutor sigue enterándose, pero solo por la lectura de respaldo de cada 5 segundos.
+
+Al volver la conexión del canal, el panel del tutor lee de nuevo los avisos y recupera los que llegaron mientras tanto (CA-6).
