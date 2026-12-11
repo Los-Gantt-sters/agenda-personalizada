@@ -235,6 +235,8 @@ describe("/docente/panel (pantalla 33)", () => {
       pathname: "/docente/permisos-alumno",
       params: { alumnoId: "al-1", nombre: "Lucía" },
     });
+    await fireEvent.press(screen.getByTestId("enlace-ficha-contrasena"));
+    expect(mockPush).toHaveBeenCalledWith("/docente/contrasena?estudiante=al-1&nombre=Luc%C3%ADa");
     expect(screen.queryByTestId("enlace-ficha-47b")).toBeNull();
     expect(screen.getByTestId("pantalla-37-ficha")).toBeTruthy();
   });
