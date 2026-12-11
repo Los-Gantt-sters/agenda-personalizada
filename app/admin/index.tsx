@@ -1,7 +1,7 @@
 // Panel de Administración · Consola integral (pantalla 48, SCRUM-235 y siguientes).
 // Tres accesos arriba (Aulas y clases, Menús y alergias, Nuevo usuario), buscador y filtros
 // (Curso, Rol, Aula) y la lista de todos los usuarios del centro. Solo lee: cada cosa se cambia en
-// su pantalla. «Nuevo usuario / Perfil» (50b) está dibujado pero todavía no hace nada.
+// su pantalla. «Nuevo usuario / Perfil» abre la 50b (app/admin/usuario.tsx).
 // Sin ventanas emergentes (profesora, noviembre de 2026).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -298,10 +298,12 @@ function Fila({
   alEditar: () => void;
 }) {
   const estilos = useEstilos(crearEstilos);
-  const puedeEditar = u.rol === "estudiante";
+  const puedeEditar = u.rol !== "especialista";
   return (
     <View style={[estilos.fila, enTabla && estilos.filaTabla]} testID={`usuario-${u.id}`}>
-      <Texto style={[estilos.nombre, enTabla && estilos.colUsuario]}>{u.nombre}</Texto>
+      <Texto style={[estilos.nombre, enTabla && estilos.colUsuario]}>
+        {u.activo === false ? `${u.nombre} · Inactivo` : u.nombre}
+      </Texto>
       <View style={enTabla && estilos.colRol}>
         <EtiquetaRol rol={u.rol} />
       </View>
@@ -451,6 +453,7 @@ export default function PanelAdministracion() {
             principal="lleno"
             etiqueta="Nuevo usuario o perfil"
             flecha={false}
+            alPulsar={() => router.push("/admin/usuario")}
             testID="acceso-nuevo-usuario"
           />
         </View>
@@ -598,7 +601,7 @@ export default function PanelAdministracion() {
                 key={u.id}
                 u={u}
                 enTabla={enTabla}
-                alEditar={() => router.push("/admin/vinculos")}
+                alEditar={() => router.push(`/admin/usuario?id=${u.id}&rol=${u.rol}`)}
               />
             ))}
           </ScrollView>

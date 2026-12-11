@@ -134,7 +134,11 @@ export default function PanelTutorScreen() {
             // progreso. 26d y 47b: sus permisos y su Plan B. «Preferencias» (16) espera a SCRUM-284.
             if (destino === "39") router.push(`/agenda?estudiante=${estudiante}`);
             else if (destino === "43") router.push(`/progreso?estudiante=${estudiante}`);
-            else if (destino === "16") {
+            else if (destino === "contrasena") {
+              router.push(
+                `/docente/contrasena?estudiante=${estudiante}&nombre=${encodeURIComponent(nombre ?? "")}`,
+              );
+            } else if (destino === "16") {
               router.push({ pathname: "/preferencias", params: delAlumno });
             } else if (destino === "26d") {
               router.push({ pathname: "/docente/permisos-alumno", params: delAlumno });

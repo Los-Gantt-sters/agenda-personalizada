@@ -3,7 +3,7 @@ import { VigilanteAlertasSosTutor } from "../src/componentes/alertas-sos";
 import { MotorBarridoProvider } from "../src/componentes/barrido-pulsadores";
 import { ProveedorNecesidades } from "../src/necesidades";
 import { PreferenciasProvider, useFuentesPreferencias } from "../src/preferencias";
-import { SesionProvider } from "../src/sesion";
+import { ExigirContrasenaPropia, SesionProvider } from "../src/sesion";
 import { TemaProvider } from "../src/temas";
 
 export default function RootLayout() {
@@ -23,10 +23,15 @@ export default function RootLayout() {
               La pestaña del navegador la nombra Pantalla con el título de cada pantalla; estos
               títulos quedan como nombre de cada ruta para la navegación.
             */}
+              <ExigirContrasenaPropia />
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="index" options={{ title: "Agensible" }} />
                 <Stack.Screen name="login-estudiantes" options={{ title: "Entrar" }} />
                 <Stack.Screen name="login" options={{ title: "Acceso para adultos" }} />
+                <Stack.Screen
+                  name="cambiar-contrasena"
+                  options={{ title: "Elige tu contraseña" }}
+                />
                 <Stack.Screen name="agenda" options={{ title: "Mi agenda" }} />
                 <Stack.Screen name="preferencias" options={{ title: "Preferencias" }} />
                 <Stack.Screen name="demo-pictogramas" options={{ title: "Pictogramas" }} />
