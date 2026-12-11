@@ -89,13 +89,13 @@ describe("PanelAdministracion - pantalla 48", () => {
     expect(mockPush).toHaveBeenCalledWith("/admin/menus");
   });
 
-  it("«Nuevo Usuario / Perfil» está dibujado pero todavía no hace nada", async () => {
+  it("«Nuevo Usuario / Perfil» abre la 50b", async () => {
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
     await screen.findByText("Alejandro Pérez");
 
     await user.press(screen.getByTestId("acceso-nuevo-usuario"));
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith("/admin/usuario");
   });
 
   it("el filtro de curso sale de los cursos que existen", async () => {

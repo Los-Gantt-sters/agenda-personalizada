@@ -1,7 +1,7 @@
 // Panel de Administración · Consola integral (pantalla 48, SCRUM-235 y siguientes).
 // Tres accesos arriba (Aulas y clases, Menús y alergias, Nuevo usuario), buscador y filtros
 // (Curso, Rol, Aula) y la lista de todos los usuarios del centro. Solo lee: cada cosa se cambia en
-// su pantalla. «Nuevo usuario / Perfil» (50b) está dibujado pero todavía no hace nada.
+// su pantalla. «Nuevo usuario / Perfil» abre la 50b (app/admin/usuario.tsx).
 // Sin ventanas emergentes (profesora, noviembre de 2026).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -260,6 +260,7 @@ export default function PanelAdministracion() {
             principal="lleno"
             etiqueta="Nuevo usuario o perfil"
             flecha={false}
+            alPulsar={() => router.push("/admin/usuario")}
             testID="acceso-nuevo-usuario"
           />
         </View>
