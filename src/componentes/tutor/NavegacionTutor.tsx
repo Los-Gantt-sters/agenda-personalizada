@@ -12,12 +12,13 @@
  *   - Pantalla 37 (`FichaAlumnoTutor`): ficha limpia sin etiquetas RGPD y enlaces a 39, 43, 16, 26d y 47b
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { PantallaEjecucionRestringida07e, PantallaPermisosAlumno26d } from "../permisos-alumno";
 import { BuscadorAlumnosAula } from "./BuscadorAlumnosAula";
 import { FichaAlumnoTutor, type DestinoFichaTutor } from "./FichaAlumnoTutor";
 import { SelectorAulasTutor } from "./SelectorAulasTutor";
 import { hoyISO } from "../agenda/useAgendaDia";
+import { tieneContrasenaDibujos } from "../../servicios/contrasenaDibujosService";
 import { crearRepositorioPlanBDemo, PantallaPlanB } from "../plan-b";
 import { TODOS_ESTUDIANTES_TUTOR } from "./datosAulasTutor";
 import type { AulaTutor } from "./datosAulasTutor";
@@ -96,6 +97,18 @@ export function NavegacionTutor({
   const conBase = usaBaseTutor();
   const [paso, setPaso] = useState<PasoNavegacionTutor>(pasoInicial);
   const [alumnoId, setAlumnoId] = useState<string>(alumnoInicialId ?? (conBase ? "" : "luc"));
+  // Id del alumno que se sabe que no tiene dibujos, para avisarlo en su ficha (SCRUM-306)
+  const [sinDibujos, setSinDibujos] = useState<string | null>(null);
+  useEffect(() => {
+    if (!conBase || paso !== "37" || !alumnoId) return;
+    let montado = true;
+    void tieneContrasenaDibujos(alumnoId).then((tiene) => {
+      if (montado) setSinDibujos(tiene === false ? alumnoId : null);
+    });
+    return () => {
+      montado = false;
+    };
+  }, [conBase, paso, alumnoId]);
   const [aulaId, setAulaId] = useState<string>(
     () =>
       aulaInicialId ??
@@ -198,6 +211,7 @@ export function NavegacionTutor({
       alumnoId={alumnoId}
       alumno={alumnoActual}
       aula={aulaActual}
+      sinContrasena={sinDibujos === alumnoId}
       aviso={
         conBase
           ? avisoFicha([aulaDelAlumno, aulas, alumnos], Boolean(alumnoActual && aulaActual))
