@@ -145,6 +145,7 @@ function FiltroCursoOAula({
   valor,
   etiquetaOpcion,
   abierto,
+  alDerecha,
   alElegir,
   alAlternar,
   testID,
@@ -158,6 +159,8 @@ function FiltroCursoOAula({
   valor: string | null;
   etiquetaOpcion: (o: string) => string;
   abierto: boolean;
+  /** Pega el filtro al borde derecho de su columna (pantalla ancha, sin hueco a la derecha). */
+  alDerecha?: boolean;
   alElegir: (o: string | null) => void;
   alAlternar: () => void;
   testID: string;
@@ -166,7 +169,7 @@ function FiltroCursoOAula({
   const visibles = opciones.slice(0, MAX_VISIBLES);
   const resto = opciones.length - visibles.length;
   return (
-    <View style={estilos.filaFiltroUna}>
+    <View style={[estilos.filaFiltroUna, alDerecha && estilos.filaAlDerecha]}>
       <Texto style={estilos.etiquetaFiltro}>{nombre}:</Texto>
       <Pildora
         texto={textoTodos}
@@ -479,6 +482,7 @@ export default function PanelAdministracion() {
                 valor={filtros.curso}
                 etiquetaOpcion={(c) => `Solo el curso ${c}`}
                 abierto={abierto === "curso"}
+                alDerecha={enTabla}
                 alElegir={(v) => elegir("curso", v)}
                 alAlternar={() => alternar("curso")}
                 testID="mas-cursos"
@@ -529,6 +533,7 @@ export default function PanelAdministracion() {
                 valor={filtros.aula}
                 etiquetaOpcion={(a) => `Solo el aula ${a}`}
                 abierto={abierto === "aula"}
+                alDerecha={enTabla}
                 alElegir={(v) => elegir("aula", v)}
                 alAlternar={() => alternar("aula")}
                 testID="mas-aulas"
@@ -689,6 +694,7 @@ const crearEstilos = (c: Paleta) =>
     filaFiltro: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
     // Curso y Aula: siempre en una línea; la opción a la vista se acorta si no cabe
     filaFiltroUna: { flexDirection: "row", alignItems: "center", flexWrap: "nowrap", gap: 6 },
+    filaAlDerecha: { justifyContent: "flex-end" },
     pildoraComprimible: { flexShrink: 1, minWidth: 0 },
     pildoras: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     botonMas: {
