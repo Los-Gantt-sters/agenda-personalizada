@@ -1,4 +1,5 @@
 import {
+  cambiarContrasenaTemporal,
   signInSupervisor,
   signInEstudianteConDibujos,
   signOutSupervisor,
@@ -335,6 +336,31 @@ describe("authService - HU-01 y HU-02 (Backend JWT, bcrypt & RBAC)", () => {
       perfilEnBD({ ...perfilTutora, activo: false });
 
       expect(await getCurrentSession()).toBeNull();
+    });
+  });
+});
+
+// SCRUM-278 · si la contraseña se guardó pero falló el nuevo inicio de sesión, reintentar entra
+describe("cambiarContrasenaTemporal", () => {
+  it("si ya no hay temporal que cambiar, inicia sesión con la nueva", async () => {
+    (supabase as unknown as { rpc: jest.Mock }).rpc = jest.fn().mockResolvedValue({
+      error: { message: "No tienes ninguna contraseña temporal que cambiar." },
+    });
+    (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+      data: {
+        user: { id: "usr-123", email: "t@x.es" },
+        session: { access_token: "t", user: { id: "usr-123" } },
+      },
+      error: null,
+    });
+    perfilEnBD(perfilTutora);
+
+    const r = await cambiarContrasenaTemporal("t@x.es", "mia-nueva");
+
+    expect(r.success).toBe(true);
+    expect(supabase.auth.signInWithPassword).toHaveBeenCalledWith({
+      email: "t@x.es",
+      password: "mia-nueva",
     });
   });
 });

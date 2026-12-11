@@ -84,12 +84,23 @@ BEGIN
         RAISE EXCEPTION 'FALLA 2: alta de tutor';
     END IF;
 
-    -- 3. Alta de familia con su vínculo; cambiar su único alumno lo sustituye
+    -- 3. Alta de familia con su vínculo; cambiar su único alumno lo sustituye. Un alumno que ya
+    --    tiene otra familia no se le puede dar desde aquí
+    fallos := 0;
+    BEGIN
+        SET LOCAL ROLE authenticated;
+        PERFORM public.admin_guardar_adulto(NULL, 'familiar', 'Familia Mora', 'mora@x.es', true, 'temporal1', NULL, sergio, curso);
+    EXCEPTION WHEN OTHERS THEN
+        IF SQLERRM = 'Ese alumno ya tiene otra familia. Cámbiala desde la ficha del alumno.' THEN fallos := 1; END IF;
+    END;
+    RESET ROLE;
+    IF fallos <> 1 THEN RAISE EXCEPTION 'FALLA 3: se quita el alumno a otra familia'; END IF;
+    UPDATE public.vinculos_alumno_supervisor SET activo = false WHERE alumno_id IN (sergio, nora);
     SET LOCAL ROLE authenticated;
     madre := public.admin_guardar_adulto(NULL, 'familiar', 'Familia Mora', 'mora@x.es', true, 'temporal1', NULL, sergio, curso);
     RESET ROLE;
     IF (SELECT supervisor_id FROM public.vinculos_alumno_supervisor WHERE alumno_id = sergio AND tipo_vinculo = 'familiar' AND activo) IS DISTINCT FROM madre
-       OR (SELECT count(*) FROM public.vinculos_alumno_supervisor WHERE supervisor_id = familia AND activo) <> 1 THEN
+       THEN
         RAISE EXCEPTION 'FALLA 3: vínculo de la familia nueva';
     END IF;
     SET LOCAL ROLE authenticated;
@@ -213,7 +224,51 @@ BEGIN
     SELECT encrypted_password INTO hash FROM auth.users WHERE id = madre;
     IF fallos <> 1 OR hash <> crypt('temporal2', hash) THEN RAISE EXCEPTION 'FALLA 12: marca sin proteger'; END IF;
 
-    RAISE NOTICE 'alta_usuarios: las 12 comprobaciones pasan';
+    -- 13. Una temporal nueva cierra las sesiones abiertas
+    INSERT INTO auth.sessions (user_id) VALUES (madre);
+    PERFORM set_config('request.jwt.claim.sub', admin::text, true);
+    SET LOCAL ROLE authenticated;
+    PERFORM public.admin_poner_contrasena_temporal(madre, 'temporal3');
+    RESET ROLE;
+    IF EXISTS (SELECT 1 FROM auth.sessions WHERE user_id = madre) THEN
+        RAISE EXCEPTION 'FALLA 13: la sesión sigue abierta';
+    END IF;
+
+    -- 14. Inactivo sin dibujos: aunque su tutor se los ponga, su cuenta nace inactiva
+    SET LOCAL ROLE authenticated;
+    alumno := public.admin_guardar_alumno(NULL, 'Hugo', 'Sanz', false, curso, aula, '⭐', tutora, NULL, 'normal', '{}');
+    RESET ROLE;
+    UPDATE public.alumnos SET secuencia_acceso = '["🍎", "⭐", "🐶"]' WHERE id = alumno;
+    IF (SELECT activo FROM public.perfiles WHERE email = 'alu-' || alumno || '@alumnos.agensible') IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'FALLA 14: la cuenta del alumno inactivo está activa';
+    END IF;
+
+    -- 15. Un adulto inactivo deja de tener acceso a sus alumnos también en la base
+    PERFORM set_config('request.jwt.claim.sub', tutora::text, true);
+    IF NOT public.is_tutor_docente_of_student(alumno) THEN RAISE EXCEPTION 'FALLA 15: la tutora activa'; END IF;
+    UPDATE public.perfiles SET activo = false WHERE id = tutora;
+    IF public.is_tutor_docente_of_student(alumno) OR public.auth_user_role() IS NOT NULL THEN
+        RAISE EXCEPTION 'FALLA 15: la tutora inactiva sigue teniendo acceso';
+    END IF;
+    PERFORM set_config('request.jwt.claim.sub', familia::text, true);
+    UPDATE public.vinculos_alumno_supervisor SET activo = true WHERE supervisor_id = familia AND alumno_id = nora;
+    UPDATE public.perfiles SET activo = false WHERE id = familia;
+    IF public.is_familiar_of_student(nora) THEN RAISE EXCEPTION 'FALLA 15: la familia inactiva'; END IF;
+
+    -- 16. Cambiar el curso del alumno actualiza también el de sus vínculos
+    INSERT INTO public.cursos_lectivos (id, anio_escolar, fecha_inicio, fecha_fin, activo)
+    VALUES ('00000000-0000-0000-0000-0000000050c2', '2091-2092', '2091-09-01', '2092-06-30', false);
+    UPDATE public.perfiles SET activo = true WHERE id = tutora;
+    PERFORM set_config('request.jwt.claim.sub', admin::text, true);
+    SET LOCAL ROLE authenticated;
+    PERFORM public.admin_guardar_alumno(alumno, 'Hugo', 'Sanz', true, '00000000-0000-0000-0000-0000000050c2', aula, '⭐', tutora, NULL, 'normal', '{}');
+    RESET ROLE;
+    IF (SELECT curso_lectivo_id FROM public.vinculos_alumno_supervisor WHERE alumno_id = alumno AND tipo_vinculo = 'aula' AND activo)
+       IS DISTINCT FROM '00000000-0000-0000-0000-0000000050c2'::uuid THEN
+        RAISE EXCEPTION 'FALLA 16: el vínculo conserva el curso antiguo';
+    END IF;
+
+    RAISE NOTICE 'alta_usuarios: las 16 comprobaciones pasan';
 END $$;
 
 ROLLBACK;

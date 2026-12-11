@@ -65,6 +65,9 @@ BEGIN
     WHERE alumno_id = p_alumno AND tipo_vinculo = p_tipo AND activo
       AND supervisor_id IS DISTINCT FROM p_supervisor;
 
+    UPDATE public.vinculos_alumno_supervisor SET curso_lectivo_id = p_curso
+    WHERE alumno_id = p_alumno AND supervisor_id = p_supervisor AND tipo_vinculo = p_tipo AND activo;
+
     IF p_supervisor IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM public.vinculos_alumno_supervisor
         WHERE alumno_id = p_alumno AND supervisor_id = p_supervisor AND tipo_vinculo = p_tipo AND activo
@@ -160,6 +163,11 @@ BEGIN
     ELSIF p_rol = 'familiar' THEN
         INSERT INTO public.familiares (id) VALUES (v_id) ON CONFLICT (id) DO NOTHING;
         IF p_alumno IS NOT NULL THEN
+            -- Desde la ficha de una familia no se le quita el alumno a otra sin que se vea
+            IF EXISTS (SELECT 1 FROM public.vinculos_alumno_supervisor
+                       WHERE alumno_id = p_alumno AND tipo_vinculo = 'familiar' AND activo AND supervisor_id <> v_id) THEN
+                RAISE EXCEPTION 'Ese alumno ya tiene otra familia. Cámbiala desde la ficha del alumno.';
+            END IF;
             -- Con un solo alumno, elegir otro es cambiarlo. Con varios no se quita ninguno.
             IF (SELECT count(*) FROM public.vinculos_alumno_supervisor
                 WHERE supervisor_id = v_id AND tipo_vinculo = 'familiar' AND activo) = 1 THEN
@@ -265,6 +273,8 @@ BEGIN
     END IF;
     UPDATE auth.users SET encrypted_password = crypt(p_contrasena, gen_salt('bf', 10)), updated_at = now()
     WHERE id = p_id;
+    -- Quien tuviera una sesión abierta con la contraseña anterior se queda fuera
+    DELETE FROM auth.sessions WHERE user_id = p_id;
 END;
 $$;
 
@@ -288,6 +298,81 @@ BEGIN
     UPDATE public.perfiles SET debe_cambiar_contrasena = false WHERE id = auth.uid();
 END;
 $$;
+
+-- ------------------------------------------------------------------------------
+-- «Inactivo» también en la base
+-- ------------------------------------------------------------------------------
+-- La cuenta de un alumno dado de baja nace (o se queda) inactiva aunque luego le pongan dibujos
+CREATE OR REPLACE FUNCTION public.cuenta_alumno_al_guardar()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_poner_contrasena BOOLEAN;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        v_poner_contrasena := true;
+    ELSE
+        v_poner_contrasena := NEW.secuencia_acceso IS DISTINCT FROM OLD.secuencia_acceso;
+    END IF;
+    PERFORM public.asegurar_cuenta_alumno(NEW, v_poner_contrasena);
+    IF NOT NEW.activo THEN
+        UPDATE public.perfiles SET activo = false
+        WHERE email = 'alu-' || lower(NEW.id::text) || '@alumnos.agensible';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- Un adulto inactivo no tiene rol ni alumnos para las políticas RLS, aunque conserve una sesión
+CREATE OR REPLACE FUNCTION public.auth_user_role()
+RETURNS VARCHAR AS $$
+    SELECT rol FROM public.perfiles WHERE id = auth.uid() AND activo;
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.perfil_activo()
+RETURNS BOOLEAN AS $$
+    SELECT EXISTS (SELECT 1 FROM public.perfiles WHERE id = auth.uid() AND activo);
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.is_tutor_docente_of_student(student_id UUID)
+RETURNS BOOLEAN AS $$
+    SELECT public.perfil_activo() AND (
+        EXISTS (
+            SELECT 1
+            FROM public.alumnos a
+            JOIN public.aulas au ON au.id = a.aula_id
+            LEFT JOIN public.cursos_lectivos cl ON cl.id = a.curso_lectivo_id
+            WHERE a.id = student_id
+              AND au.tutor_titular_id = auth.uid()
+              AND (cl.id IS NULL OR cl.activo = true)
+        )
+        OR EXISTS (
+            SELECT 1
+            FROM public.vinculos_alumno_supervisor v
+            LEFT JOIN public.cursos_lectivos cl ON cl.id = v.curso_lectivo_id
+            WHERE v.alumno_id = student_id
+              AND v.supervisor_id = auth.uid()
+              AND v.tipo_vinculo IN ('aula', 'especialista_pt')
+              AND v.activo = true
+              AND (cl.id IS NULL OR cl.activo = true)
+        )
+    );
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+
+CREATE OR REPLACE FUNCTION public.is_familiar_of_student(student_id UUID)
+RETURNS BOOLEAN AS $$
+    SELECT public.perfil_activo() AND EXISTS (
+        SELECT 1
+        FROM public.vinculos_alumno_supervisor v
+        WHERE v.alumno_id = student_id
+          AND v.supervisor_id = auth.uid()
+          AND v.tipo_vinculo = 'familiar'
+          AND v.activo = true
+    );
+$$ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
 REVOKE ALL ON FUNCTION public.exigir_admin() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.exigir_contrasena(TEXT) FROM PUBLIC, anon, authenticated;
