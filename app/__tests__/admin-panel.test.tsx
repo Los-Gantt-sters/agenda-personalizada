@@ -89,13 +89,13 @@ describe("PanelAdministracion - pantalla 48", () => {
     expect(mockPush).toHaveBeenCalledWith("/admin/menus");
   });
 
-  it("«Nuevo Usuario / Perfil» está dibujado pero todavía no hace nada", async () => {
+  it("«Nuevo Usuario / Perfil» abre la 50b", async () => {
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
     await screen.findByText("Alejandro Pérez");
 
     await user.press(screen.getByTestId("acceso-nuevo-usuario"));
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith("/admin/usuario");
   });
 
   it("el filtro de curso sale de los cursos que existen", async () => {
@@ -144,16 +144,35 @@ describe("PanelAdministracion - pantalla 48", () => {
     expect(screen.getByText("Ningún usuario coincide con la búsqueda.")).toBeTruthy();
   });
 
-  it("«Editar» de un estudiante abre los vínculos; el de un adulto aún no está disponible", async () => {
+  it("«Editar» abre la ficha 50b con esa persona y su rol", async () => {
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
     await screen.findByText("Alejandro Pérez");
 
     await user.press(screen.getByTestId("editar-e1"));
-    expect(mockPush).toHaveBeenCalledWith("/admin/vinculos");
-    mockPush.mockClear();
+    expect(mockPush).toHaveBeenCalledWith("/admin/usuario?id=e1&rol=estudiante");
     await user.press(screen.getByTestId("editar-t1"));
+    expect(mockPush).toHaveBeenCalledWith("/admin/usuario?id=t1&rol=tutor");
+  });
+
+  it("el de un especialista no está disponible y los inactivos salen marcados", async () => {
+    mockListar.mockResolvedValue({
+      success: true,
+      data: {
+        ...DATOS,
+        usuarios: [
+          { id: "s1", nombre: "Cocina", rol: "especialista", cursos: [], aulas: [] },
+          { id: "e9", nombre: "Hugo", rol: "estudiante", cursos: [], aulas: [], activo: false },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    await render(<PanelAdministracion />);
+    await screen.findByText("Cocina");
+
+    await user.press(screen.getByTestId("editar-s1"));
     expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByText("Hugo · Inactivo")).toBeTruthy();
   });
 
   it("avisa y deja reintentar si no cargan los usuarios", async () => {
