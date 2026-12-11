@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, userEvent } from "@testing-library/react-native";
+import { fireEvent, render, screen, userEvent, within } from "@testing-library/react-native";
 
 import PanelAdministracion from "../admin/index";
 import { limpiarMultimediaHuerfana } from "../../src/servicios/pasosService";
@@ -89,13 +89,13 @@ describe("PanelAdministracion - pantalla 48", () => {
     expect(mockPush).toHaveBeenCalledWith("/admin/menus");
   });
 
-  it("«Nuevo Usuario / Perfil» está dibujado pero todavía no hace nada", async () => {
+  it("«Nuevo Usuario / Perfil» abre la 50b", async () => {
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
     await screen.findByText("Alejandro Pérez");
 
     await user.press(screen.getByTestId("acceso-nuevo-usuario"));
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockPush).toHaveBeenCalledWith("/admin/usuario");
   });
 
   it("el filtro de curso sale de los cursos que existen", async () => {
@@ -103,9 +103,61 @@ describe("PanelAdministracion - pantalla 48", () => {
     await render(<PanelAdministracion />);
     await screen.findByText("Alejandro Pérez");
 
-    await user.press(screen.getByRole("button", { name: "Solo el curso 2025-2026" }));
+    // Solo se ve el primer curso; el segundo está en «+1 más»
+    await user.press(screen.getByTestId("mas-cursos"));
+    await user.press(
+      within(screen.getByTestId("lista-cursos")).getByRole("button", {
+        name: "Solo el curso 2025-2026",
+      }),
+    );
     expect(screen.queryByText("Alejandro Pérez")).toBeNull();
     expect(screen.getByText("Miriam Núñez")).toBeTruthy();
+  });
+
+  it("«+N más» abre la lista completa y lo elegido pasa al primer sitio y cierra la lista", async () => {
+    const user = userEvent.setup();
+    await render(<PanelAdministracion />);
+    await screen.findByText("Alejandro Pérez");
+
+    // A la vista: «Todos» y el primer curso; el otro queda escondido
+    expect(screen.getByRole("button", { name: "Solo el curso 2026-2027" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Solo el curso 2025-2026" })).toBeNull();
+    expect(screen.queryByTestId("lista-cursos")).toBeNull();
+    expect(within(screen.getByTestId("mas-cursos")).getByText("+1 ▾")).toBeTruthy();
+
+    await user.press(screen.getByTestId("mas-cursos"));
+    expect(screen.getByTestId("lista-cursos")).toBeTruthy();
+    expect(within(screen.getByTestId("mas-cursos")).getByText("+1 ▴")).toBeTruthy();
+
+    await user.press(
+      within(screen.getByTestId("lista-cursos")).getByRole("button", {
+        name: "Solo el curso 2025-2026",
+      }),
+    );
+    // Se cierra y el elegido ya está entre los botones que se ven, marcado como activo
+    expect(screen.queryByTestId("lista-cursos")).toBeNull();
+    const elegido = screen.getByRole("button", { name: "Solo el curso 2025-2026" });
+    expect(elegido.props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.queryByRole("button", { name: "Solo el curso 2026-2027" })).toBeNull();
+  });
+
+  it("la lista de aulas y la de cursos no se abren a la vez", async () => {
+    const user = userEvent.setup();
+    await render(<PanelAdministracion />);
+    await screen.findByText("Alejandro Pérez");
+
+    await user.press(screen.getByTestId("mas-cursos"));
+    await user.press(screen.getByTestId("mas-aulas"));
+    expect(screen.queryByTestId("lista-cursos")).toBeNull();
+    expect(screen.getByTestId("lista-aulas")).toBeTruthy();
+  });
+
+  it("cada rol lleva su etiqueta en la tabla", async () => {
+    await render(<PanelAdministracion />);
+    await screen.findByText("Alejandro Pérez");
+
+    expect(screen.getAllByTestId("rol-estudiante")).toHaveLength(2);
+    expect(screen.getByTestId("rol-tutor")).toBeTruthy();
   });
 
   it("sin cursos creados solo sale «Todos»", async () => {
@@ -127,7 +179,12 @@ describe("PanelAdministracion - pantalla 48", () => {
     expect(screen.getByText("carmen.ruiz@purisima.es")).toBeTruthy();
 
     await user.press(screen.getByRole("button", { name: "Mostrar todos los roles" }));
-    await user.press(screen.getByRole("button", { name: "Solo el aula Clase Círculo" }));
+    await user.press(screen.getByTestId("mas-aulas"));
+    await user.press(
+      within(screen.getByTestId("lista-aulas")).getByRole("button", {
+        name: "Solo el aula Clase Círculo",
+      }),
+    );
     expect(screen.getByText("Miriam Núñez")).toBeTruthy();
     expect(screen.queryByText("Alejandro Pérez")).toBeNull();
   });
@@ -144,16 +201,35 @@ describe("PanelAdministracion - pantalla 48", () => {
     expect(screen.getByText("Ningún usuario coincide con la búsqueda.")).toBeTruthy();
   });
 
-  it("«Editar» de un estudiante abre los vínculos; el de un adulto aún no está disponible", async () => {
+  it("«Editar» abre la ficha 50b con esa persona y su rol", async () => {
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
     await screen.findByText("Alejandro Pérez");
 
     await user.press(screen.getByTestId("editar-e1"));
-    expect(mockPush).toHaveBeenCalledWith("/admin/vinculos");
-    mockPush.mockClear();
+    expect(mockPush).toHaveBeenCalledWith("/admin/usuario?id=e1&rol=estudiante");
     await user.press(screen.getByTestId("editar-t1"));
+    expect(mockPush).toHaveBeenCalledWith("/admin/usuario?id=t1&rol=tutor");
+  });
+
+  it("el de un especialista no está disponible y los inactivos salen marcados", async () => {
+    mockListar.mockResolvedValue({
+      success: true,
+      data: {
+        ...DATOS,
+        usuarios: [
+          { id: "s1", nombre: "Cocina", rol: "especialista", cursos: [], aulas: [] },
+          { id: "e9", nombre: "Hugo", rol: "estudiante", cursos: [], aulas: [], activo: false },
+        ],
+      },
+    });
+    const user = userEvent.setup();
+    await render(<PanelAdministracion />);
+    await screen.findByText("Cocina");
+
+    await user.press(screen.getByTestId("editar-s1"));
     expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByText("Hugo · Inactivo")).toBeTruthy();
   });
 
   it("avisa y deja reintentar si no cargan los usuarios", async () => {

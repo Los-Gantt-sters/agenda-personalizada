@@ -42,6 +42,7 @@ interface PerfilSesion {
   role: UserRole;
   fullName: string;
   centroId?: string;
+  debeCambiarContrasena: boolean;
 }
 
 /**
@@ -53,14 +54,20 @@ interface PerfilSesion {
 async function leerPerfil(userId: string): Promise<PerfilSesion | null> {
   const { data, error } = await supabase
     .from("perfiles")
-    .select("rol, nombre_completo, centro_id, activo")
+    // «*» para que se pueda entrar aunque la base todavía no tenga debe_cambiar_contrasena
+    .select("*")
     .eq("id", userId)
     .maybeSingle();
   if (error || !data || data.activo !== true) return null;
 
   const role = normalizeRole(data.rol);
   if (!role) return null;
-  return { role, fullName: data.nombre_completo, centroId: data.centro_id ?? undefined };
+  return {
+    role,
+    fullName: data.nombre_completo,
+    centroId: data.centro_id ?? undefined,
+    debeCambiarContrasena: data.debe_cambiar_contrasena === true,
+  };
 }
 
 /** Cierra en este dispositivo la sesión que Supabase acaba de abrir a un usuario sin perfil válido. */
@@ -242,6 +249,7 @@ function construirSesion(
     role: perfil.role,
     centroId: perfil.centroId,
     createdAt: raw.user.created_at,
+    debeCambiarContrasena: perfil.debeCambiarContrasena,
   };
   return {
     accessToken: raw.access_token,
@@ -287,5 +295,30 @@ export async function getCurrentSession(nowMs: number = Date.now()): Promise<Aut
     return perfil ? construirSesion(actual, perfil) : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Cambia la contraseña temporal por la que elige el usuario (SCRUM-278). Después vuelve a iniciar
+ * sesión con ella: así se refresca la sesión y deja de pedirle el cambio.
+ */
+export async function cambiarContrasenaTemporal(email: string, nueva: string): Promise<AuthResult> {
+  const conocidos = [
+    "La contraseña tiene que tener 6 caracteres como mínimo.",
+    "Elige una contraseña distinta de la temporal.",
+  ];
+  const generico = "No se ha podido guardar. Inténtalo otra vez.";
+  try {
+    const { error } = await supabase.rpc("cambiar_contrasena_temporal", { p_nueva: nueva });
+    // «No hay temporal que cambiar»: ya se guardó en un intento anterior; basta con entrar
+    if (error && error.message !== "No tienes ninguna contraseña temporal que cambiar.") {
+      return {
+        success: false,
+        error: conocidos.includes(error.message) ? error.message : generico,
+      };
+    }
+    return await signInSupervisor(email, nueva);
+  } catch {
+    return { success: false, error: generico };
   }
 }
