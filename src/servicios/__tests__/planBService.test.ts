@@ -6,7 +6,7 @@ import {
 } from "../planBService";
 import { supabase } from "../../lib/supabaseClient";
 
-jest.mock("../../lib/supabaseClient", () => ({ supabase: { from: jest.fn() } }));
+jest.mock("../../lib/supabaseClient", () => ({ supabase: { from: jest.fn(), rpc: jest.fn() } }));
 
 // Consulta encadenable de Supabase: cada método devuelve la misma consulta y al final se resuelve.
 function consultaFalsa(resultado: { data?: unknown; error: unknown }) {
@@ -18,6 +18,7 @@ function consultaFalsa(resultado: { data?: unknown; error: unknown }) {
 }
 
 const from = supabase.from as unknown as jest.Mock;
+const rpc = supabase.rpc as unknown as jest.Mock;
 
 const tarea = (id: string, titulo: string, extra: object = {}) => ({
   id,
@@ -116,18 +117,47 @@ describe("planBService (SCRUM-138)", () => {
     await expect(vincularPlanB(["a1"], "juegos")).rejects.toThrow(ERROR_SIN_PERMISO_PLAN_B);
   });
 
-  it("al activar desbloquea la tarea; al desactivar no toca el estado", async () => {
-    const q = consultaFalsa({ data: [{ id: "a1" }], error: null });
-    from.mockReturnValue(q);
+  describe("activarPlanB (SCRUM-293)", () => {
+    it("lo activa con una sola llamada a la base de datos, sin cambios sueltos", async () => {
+      rpc.mockResolvedValue({ data: 2, error: null });
 
-    await activarPlanB(["a1"], true);
-    expect(q.update).toHaveBeenCalledWith({ plan_b_activado: true });
-    expect(q.update).toHaveBeenCalledWith({ estado: "pendiente" });
-    expect(q.eq).toHaveBeenCalledWith("estado", "bloqueada");
+      await activarPlanB(["a1", "a2"], true);
 
-    q.update.mockClear();
-    await activarPlanB(["a1"], false);
-    expect(q.update).toHaveBeenCalledTimes(1);
-    expect(q.update).toHaveBeenCalledWith({ plan_b_activado: false });
+      expect(rpc).toHaveBeenCalledTimes(1);
+      expect(rpc).toHaveBeenCalledWith("activar_plan_b", {
+        p_asignaciones: ["a1", "a2"],
+        p_activo: true,
+      });
+      // Todo lo hace la función en una transacción: la app no cambia `asignaciones` por su cuenta
+      expect(from).not.toHaveBeenCalled();
+    });
+
+    it("lo desactiva con la misma llamada", async () => {
+      rpc.mockResolvedValue({ data: 1, error: null });
+      await activarPlanB(["a1"], false);
+      expect(rpc).toHaveBeenCalledWith("activar_plan_b", {
+        p_asignaciones: ["a1"],
+        p_activo: false,
+      });
+    });
+
+    it("sin asignaciones no llama a la base de datos", async () => {
+      await activarPlanB([], true);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("avisa si alguna no es de los alumnos del tutor (y no se ha cambiado ninguna)", async () => {
+      rpc.mockResolvedValue({
+        data: null,
+        error: { code: "42501", message: "No se ha podido cambiar el Plan B de esta tarea." },
+      });
+      await expect(activarPlanB(["a1", "ajena"], true)).rejects.toThrow(ERROR_SIN_PERMISO_PLAN_B);
+    });
+
+    it("deja pasar los demás errores de la base de datos", async () => {
+      const fallo = { code: "23514", message: "Hay tareas sin Plan B vinculado." };
+      rpc.mockResolvedValue({ data: null, error: fallo });
+      await expect(activarPlanB(["a1"], true)).rejects.toBe(fallo);
+    });
   });
 });
