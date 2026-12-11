@@ -80,6 +80,34 @@ docker stop pg-prueba
 
 Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` y `NOTICE: cuenta_alumno: las 9 comprobaciones pasan`.
 
+## Plan B en una transacción (SCRUM-293 · T-RT.2, HU-22)
+
+La migración `20261211120000_activar_plan_b_transaccion.sql` crea `activar_plan_b(p_asignaciones uuid[], p_activo boolean)`. Antes la app activaba el Plan B con dos cambios seguidos en `asignaciones` (`plan_b_activado` y después `estado`): si fallaba el segundo, la tarea quedaba a medias, y Realtime mandaba dos eventos, con lo que la tableta del alumno podía recargar justo en medio.
+
+```ts
+const { error } = await supabase.rpc("activar_plan_b", {
+  p_asignaciones: ["…uuid", "…uuid"], // asignaciones (la tarea de un alumno un día)
+  p_activo: true, // false lo desactiva
+});
+```
+
+- Una sola sentencia `UPDATE`: o cambian todas las asignaciones pedidas o no cambia ninguna. Al activar, una tarea `bloqueada` vuelve a `pendiente`; al desactivar no se toca el estado. Realtime manda a la tableta **un** evento con el estado completo, y con él sale el aviso 08c y la tarea nueva en «Ahora».
+- Devuelve cuántas asignaciones ha cambiado.
+- `SECURITY INVOKER`: respeta las políticas RLS de `asignaciones` (el tutor, solo sus alumnos; administración, todos). Si alguna asignación no es suya, falla con `42501` y no cambia ninguna.
+- Para activarlo, cada tarea tiene que tener Plan B (el de la asignación o el de la tarea); si no, `check_violation`.
+- Solo `authenticated` puede ejecutarla.
+
+`activar_plan_b_test.sql` (7 comprobaciones): activa y desbloquea, desactiva sin tocar el estado, todo o nada con una asignación ajena o sin Plan B, listas vacías o repetidas, tutora ajena y permisos de `anon`.
+
+```bash
+docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/20261211120000_activar_plan_b_transaccion.sql
+docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/activar_plan_b_test.sql
+```
+
+Debe terminar con `NOTICE: activar_plan_b: las 7 comprobaciones pasan`.
+
+> **Orden de despliegue:** aplicar esta migración en Supabase **antes** de desplegar la app: `activarPlanB` ya no cambia `asignaciones` directamente, llama a la función.
+
 ## Caducidad automática (SCRUM-265 · T-AUTO.1, SCRUM-237)
 
 `caducar_tareas_agenda()` pasa a `pendiente`, con `pendiente_motivo = 'tiempo_agotado'`, las tareas cuya franja ha terminado sin pulsar «Terminar». En Supabase se ejecuta cada minuto con `pg_cron`; en un PostgreSQL sin esa extensión, la migración avisa y no programa nada.
@@ -184,31 +212,3 @@ Desde que los pasos tienen fotos y vídeos (`recursos_multimedia`), la agenda ta
 `rendimiento_agenda_alumno_test.sql` hace 11 comprobaciones: lo que devuelve `secuencia_dia` (orden, pasos, multimedia, horas reales y Plan B), que tutor, familia de su hijo, administración y el propio alumno ven exactamente lo mismo, que no lo ven otro tutor, otra familia, otro alumno ni la app sin sesión, lo que el alumno lee en cada tabla, que empieza y termina sus tareas pero no las de otro, y los permisos. Sin la migración falla. Como cada alumno solo guarda en sus ejecuciones, el alumno de `emociones_feedback_test.sql` usa ahora su correo técnico, como al entrar con los dibujos.
 
 En la app (`src/servicios/agendaService.ts`), la agenda del día ya no pide aparte las horas reales ni el Plan B si `secuencia_dia` los trae. Con una base sin la migración sigue funcionando como antes.
-
-## Plan B en una transacción (SCRUM-293 · T-RT.2, HU-22)
-
-La migración `20261211120000_activar_plan_b_transaccion.sql` crea `activar_plan_b(p_asignaciones uuid[], p_activo boolean)`. Antes la app activaba el Plan B con dos cambios seguidos en `asignaciones` (`plan_b_activado` y después `estado`): si fallaba el segundo, la tarea quedaba a medias, y Realtime mandaba dos eventos, con lo que la tableta del alumno podía recargar justo en medio.
-
-```ts
-const { error } = await supabase.rpc("activar_plan_b", {
-  p_asignaciones: ["…uuid", "…uuid"], // asignaciones (la tarea de un alumno un día)
-  p_activo: true, // false lo desactiva
-});
-```
-
-- Una sola sentencia `UPDATE`: o cambian todas las asignaciones pedidas o no cambia ninguna. Al activar, una tarea `bloqueada` vuelve a `pendiente`; al desactivar no se toca el estado. Realtime manda a la tableta **un** evento con el estado completo, y con él sale el aviso 08c y la tarea nueva en «Ahora».
-- Devuelve cuántas asignaciones ha cambiado.
-- `SECURITY INVOKER`: respeta las políticas RLS de `asignaciones` (el tutor, solo sus alumnos; administración, todos). Si alguna asignación no es suya, falla con `42501` y no cambia ninguna.
-- Para activarlo, cada tarea tiene que tener Plan B (el de la asignación o el de la tarea); si no, `check_violation`.
-- Solo `authenticated` puede ejecutarla.
-
-`activar_plan_b_test.sql` (7 comprobaciones): activa y desbloquea, desactiva sin tocar el estado, todo o nada con una asignación ajena o sin Plan B, listas vacías o repetidas, tutora ajena y permisos de `anon`.
-
-```bash
-docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/migrations/20261211120000_activar_plan_b_transaccion.sql
-docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < supabase/tests/activar_plan_b_test.sql
-```
-
-Debe terminar con `NOTICE: activar_plan_b: las 7 comprobaciones pasan`.
-
-> **Orden de despliegue:** aplicar esta migración en Supabase **antes** de desplegar la app: `activarPlanB` ya no cambia `asignaciones` directamente, llama a la función.
