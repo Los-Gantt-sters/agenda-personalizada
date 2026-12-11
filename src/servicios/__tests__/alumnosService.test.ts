@@ -36,6 +36,19 @@ describe("alumnosService - SCRUM-60 (Backend CRUD de Alumnos & Validación de Tu
   });
 
   describe("crearAlumno - Reglas de Negocio y Validación (SCRUM-60)", () => {
+    it("no pone ninguna contraseña de dibujos por defecto (SCRUM-278)", async () => {
+      const insert = jest.fn().mockReturnValue({
+        select: jest.fn().mockReturnValue({
+          single: jest.fn().mockResolvedValue({ data: null, error: { message: "parar" } }),
+        }),
+      });
+      (supabase.from as jest.Mock).mockReturnValue({ insert });
+
+      await crearAlumno({ nombre: "Lucía", aulaId: "aula-1", tutorTitularId: "tutor-1" });
+
+      expect(insert.mock.calls[0][0].secuencia_acceso).toBeNull();
+    });
+
     it("rechaza la creación si no se proporciona tutor titular obligatorio (RF2.4 / SCRUM-60)", async () => {
       const inputSinTutor = {
         nombre: "Alejandro",
