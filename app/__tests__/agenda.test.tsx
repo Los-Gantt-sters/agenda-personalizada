@@ -277,6 +277,48 @@ describe("Pantalla 08c: Plan B activo (HU-22 · SCRUM-140)", () => {
     expect(screen.queryByTestId("pantalla-plan-b-activo")).toBeNull();
   });
 
+  it("SCRUM-293: si el tutor activa el Plan B con la agenda abierta, el 08c sale sin recargar", async () => {
+    const { repo, tutor } = crearRepositorioMemoria(agendaDemo(hoyISO()));
+    await render(
+      <AgendaDelDia preferenciasAviso={SIN_AVISO} repo={repo} estudianteId={ESTUDIANTE_DEMO} />,
+    );
+    await screen.findByTestId("bloque-ahora");
+    expect(screen.queryByTestId("pantalla-plan-b-activo")).toBeNull();
+
+    // El tutor activa el Plan B en la 47c: llega el cambio en tiempo real
+    const conPlanB = agendaDemoPlanB(hoyISO()).find((e) => e.id === "e2")!;
+    await act(async () =>
+      tutor.modificar("e2", { tarea: conPlanB.tarea, plan_b: conPlanB.plan_b }),
+    );
+
+    expect(await screen.findByTestId("pantalla-plan-b-activo")).toBeTruthy();
+    expect(screen.getByText("Plan B: Juegos en clase")).toBeTruthy();
+  });
+
+  it("SCRUM-293: si el tutor lo quita y lo vuelve a activar, el 08c vuelve a salir", async () => {
+    const original = agendaDemo(hoyISO()).find((e) => e.id === "e2")!;
+    const conPlanB = agendaDemoPlanB(hoyISO()).find((e) => e.id === "e2")!;
+    const { repo, tutor } = crearRepositorioMemoria(agendaDemoPlanB(hoyISO()));
+    await render(
+      <AgendaDelDia preferenciasAviso={SIN_AVISO} repo={repo} estudianteId={ESTUDIANTE_DEMO} />,
+    );
+    await screen.findByTestId("pantalla-plan-b-activo");
+    await userEvent.setup().press(screen.getByTestId("btn-barra-adelante"));
+    await screen.findByTestId("pantalla-tarea-en-curso");
+
+    // El tutor desactiva el Plan B: vuelve la tarea de antes, sin aviso
+    await act(async () => tutor.modificar("e2", { tarea: original.tarea, plan_b: undefined }));
+    await waitFor(() =>
+      expect(screen.getByTestId("titulo-pantalla")).not.toHaveTextContent("Juegos en clase"),
+    );
+
+    // ...y lo vuelve a activar: el alumno ve otra vez el cambio de actividad
+    await act(async () =>
+      tutor.modificar("e2", { tarea: conPlanB.tarea, plan_b: conPlanB.plan_b }),
+    );
+    expect(await screen.findByTestId("pantalla-plan-b-activo")).toBeTruthy();
+  });
+
   it("un adulto que mira la agenda no ve la transición", async () => {
     await render(
       <AgendaDelDia

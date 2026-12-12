@@ -439,8 +439,8 @@ export function alertasSosCargadasDe(tutorId: string): boolean {
 }
 
 /**
- * Conecta el panel del tutor con `public.avisos_peticiones` (carga inicial + Realtime +
- * respaldo cada 5 s) para recibir los avisos reales de sus alumnos: los de las aulas de las
+ * Conecta el panel del tutor con `public.avisos_peticiones` (carga inicial + Realtime, que vuelve
+ * a leer al reconectarse + respaldo cada 5 s) para recibir los avisos reales de sus alumnos: los de las aulas de las
  * que es tutor titular, los mismos que ve en «Mis alumnos».
  */
 export function conectarAlertasSosSupabase(tutorId: string): () => void {
@@ -510,12 +510,23 @@ export function conectarAlertasSosSupabase(tutorId: string): () => void {
 
   void sincronizar(false);
 
+  // La primera conexión ya tiene su lectura en marcha (la de arriba). Si el canal se corta y
+  // vuelve, se leen los avisos que llegaron mientras tanto y suena la alarma si alguno sigue sin
+  // atender (SCRUM-292, CA-6): no hace falta esperar a la lectura de respaldo de cada 5 s.
+  let primeraConexion = true;
   const canal = supabase
     .channel(`avisos-sos-${tutorId}`)
     .on("postgres_changes", { event: "*", schema: "public", table: "avisos_peticiones" }, () => {
       void sincronizar(true);
     })
-    .subscribe();
+    .subscribe((estado: string) => {
+      if (estado !== "SUBSCRIBED") return;
+      if (primeraConexion) {
+        primeraConexion = false;
+        return;
+      }
+      void sincronizar(true);
+    });
 
   const intervalo = setInterval(() => {
     void sincronizar(true);
