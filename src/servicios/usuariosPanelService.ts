@@ -13,6 +13,8 @@ export interface UsuarioPanel {
   id: string;
   nombre: string;
   rol: RolPanel;
+  /** false: dado de baja temporal. Sigue en la lista para poder reactivarlo. */
+  activo?: boolean;
   email?: string;
   /** Años escolares de este usuario (p. ej. «2026-2027»). Vacío si no tiene curso. */
   cursos: string[];
@@ -56,8 +58,7 @@ export async function listarUsuariosPanel(): Promise<AlumnosResult<DatosPanel>> 
       supabase.from("aulas").select("id, nombre, curso_lectivo_id, tutor_titular_id, orden"),
       supabase
         .from("alumnos")
-        .select("id, nombre, apellidos, dieta_comedor, aula_id, curso_lectivo_id")
-        .eq("activo", true)
+        .select("id, nombre, apellidos, dieta_comedor, aula_id, curso_lectivo_id, activo")
         .order("nombre", { ascending: true }),
       supabase
         .from("vinculos_alumno_supervisor")
@@ -65,8 +66,7 @@ export async function listarUsuariosPanel(): Promise<AlumnosResult<DatosPanel>> 
         .eq("activo", true),
       supabase
         .from("perfiles")
-        .select("id, email, nombre_completo, rol")
-        .eq("activo", true)
+        .select("id, email, nombre_completo, rol, activo")
         .neq("rol", "estudiante")
         .order("nombre_completo", { ascending: true }),
     ]);
@@ -99,6 +99,7 @@ export async function listarUsuariosPanel(): Promise<AlumnosResult<DatosPanel>> 
         id: a.id,
         nombre: nombreAlumno(a),
         rol: "estudiante",
+        activo: a.activo !== false,
         cursos: unicos([cursoDeAlumno(a)]),
         aulas: unicos([aula?.nombre]),
         tutor: de("aula"),
@@ -129,6 +130,7 @@ export async function listarUsuariosPanel(): Promise<AlumnosResult<DatosPanel>> 
         id: p.id,
         nombre: p.nombre_completo,
         rol,
+        activo: p.activo !== false,
         email: p.email,
         cursos,
         aulas: unicos(todasLasAulas.map((a) => a?.nombre)),

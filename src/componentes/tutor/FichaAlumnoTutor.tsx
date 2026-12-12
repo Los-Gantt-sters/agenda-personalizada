@@ -2,7 +2,7 @@
  * Pantalla 37 — Ficha del alumno limpia SIN etiquetas RGPD con enlaces a 39, 43, 16, 26d y 47b
  * (SCRUM-233 / SCRUM-254 · T-TUT.3).
  * Presenta el perfil limpio del estudiante (avatar, nombre y clase, sin píldoras RGPD) y las
- * 5 tarjetas de acción pedagógica:
+ * las tarjetas de acción (más «Contraseña de dibujos», SCRUM-306):
  *   1. Agenda y tareas -> Pantalla 39
  *   2. Progreso e historial -> Pantalla 43
  *   3. Preferencias -> Pantalla 16 (/preferencias)
@@ -19,7 +19,7 @@ import type { Estudiante } from "../../tipos/estudiante";
 import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
 import { obtenerAlumnoTutor, obtenerAulaTutor, type AulaTutor } from "./datosAulasTutor";
 
-export type DestinoFichaTutor = "39" | "43" | "16" | "26d";
+export type DestinoFichaTutor = "39" | "43" | "16" | "26d" | "contrasena";
 
 export interface FichaAlumnoTutorProps {
   /** Identificador del alumno seleccionado en la Pantalla 36 (p. ej. `luc`, `ale`). */
@@ -30,6 +30,8 @@ export interface FichaAlumnoTutorProps {
   aula?: AulaTutor;
   /** Texto en lugar de la ficha mientras se carga el alumno o si no se encuentra (SCRUM-305). */
   aviso?: string | null;
+  /** El alumno todavía no tiene contraseña de dibujos (SCRUM-306). */
+  sinContrasena?: boolean;
   /** Nombre del tutor autenticado para la insignia superior. */
   nombreTutor?: string;
   /** Se invoca al pulsar cualquiera de las 5 tarjetas de la ficha (`39`, `43`, `16`, `26d`, `47b`). */
@@ -52,6 +54,7 @@ export function FichaAlumnoTutor({
   alumno,
   aula,
   aviso = null,
+  sinContrasena = false,
   nombreTutor = "María Carmen",
   alNavegarDestino,
   alAtras = null,
@@ -93,6 +96,14 @@ export function FichaAlumnoTutor({
       icono: "candado",
       titulo: "Permisos del alumno",
       descripcion: "Formatos multimedia bajo cada paso y acceso a Preferencias y pantallas.",
+    },
+    {
+      destino: "contrasena",
+      icono: "candado",
+      titulo: "Contraseña de dibujos",
+      descripcion: sinContrasena
+        ? "Sin contraseña: asígnala"
+        : "Los 3 dibujos con los que entra el alumno.",
     },
   ];
 

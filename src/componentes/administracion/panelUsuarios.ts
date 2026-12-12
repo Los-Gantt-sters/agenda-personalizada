@@ -47,6 +47,16 @@ export function textoAcceso(u: UsuarioPanel): string {
   return u.email ?? "";
 }
 
+/**
+ * Orden de las opciones de un filtro con «+N más»: primero lo último que se eligió (el más reciente
+ * delante) y después el resto en su orden de siempre. Así lo elegido desde la lista completa sale
+ * siempre entre los botones que se ven.
+ */
+export function ordenarConRecientes(opciones: string[], recientes: string[]): string[] {
+  const primeras = recientes.filter((r, i) => opciones.includes(r) && recientes.indexOf(r) === i);
+  return [...primeras, ...opciones.filter((o) => !primeras.includes(o))];
+}
+
 const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 export interface FiltrosPanel {

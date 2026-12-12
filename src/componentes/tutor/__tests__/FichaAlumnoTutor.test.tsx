@@ -38,6 +38,17 @@ describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-
     expect(screen.queryByTestId("enlace-ficha-47b")).toBeNull();
   });
 
+  it("tiene la tarjeta de la contraseña de dibujos y avisa si no tiene (SCRUM-306)", async () => {
+    const alNavegarDestino = jest.fn();
+    await render(
+      <FichaAlumnoTutor alumnoId="luc" sinContrasena alNavegarDestino={alNavegarDestino} />,
+    );
+
+    expect(screen.getByText("Sin contraseña: asígnala")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("enlace-ficha-contrasena"));
+    expect(alNavegarDestino).toHaveBeenCalledWith("contrasena", "luc");
+  });
+
   it("permite recorrer el flujo completo Pantalla 35 -> Pantalla 36 -> Pantalla 37 y volver atrás", async () => {
     const alAbrirDestinoFicha = jest.fn();
     const alCerrarSesion = jest.fn();
