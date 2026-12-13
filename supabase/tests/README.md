@@ -64,6 +64,7 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/migrations/20261130000000_plan_b_asignaciones.sql \
          supabase/migrations/20261130100000_acceso_alumnos_sin_sesion.sql \
          supabase/migrations/20261130200000_cuenta_alumno_al_dar_de_alta.sql \
+         supabase/migrations/20261204100000_progreso_emociones_y_metricas.sql \
          supabase/tests/secuencia_dia_test.sql \
          supabase/tests/auto_pendiente_test.sql \
          supabase/tests/seguridad_perfiles_vinculos_test.sql \
@@ -72,13 +73,14 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/tests/emociones_feedback_test.sql \
          supabase/tests/plan_b_test.sql \
          supabase/tests/acceso_alumnos_test.sql \
-         supabase/tests/cuenta_alumno_test.sql; do
+         supabase/tests/cuenta_alumno_test.sql \
+         supabase/tests/progreso_emociones_y_metricas_test.sql; do
   docker exec -i pg-prueba psql -U postgres -q -v ON_ERROR_STOP=1 < "$f" || break
 done
 docker stop pg-prueba
 ```
 
-Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` y `NOTICE: cuenta_alumno: las 9 comprobaciones pasan`.
+Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` `NOTICE: cuenta_alumno: las 9 comprobaciones pasan` y `NOTICE: progreso_emociones_y_metricas: las 9 comprobaciones pasan`.
 
 ## Caducidad automática (SCRUM-265 · T-AUTO.1, SCRUM-237)
 
@@ -121,6 +123,21 @@ Mismos criterios que `secuencia_dia`: las canceladas no cuentan y `hecho`/`compl
 **Tutor y familia ven todas las tareas del alumno, de clase y de casa**: los dos tienen que saber qué hace en el colegio y en casa. Lo que se reparte es el horario para poner tareas (ver la sección siguiente). La función es `SECURITY DEFINER` y comprueba ella misma quién llama: rechaza (`42501`) a quien no es administración, tutor o especialista del alumno o su familia, y también al rol `authenticated` sin usuario. Así, un alumno no ve el progreso de otro. Desde el editor SQL de Supabase (sin sesión) funciona y lo ve todo.
 
 `progreso_alumno_test.sql` hace 13 comprobaciones: alumno y resumen, emociones, días, orden y campos de la tabla, avisos por día de Madrid, que el tutor ve también las tareas de casa, que la familia ve también las de clase, permisos, periodos no válidos, periodo vacío, sin sesión (app y editor SQL) y que `anon` no pueda ejecutarla.
+
+### Las 5 emociones y las métricas de la 43 (SCRUM-296 · T-PRG.1, historia SCRUM-285)
+
+`20261204100000_progreso_emociones_y_metricas.sql`:
+
+- **`ejecuciones.valoracion_emocional`** admite solo las 5 emociones de la pantalla 09: `contento`, `tranquilo`, `cansado`, `triste` y `enfadado` (o `NULL` si no contestó). Las 4 del esquema inicial (`neutral`, `bien`, `regular`, `mal`) ya no se admiten; si quedara alguna fila con ellas, la migración la pasa antes a la equivalente.
+- **`progreso_alumno`** devuelve además, calculado en la base (porcentajes enteros redondeados; 0 si no hay tareas):
+  - `resumen.porcentaje_hechas`: % de tareas hechas del periodo.
+  - `emociones[].porcentaje`: qué parte de las emociones marcadas es cada una.
+  - `dias[].porcentaje`: % de hechas de cada día.
+  - `semanas`: `[{ desde, hasta, total, hechas, porcentaje }]` de cada semana (de lunes a domingo) con tareas, para la vista «Mes».
+  - `avisos_resumen`: `{ total, urgentes, urgentes_sin_atender }` de los avisos de «Ayuda» (alertas SOS) del periodo.
+- `porcentaje(parte, total)` es la función auxiliar que usa.
+
+`progreso_emociones_y_metricas_test.sql` hace 9 comprobaciones: las 5 emociones se guardan, las antiguas y las inventadas no, y en un mes (como tutora y como familia) el porcentaje y las tareas sin terminar a tiempo, el reparto de emociones, las semanas (también la que acaba en el mes siguiente), el porcentaje de cada día, los avisos por día de Madrid, la vista de un día y el redondeo de `porcentaje()`.
 
 ## Agenda completa y tramos horarios (SCRUM-144, HU-25)
 

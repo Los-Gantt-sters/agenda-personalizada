@@ -1,4 +1,5 @@
--- Pruebas de progreso_alumno (SCRUM-145 · T-25.1, HU-25, pantalla 43).
+-- Pruebas de progreso_alumno (SCRUM-145 · T-25.1, HU-25, pantalla 43), con los porcentajes de
+-- SCRUM-296 (20261204100000_progreso_emociones_y_metricas.sql).
 -- Se ejecutan dentro de una transacción que se deshace al final: no dejan datos.
 -- Si una comprobación falla, se para con un error que dice cuál.
 -- Cómo ejecutarlas: ver supabase/tests/README.md.
@@ -109,7 +110,7 @@ BEGIN
 
     -- 1. Alumno y resumen: sin la cancelada ni las de fuera de la semana; la desactivada sí cuenta
     IF p->'resumen' <> '{"total": 8, "hechas": 4, "pendientes": 2, "en_curso": 1, "bloqueadas": 1,
-                         "sin_terminar": 1, "planes_b": 1}'::JSONB THEN
+                         "sin_terminar": 1, "planes_b": 1, "porcentaje_hechas": 50}'::JSONB THEN
         RAISE EXCEPTION 'FALLA resumen: %', p->'resumen';
     END IF;
 
@@ -118,14 +119,15 @@ BEGIN
     END IF;
 
     -- 2. Emociones del periodo, de la más a la menos frecuente
-    IF p->'emociones' <> '[{"emocion": "contento", "total": 2}, {"emocion": "triste", "total": 1}]'::JSONB THEN
+    IF p->'emociones' <> '[{"emocion": "contento", "total": 2, "porcentaje": 67},
+                           {"emocion": "triste", "total": 1, "porcentaje": 33}]'::JSONB THEN
         RAISE EXCEPTION 'FALLA emociones: %', p->'emociones';
     END IF;
 
     -- 3. Días con tareas, en orden
-    IF p->'dias' <> '[{"fecha": "2026-11-23", "total": 3, "hechas": 3},
-                      {"fecha": "2026-11-24", "total": 4, "hechas": 0},
-                      {"fecha": "2026-11-25", "total": 1, "hechas": 1}]'::JSONB THEN
+    IF p->'dias' <> '[{"fecha": "2026-11-23", "total": 3, "hechas": 3, "porcentaje": 100},
+                      {"fecha": "2026-11-24", "total": 4, "hechas": 0, "porcentaje": 0},
+                      {"fecha": "2026-11-25", "total": 1, "hechas": 1, "porcentaje": 100}]'::JSONB THEN
         RAISE EXCEPTION 'FALLA días: %', p->'dias';
     END IF;
 
@@ -166,7 +168,8 @@ BEGIN
     p := public.progreso_alumno(alejandro, desde, hasta);
     IF (p->'resumen'->>'total')::INT <> 8
        OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(p->'tareas') t WHERE t->>'ambito' = 'centro')
-       OR p->'emociones' <> '[{"emocion": "contento", "total": 2}, {"emocion": "triste", "total": 1}]'::JSONB THEN
+       OR p->'emociones' <> '[{"emocion": "contento", "total": 2, "porcentaje": 67},
+                              {"emocion": "triste", "total": 1, "porcentaje": 33}]'::JSONB THEN
         RAISE EXCEPTION 'FALLA familia: % %', p->'resumen', p->'emociones';
     END IF;
 
@@ -196,7 +199,9 @@ BEGIN
     -- 11. Un periodo sin tareas devuelve ceros y listas vacías
     p := public.progreso_alumno(alejandro, '2026-12-07', '2026-12-13');
     IF (p->'resumen'->>'total')::INT <> 0 OR p->'tareas' <> '[]'::JSONB OR p->'emociones' <> '[]'::JSONB
-       OR p->'dias' <> '[]'::JSONB OR p->'avisos' <> '[]'::JSONB THEN
+       OR p->'dias' <> '[]'::JSONB OR p->'avisos' <> '[]'::JSONB
+       OR p->'semanas' <> '[]'::JSONB OR (p->'resumen'->>'porcentaje_hechas')::INT <> 0
+       OR p->'avisos_resumen' <> '{"total": 0, "urgentes": 0, "urgentes_sin_atender": 0}'::JSONB THEN
         RAISE EXCEPTION 'FALLA periodo vacío: %', p;
     END IF;
 
