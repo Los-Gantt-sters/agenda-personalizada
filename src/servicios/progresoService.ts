@@ -1,6 +1,6 @@
 // Progreso e historial del alumno para la pantalla 43 (HU-25, SCRUM-146).
 // Llama a la función progreso_alumno de Supabase (SCRUM-145), que lo calcula todo en una sola
-// consulta. Tutor y familia ven todas las tareas del alumno, de clase y de casa; la función rechaza a
+// consulta, porcentajes incluidos (SCRUM-296). Tutor y familia ven todas las tareas del alumno, de clase y de casa; la función rechaza a
 // quien no supervisa al alumno.
 import { supabase } from "../lib/supabaseClient";
 import type {

@@ -45,7 +45,7 @@ export function deISO(fecha: string): Date {
   return new Date(a, m - 1, d, 12);
 }
 
-function sumarDias(fecha: string, dias: number): string {
+export function sumarDias(fecha: string, dias: number): string {
   const d = deISO(fecha);
   d.setDate(d.getDate() + dias);
   return aISO(d);

@@ -3,7 +3,13 @@
 import { EMOCIONES } from "../ejecucion-tarea/emociones";
 import { nombreTipoMenu } from "../administracion/menus";
 import { aISO, textoDiaSinMes } from "./periodos";
-import type { AmbitoTarea, ProgresoAlumno, TareaProgreso } from "./tipos";
+import type {
+  AmbitoTarea,
+  DiaProgreso,
+  ProgresoAlumno,
+  ResumenProgreso,
+  TareaProgreso,
+} from "./tipos";
 
 /**
  * Tono del estado en la tabla: decide los colores de la etiqueta (siempre con su texto, nunca solo
@@ -18,14 +24,10 @@ export interface EstadoVisible {
   icono: "check" | "reloj" | "alerta";
 }
 
-/** Las 5 emociones de la app y las que admite también la base de datos (valoracion_emocional). */
-const ETIQUETAS_EMOCION: Record<string, string> = {
-  ...Object.fromEntries(EMOCIONES.map((e) => [e.clave, e.etiqueta])),
-  neutral: "Neutral",
-  bien: "Bien",
-  regular: "Regular",
-  mal: "Mal",
-};
+/** Las 5 emociones de la pantalla 09, las únicas que admite la base (SCRUM-296). */
+const ETIQUETAS_EMOCION: Record<string, string> = Object.fromEntries(
+  EMOCIONES.map((e) => [e.clave, e.etiqueta]),
+);
 
 const ETIQUETAS_NECESIDAD: Record<string, string> = {
   bano: "Baño",
@@ -101,6 +103,15 @@ export function porcentajeHechas(hechas: number, total: number): number {
   return total > 0 ? Math.round((hechas / total) * 100) : 0;
 }
 
+/**
+ * % de hechas del periodo o de un día: el que calcula la base (SCRUM-296) o, si la base aún no lo
+ * trae, el mismo cálculo aquí.
+ */
+export function porcentajeDe(r: ResumenProgreso | DiaProgreso): number {
+  const desdeBase = (r as ResumenProgreso).porcentaje_hechas ?? (r as DiaProgreso).porcentaje;
+  return desdeBase ?? porcentajeHechas(r.hechas, r.total);
+}
+
 /** La emoción que más ha marcado y en qué parte de las veces que marcó alguna. */
 export function emocionMasFrecuente(
   p: ProgresoAlumno,
@@ -111,7 +122,7 @@ export function emocionMasFrecuente(
   return {
     clave: primera.emocion,
     etiqueta: etiquetaEmocion(primera.emocion),
-    porcentaje: porcentajeHechas(primera.total, total),
+    porcentaje: primera.porcentaje ?? porcentajeHechas(primera.total, total),
   };
 }
 
