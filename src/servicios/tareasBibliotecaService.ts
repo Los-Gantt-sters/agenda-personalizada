@@ -12,7 +12,7 @@ import type {
 } from "../componentes/tareas-personales/datosTareasPersonales";
 import { supabase, supabaseConfigurado } from "../lib/supabaseClient";
 import type { ArchivoPreparado, TipoMultimedia } from "./compresionMultimedia";
-import { subirMultimedia } from "./pasosService";
+import { BUCKET_MULTIMEDIA_PASOS, subirMultimedia } from "./pasosService";
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -137,7 +137,7 @@ function tareaBdABiblioteca(
     .sort((a, b) => a.orden - b.orden)
     .map(pasoBdAEditor);
   const pictogramaId = fila.pictograma_id ?? 2443;
-  const mine = !esUuidValido(usuarioId) || fila.creado_por === usuarioId || fila.alumno_id === null;
+  const mine = !esUuidValido(usuarioId) || fila.creado_por === usuarioId.trim();
   const pasosCount = pasosOrdenados.length;
   return {
     id: fila.id,
@@ -153,21 +153,27 @@ function tareaBdABiblioteca(
   };
 }
 
-/** Lista las tareas activas de la biblioteca común / del ámbito correspondiente al rol. */
+/** Lista las tareas activas de la biblioteca propia del adulto (`alumno_id IS NULL` y su ámbito). */
 export async function listarTareasBiblioteca(
   rol: RolBibliotecaAdulto,
   usuarioId?: string | null,
 ): Promise<ResultadoBiblioteca<TareaBiblioteca31[]>> {
   if (!supabaseConfigurado) return { estado: "sin-supabase" };
   try {
-    const { data, error } = await supabase
+    let consulta = supabase
       .from("tareas")
       .select(
         "id, alumno_id, titulo, descripcion, pictograma_id, pictograma_url, ambito, creado_por, activo, pasos_tarea(id, orden, titulo, texto, imagen_url, pictograma_id)",
       )
       .eq("activo", true)
       .eq("ambito", ambitoDeRol(rol))
-      .order("creado_en", { ascending: false });
+      .is("alumno_id", null);
+
+    if (esUuidValido(usuarioId)) {
+      consulta = consulta.eq("creado_por", usuarioId.trim());
+    }
+
+    const { data, error } = await consulta.order("creado_en", { ascending: false });
 
     if (error) {
       return { estado: "error", mensaje: error.message };
@@ -290,6 +296,125 @@ function serializarRecursoPasoBd(
   return { enviar: false };
 }
 
+async function copiarRecursoParaClon(
+  recurso: RecursoPaso,
+  tareaOrigenId: string,
+  nuevaTareaId: string,
+): Promise<RecursoPaso | null> {
+  if (!recurso.ruta || !recurso.ruta.startsWith(`${tareaOrigenId}/`)) return null;
+  const sufijo = recurso.ruta.slice(tareaOrigenId.length + 1);
+  const nuevaRuta = `${nuevaTareaId}/${sufijo}`;
+  try {
+    const { error } = await supabase.storage
+      .from(BUCKET_MULTIMEDIA_PASOS)
+      .copy(recurso.ruta, nuevaRuta);
+    if (error) return null;
+    return { ...recurso, ruta: nuevaRuta, url: null };
+  } catch {
+    return null;
+  }
+}
+
+async function guardarPasosDeTareaBd({
+  tareaId,
+  pasos,
+  archivosPendientes,
+  tareaOrigenId,
+}: {
+  tareaId: string;
+  pasos: PasoTarea[];
+  archivosPendientes?: ReadonlyMap<string, ArchivoPendientePaso>;
+  tareaOrigenId?: string | null;
+}): Promise<{ ok: true } | { ok: false; mensaje: string }> {
+  const pasosPayload: Record<string, unknown>[] = [];
+  for (let idx = 0; idx < pasos.length; idx += 1) {
+    const p = pasos[idx];
+    const tituloPaso = (p.titulo ?? p.texto ?? `Paso ${idx + 1}`).trim() || `Paso ${idx + 1}`;
+    const textoPaso = (p.texto ?? tituloPaso).trim() || tituloPaso;
+    const picUrl = urlPictogramaSegura(p.pictograma_id, p.pictograma_url);
+    const entradaPaso: Record<string, unknown> = {
+      id: tareaOrigenId ? null : esUuidValido(p.id) ? p.id : null,
+      titulo: tituloPaso.slice(0, 80),
+      texto: textoPaso,
+      pictograma_id:
+        typeof p.pictograma_id === "number" && p.pictograma_id > 0 ? p.pictograma_id : null,
+      pictograma_url: picUrl,
+      pictograma_origen: p.pictograma_origen === "propio" ? "propio" : "arasaac",
+    };
+
+    for (const slot of SLOTS_MULTIMEDIA) {
+      let recursoActual = p[slot];
+      const rutaLocal = recursoActual?.ruta;
+      if (rutaLocal && archivosPendientes?.has(rutaLocal)) {
+        const pendiente = archivosPendientes.get(rutaLocal)!;
+        recursoActual = await subirMultimedia(tareaId, pendiente.tipo, pendiente.archivo);
+      } else if (
+        recursoActual?.ruta &&
+        esUuidValido(tareaOrigenId) &&
+        recursoActual.ruta.startsWith(`${tareaOrigenId.trim()}/`)
+      ) {
+        recursoActual = await copiarRecursoParaClon(recursoActual, tareaOrigenId.trim(), tareaId);
+      }
+      const serializado = serializarRecursoPasoBd(recursoActual, tareaId);
+      if (serializado.enviar) {
+        entradaPaso[slot] = serializado.valor;
+      }
+    }
+
+    pasosPayload.push(entradaPaso);
+  }
+
+  const { error: errorPasos } = await supabase.rpc("guardar_pasos", {
+    p_tarea: tareaId,
+    p_pasos: pasosPayload,
+  });
+
+  if (errorPasos) {
+    return { ok: false, mensaje: errorPasos.message };
+  }
+  return { ok: true };
+}
+
+function construirTareaBibliotecaResultado({
+  tarea,
+  tareaId,
+  rol,
+  titulo,
+  pictogramaId,
+  pictogramaUrl,
+  pasos,
+}: {
+  tarea: TareaBiblioteca31;
+  tareaId: string;
+  rol: RolBibliotecaAdulto;
+  titulo: string;
+  pictogramaId: number;
+  pictogramaUrl: string;
+  pasos: PasoTarea[];
+}): TareaBiblioteca31 {
+  const pasosEditor: PasoTareaEditor28[] = pasos.map((p, idx) => ({
+    numero: idx + 1,
+    titulo: (p.titulo ?? p.texto ?? `Paso ${idx + 1}`).trim(),
+    pictogramaId: p.pictograma_id ?? pictogramaId,
+    pictogramaUrl: urlPictogramaSegura(p.pictograma_id ?? pictogramaId, p.pictograma_url),
+    formatosResumen: "Pictograma · Texto",
+  }));
+  const pasosCount = pasosEditor.length;
+  return {
+    ...tarea,
+    id: tareaId,
+    owner: rol,
+    mine: true,
+    titulo,
+    descripcion: tarea.descripcion.trim(),
+    pictogramaId,
+    pictogramaUrl,
+    pasosCount,
+    subtitulo: `${pasosCount} ${pasosCount === 1 ? "paso" : "pasos"}`,
+    pasos: pasosEditor,
+  };
+}
+
 /**
  * Crea o actualiza una tarea en `public.tareas` y guarda sus pasos mediante la función
  * transaccional `guardar_pasos` (T-10.1).
@@ -372,71 +497,26 @@ export async function guardarTareaEnBiblioteca({
       tareaId = String(creada.id);
     }
 
-    const pasosPayload: Record<string, unknown>[] = [];
-    for (let idx = 0; idx < pasos.length; idx += 1) {
-      const p = pasos[idx];
-      const tituloPaso = (p.titulo ?? p.texto ?? `Paso ${idx + 1}`).trim() || `Paso ${idx + 1}`;
-      const textoPaso = (p.texto ?? tituloPaso).trim() || tituloPaso;
-      const picUrl = urlPictogramaSegura(p.pictograma_id, p.pictograma_url);
-      const entradaPaso: Record<string, unknown> = {
-        id: esUuidValido(p.id) ? p.id : null,
-        titulo: tituloPaso.slice(0, 80),
-        texto: textoPaso,
-        pictograma_id:
-          typeof p.pictograma_id === "number" && p.pictograma_id > 0 ? p.pictograma_id : null,
-        pictograma_url: picUrl,
-        pictograma_origen: p.pictograma_origen === "propio" ? "propio" : "arasaac",
-      };
-
-      for (const slot of SLOTS_MULTIMEDIA) {
-        let recursoActual = p[slot];
-        const rutaLocal = recursoActual?.ruta;
-        if (rutaLocal && archivosPendientes?.has(rutaLocal)) {
-          const pendiente = archivosPendientes.get(rutaLocal)!;
-          recursoActual = await subirMultimedia(tareaId, pendiente.tipo, pendiente.archivo);
-        }
-        const serializado = serializarRecursoPasoBd(recursoActual, tareaId);
-        if (serializado.enviar) {
-          entradaPaso[slot] = serializado.valor;
-        }
-      }
-
-      pasosPayload.push(entradaPaso);
-    }
-
-    const { error: errorPasos } = await supabase.rpc("guardar_pasos", {
-      p_tarea: tareaId,
-      p_pasos: pasosPayload,
+    const guardadoPasos = await guardarPasosDeTareaBd({
+      tareaId,
+      pasos,
+      archivosPendientes,
     });
-
-    if (errorPasos) {
-      return { estado: "error", mensaje: errorPasos.message };
+    if (!guardadoPasos.ok) {
+      return { estado: "error", mensaje: guardadoPasos.mensaje };
     }
 
-    const pasosEditor: PasoTareaEditor28[] = pasos.map((p, idx) => ({
-      numero: idx + 1,
-      titulo: (p.titulo ?? p.texto ?? `Paso ${idx + 1}`).trim(),
-      pictogramaId: p.pictograma_id ?? pictogramaId,
-      pictogramaUrl: urlPictogramaSegura(p.pictograma_id ?? pictogramaId, p.pictograma_url),
-      formatosResumen: "Pictograma · Texto",
-    }));
-
-    const pasosCount = pasosEditor.length;
     return {
       estado: "ok",
-      datos: {
-        ...tarea,
-        id: tareaId,
-        owner: rol,
-        mine: true,
+      datos: construirTareaBibliotecaResultado({
+        tarea,
+        tareaId,
+        rol,
         titulo: tituloLimpio,
-        descripcion: tarea.descripcion.trim(),
         pictogramaId,
         pictogramaUrl,
-        pasosCount,
-        subtitulo: `${pasosCount} ${pasosCount === 1 ? "paso" : "pasos"}`,
-        pasos: pasosEditor,
-      },
+        pasos,
+      }),
     };
   } catch (err) {
     return {
@@ -446,9 +526,129 @@ export async function guardarTareaEnBiblioteca({
   }
 }
 
+export interface ClonarTareaAlumnoParams {
+  rol: RolBibliotecaAdulto;
+  usuarioId?: string | null;
+  tareaOrigenId: string | null;
+  alumnoId: string;
+  asignacionId?: string | null;
+  tarea: TareaBiblioteca31;
+  pasos: PasoTarea[];
+  archivosPendientes?: ReadonlyMap<string, ArchivoPendientePaso>;
+}
+
 /**
- * Elimina una tarea de `public.tareas`. Si tiene historial o ejecuciones que impiden el
- * borrado físico (código FK `23503`), la desactiva con `activo = false` para retirarla de la biblioteca.
+ * Clona una tarea exclusivamente para un alumno concreto (`alumno_id = alumnoId`),
+ * actualiza sus pasos en la copia y reasigna la asignación sin tocar la plantilla ni otros alumnos (CA-5).
+ */
+export async function clonarTareaParaAlumno({
+  rol,
+  usuarioId,
+  tareaOrigenId,
+  alumnoId,
+  asignacionId,
+  tarea,
+  pasos,
+  archivosPendientes,
+}: ClonarTareaAlumnoParams): Promise<ResultadoBiblioteca<TareaBiblioteca31>> {
+  if (!supabaseConfigurado) return { estado: "sin-supabase" };
+  if (!esUuidValido(alumnoId)) {
+    return {
+      estado: "error",
+      mensaje: "Falta el identificador del alumno para crear la copia personalizada.",
+    };
+  }
+
+  const tituloLimpio = tarea.titulo.trim();
+  if (!tituloLimpio) {
+    return { estado: "error", mensaje: "La tarea debe tener un título." };
+  }
+
+  const pictogramaId = tarea.pictogramaId > 0 ? tarea.pictogramaId : 2443;
+  const pictogramaUrl = urlPictogramaSegura(pictogramaId, tarea.pictogramaUrl);
+
+  try {
+    let nuevaTareaId = "";
+    const origenValido = esUuidValido(tareaOrigenId) ? tareaOrigenId.trim() : null;
+
+    if (origenValido) {
+      const { data, error } = await supabase.rpc("clonar_tarea_para_alumno", {
+        p_tarea_origen: origenValido,
+        p_alumno: alumnoId.trim(),
+        p_asignacion: esUuidValido(asignacionId) ? asignacionId.trim() : null,
+        p_titulo: tituloLimpio,
+        p_descripcion: tarea.descripcion.trim(),
+        p_pictograma_id: pictogramaId,
+        p_pictograma_url: pictogramaUrl,
+        p_copiar_pasos: false,
+      });
+      if (error || !data) {
+        return {
+          estado: "error",
+          mensaje: error?.message ?? "No se pudo clonar la tarea para el alumno.",
+        };
+      }
+      nuevaTareaId = String(data);
+    } else {
+      const insercion: Record<string, unknown> = {
+        alumno_id: alumnoId.trim(),
+        titulo: tituloLimpio,
+        descripcion: tarea.descripcion.trim(),
+        tipo: "personal",
+        subtipo: "general",
+        pictograma_id: pictogramaId,
+        pictograma_url: pictogramaUrl,
+        ambito: ambitoDeRol(rol),
+        activo: true,
+        ...(esUuidValido(usuarioId) ? { creado_por: usuarioId.trim() } : {}),
+      };
+      const { data: creada, error } = await supabase
+        .from("tareas")
+        .insert(insercion)
+        .select("id")
+        .single();
+      if (error || !creada?.id) {
+        return {
+          estado: "error",
+          mensaje: error?.message ?? "No se pudo crear la copia de la tarea para el alumno.",
+        };
+      }
+      nuevaTareaId = String(creada.id);
+    }
+
+    const guardadoPasos = await guardarPasosDeTareaBd({
+      tareaId: nuevaTareaId,
+      pasos,
+      archivosPendientes,
+      tareaOrigenId: origenValido,
+    });
+    if (!guardadoPasos.ok) {
+      return { estado: "error", mensaje: guardadoPasos.mensaje };
+    }
+
+    return {
+      estado: "ok",
+      datos: construirTareaBibliotecaResultado({
+        tarea,
+        tareaId: nuevaTareaId,
+        rol,
+        titulo: tituloLimpio,
+        pictogramaId,
+        pictogramaUrl,
+        pasos,
+      }),
+    };
+  } catch (err) {
+    return {
+      estado: "error",
+      mensaje: err instanceof Error ? err.message : "No se pudo clonar la tarea para el alumno.",
+    };
+  }
+}
+
+/**
+ * Retira una tarea de la biblioteca y de las agendas futuras conservando el historial (CA-6).
+ * Usa `eliminar_tarea_biblioteca` para evitar borrados en cascada sobre `ejecuciones`.
  */
 export async function eliminarTareaDeBiblioteca(
   tareaId: string,
@@ -457,19 +657,36 @@ export async function eliminarTareaDeBiblioteca(
   if (!supabaseConfigurado) return { estado: "sin-supabase" };
 
   try {
-    const { error } = await supabase.from("tareas").delete().eq("id", tareaId);
-    if (!error) return { estado: "ok", datos: null };
+    const { error: errorRpc } = await supabase.rpc("eliminar_tarea_biblioteca", {
+      p_tarea: tareaId,
+    });
+    if (!errorRpc) return { estado: "ok", datos: null };
 
-    if (error.code === "23503") {
-      const { error: errorSoft } = await supabase
-        .from("tareas")
-        .update({ activo: false })
-        .eq("id", tareaId);
-      if (!errorSoft) return { estado: "ok", datos: null };
-      return { estado: "error", mensaje: errorSoft.message };
+    const faltaRpc =
+      errorRpc.code === "PGRST202" || /eliminar_tarea_biblioteca/i.test(errorRpc.message ?? "");
+    if (!faltaRpc) {
+      return { estado: "error", mensaje: errorRpc.message };
     }
 
-    return { estado: "error", mensaje: error.message };
+    // Respaldo seguro si la BD aún no tiene la función RPC: nunca hacer DELETE si hay asignaciones.
+    const { data: asignaciones, error: errorAsig } = await supabase
+      .from("asignaciones")
+      .select("id")
+      .eq("tarea_id", tareaId)
+      .limit(1);
+
+    if (!errorAsig && (!asignaciones || asignaciones.length === 0)) {
+      const { error } = await supabase.from("tareas").delete().eq("id", tareaId);
+      if (!error) return { estado: "ok", datos: null };
+      if (error.code !== "23503") return { estado: "error", mensaje: error.message };
+    }
+
+    const { error: errorSoft } = await supabase
+      .from("tareas")
+      .update({ activo: false })
+      .eq("id", tareaId);
+    if (!errorSoft) return { estado: "ok", datos: null };
+    return { estado: "error", mensaje: errorSoft.message };
   } catch (err) {
     return {
       estado: "error",

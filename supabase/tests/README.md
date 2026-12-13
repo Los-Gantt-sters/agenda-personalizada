@@ -66,6 +66,7 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/migrations/20261130100000_acceso_alumnos_sin_sesion.sql \
          supabase/migrations/20261130200000_cuenta_alumno_al_dar_de_alta.sql \
          supabase/migrations/20261211000000_alta_usuarios_50b.sql \
+         supabase/migrations/20261213000000_biblioteca_aislamiento_y_clonado_281.sql \
          supabase/tests/secuencia_dia_test.sql \
          supabase/tests/auto_pendiente_test.sql \
          supabase/tests/seguridad_perfiles_vinculos_test.sql \
@@ -238,3 +239,13 @@ Debe terminar con `NOTICE: avisos_realtime: las 6 comprobaciones pasan`.
 > **Si no llegan los avisos al momento en Supabase:** comprobar que `avisos_peticiones` está publicada con `select tablename from pg_publication_tables where pubname = 'supabase_realtime';`. La migración que la publica es `20261202120000_biblioteca_tareas_y_preferencias_persistentes.sql`. Mientras tanto el panel del tutor sigue enterándose, pero solo por la lectura de respaldo de cada 5 segundos.
 
 Al volver la conexión del canal, el panel del tutor lee de nuevo los avisos y recupera los que llegaron mientras tanto (CA-6).
+
+## Biblioteca, aislamiento por creador y clonado por alumno (SCRUM-281 · T-INT.1 y T-INT.2)
+
+`20261213000000_biblioteca_aislamiento_y_clonado_281.sql` refuerza `20261202120000_biblioteca_tareas_y_preferencias_persistentes.sql`:
+
+- **Aislamiento en Biblioteca (31):** las plantillas (`alumno_id IS NULL`) solo las ve, edita y borra quien las creó (`creado_por = auth.uid()` y su ámbito `centro` / `hogar`), manteniendo visibles en agenda las asignadas a alumnos supervisados (`supervisa_tarea`).
+- **Clonado individual (`clonar_tarea_para_alumno`):** duplica la tarea para un alumno concreto y reasigna solo sus asignaciones activas sin alterar la plantilla ni a otros alumnos.
+- **Borrado conservando historial (`eliminar_tarea_biblioteca`):** desactiva con `activo = false` y retira asignaciones futuras pendientes sin ejecución si existe historial, evitando que `ON DELETE CASCADE` destruya `ejecuciones` (`43`).
+
+`biblioteca_aislamiento_y_clonado_test.sql` ejecuta 7 comprobaciones (aislamiento por creador/ámbito, franja horaria con cruce, visibilidad en `secuencia_dia`, clonado individual, borrado sin perder `progreso_alumno` y bloqueo a `anon`). Debe terminar con `NOTICE: biblioteca_aislamiento_y_clonado_281: las 7 comprobaciones pasan`.

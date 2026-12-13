@@ -2,6 +2,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { subirMultimedia } from "../pasosService";
 import {
   calcularHoraFinSql,
+  clonarTareaParaAlumno,
   eliminarTareaDeBiblioteca,
   fechasProximasParaDias,
   guardarTareaEnBiblioteca,
@@ -31,6 +32,8 @@ function mockConsulta() {
     "update",
     "delete",
     "eq",
+    "is",
+    "neq",
     "in",
     "order",
     "limit",
@@ -46,6 +49,8 @@ function mockConsulta() {
   return consulta;
 }
 
+const mockCopy = jest.fn(async () => ({ data: { path: "copied" }, error: null }));
+
 jest.mock("../../lib/supabaseClient", () => ({
   supabase: {
     from: jest.fn((tabla: string) => {
@@ -56,6 +61,12 @@ jest.mock("../../lib/supabaseClient", () => ({
       mockLlamadas.push(["rpc", [fn, params]]);
       return Promise.resolve(mockSiguienteRespuesta());
     }),
+    storage: {
+      from: jest.fn((bucket: string) => {
+        mockLlamadas.push(["storage.from", [bucket]]);
+        return { copy: mockCopy };
+      }),
+    },
   },
   get supabaseConfigurado() {
     return mockConfigurado.valor;
@@ -72,6 +83,7 @@ beforeEach(() => {
   mockLlamadas.length = 0;
   (supabase.from as jest.Mock).mockClear();
   (supabase.rpc as jest.Mock).mockClear();
+  mockCopy.mockClear();
   (subirMultimedia as jest.Mock).mockReset();
 });
 
@@ -133,6 +145,34 @@ describe("tareasBibliotecaService", () => {
     }
     expect(mockLlamadas).toContainEqual(["eq", ["activo", true]]);
     expect(mockLlamadas).toContainEqual(["eq", ["ambito", "centro"]]);
+    expect(mockLlamadas).toContainEqual(["is", ["alumno_id", null]]);
+    expect(mockLlamadas).toContainEqual(["eq", ["creado_por", UUID_TUTOR]]);
+  });
+
+  it("marca mine=false si llega una tarea cuyo creado_por no coincide con usuarioId", async () => {
+    mockColaRespuestas.push({
+      data: [
+        {
+          id: UUID_TAREA,
+          alumno_id: null,
+          titulo: "Tarea ajena",
+          descripcion: "",
+          pictograma_id: 2443,
+          pictograma_url: null,
+          ambito: "centro",
+          creado_por: "44444444-4444-4444-8444-444444444444",
+          activo: true,
+          pasos_tarea: [],
+        },
+      ],
+      error: null,
+    });
+
+    const res = await listarTareasBiblioteca("tutor", UUID_TUTOR);
+    expect(res.estado).toBe("ok");
+    if (res.estado === "ok") {
+      expect(res.datos[0].mine).toBe(false);
+    }
   });
 
   it("crea una tarea nueva en Supabase y guarda sus pasos vía guardar_pasos", async () => {
@@ -167,14 +207,92 @@ describe("tareasBibliotecaService", () => {
     );
   });
 
-  it("desactiva la tarea con activo=false si el borrado físico choca por FK (23503)", async () => {
-    mockColaRespuestas.push({ data: null, error: { code: "23503", message: "foreign key" } });
+  it("elimina en biblioteca usando eliminar_tarea_biblioteca y conserva historial ante respaldo sin RPC", async () => {
+    mockColaRespuestas.push({ data: true, error: null }); // rpc eliminar_tarea_biblioteca
+    const resRpc = await eliminarTareaDeBiblioteca(UUID_TAREA);
+    expect(resRpc).toEqual({ estado: "ok", datos: null });
+    expect(mockLlamadas).toContainEqual([
+      "rpc",
+      ["eliminar_tarea_biblioteca", { p_tarea: UUID_TAREA }],
+    ]);
+
+    // Si la RPC no existe todavía y la tarea ya tiene asignaciones, nunca hace DELETE (evita CASCADE)
+    mockLlamadas.length = 0;
+    mockColaRespuestas.push({ data: null, error: { code: "PGRST202", message: "missing" } });
+    mockColaRespuestas.push({ data: [{ id: "asig-1" }], error: null });
     mockColaRespuestas.push({ data: null, error: null });
 
-    const res = await eliminarTareaDeBiblioteca(UUID_TAREA);
-    expect(res).toEqual({ estado: "ok", datos: null });
-    expect(mockLlamadas).toContainEqual(["delete", []]);
+    const resSoft = await eliminarTareaDeBiblioteca(UUID_TAREA);
+    expect(resSoft).toEqual({ estado: "ok", datos: null });
+    expect(mockLlamadas.some(([fn]) => fn === "delete")).toBe(false);
     expect(mockLlamadas).toContainEqual(["update", [{ activo: false }]]);
+  });
+
+  it("clona una tarea individualmente para un alumno y copia sus recursos multimedia sin alterar la plantilla", async () => {
+    const UUID_CLON = "55555555-5555-4555-8555-555555555555";
+    const UUID_ASIG = "66666666-6666-4666-8666-666666666666";
+    mockColaRespuestas.push({ data: UUID_CLON, error: null }); // rpc clonar_tarea_para_alumno
+    mockColaRespuestas.push({ data: [], error: null }); // rpc guardar_pasos
+
+    const res = await clonarTareaParaAlumno({
+      rol: "tutor",
+      usuarioId: UUID_TUTOR,
+      tareaOrigenId: UUID_TAREA,
+      alumnoId: UUID_ALUMNO,
+      asignacionId: UUID_ASIG,
+      tarea: {
+        id: UUID_TAREA,
+        owner: "tutor",
+        mine: true,
+        titulo: "Lavarse las manos (Alejandro)",
+        descripcion: "Adaptada",
+        pictogramaId: 2443,
+        pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+        pasosCount: 1,
+        subtitulo: "1 paso",
+      },
+      pasos: [
+        {
+          orden: 1,
+          titulo: "Paso adaptado",
+          texto: "Con agua templada",
+          pictograma_id: 2443,
+          foto: { ruta: `${UUID_TAREA}/foto/orig.jpg`, url: "https://signed.example/orig.jpg" },
+        },
+      ],
+    });
+
+    expect(res.estado).toBe("ok");
+    if (res.estado === "ok") {
+      expect(res.datos.id).toBe(UUID_CLON);
+      expect(res.datos.titulo).toBe("Lavarse las manos (Alejandro)");
+    }
+    expect(mockLlamadas).toContainEqual([
+      "rpc",
+      [
+        "clonar_tarea_para_alumno",
+        expect.objectContaining({
+          p_tarea_origen: UUID_TAREA,
+          p_alumno: UUID_ALUMNO,
+          p_asignacion: UUID_ASIG,
+          p_copiar_pasos: false,
+        }),
+      ],
+    ]);
+    expect(mockCopy).toHaveBeenCalledWith(
+      `${UUID_TAREA}/foto/orig.jpg`,
+      `${UUID_CLON}/foto/orig.jpg`,
+    );
+    const llamadaGuardar = mockLlamadas.find(
+      ([fn, args]) => fn === "rpc" && args[0] === "guardar_pasos",
+    );
+    expect(llamadaGuardar?.[1]?.[0]).toBe("guardar_pasos");
+    expect(
+      (llamadaGuardar?.[1]?.[1] as { p_tarea: string; p_pasos: Record<string, unknown>[] }).p_tarea,
+    ).toBe(UUID_CLON);
+    expect(
+      (llamadaGuardar?.[1]?.[1] as { p_pasos: Record<string, unknown>[] }).p_pasos[0].foto,
+    ).toEqual(expect.objectContaining({ ruta: `${UUID_CLON}/foto/orig.jpg`, url: null }));
   });
 
   it("programa asignaciones nuevas en Supabase evitando duplicados", async () => {
