@@ -184,3 +184,27 @@ Desde que los pasos tienen fotos y vídeos (`recursos_multimedia`), la agenda ta
 `rendimiento_agenda_alumno_test.sql` hace 11 comprobaciones: lo que devuelve `secuencia_dia` (orden, pasos, multimedia, horas reales y Plan B), que tutor, familia de su hijo, administración y el propio alumno ven exactamente lo mismo, que no lo ven otro tutor, otra familia, otro alumno ni la app sin sesión, lo que el alumno lee en cada tabla, que empieza y termina sus tareas pero no las de otro, y los permisos. Sin la migración falla. Como cada alumno solo guarda en sus ejecuciones, el alumno de `emociones_feedback_test.sql` usa ahora su correo técnico, como al entrar con los dibujos.
 
 En la app (`src/servicios/agendaService.ts`), la agenda del día ya no pide aparte las horas reales ni el Plan B si `secuencia_dia` los trae. Con una base sin la migración sigue funcionando como antes.
+
+## Pictogramas de Mi biblioteca en las ayudas del alumno (SCRUM-303 · T-18.7, historia SCRUM-302)
+
+En la 26 el adulto puede poner como ayuda de la 14 un pictograma propio de Mi biblioteca (51). La ayuda se guarda en `preferencias_alumnos.configuracion_apariencia->'ayudas'` con la ruta del archivo en el bucket privado `pictogramas-propios` (`rutaStorage = '<id del adulto>/<archivo>'`). Hasta ahora solo lo leía quien lo subió, así que la tableta del alumno no podía firmar la URL.
+
+`20261204200000_alumno_ve_pictogramas_de_sus_ayudas.sql` añade la política `storage_pictogramas_propios_lectura_alumno` sobre `storage.objects`. Se apoya en `alumno_ve_pictograma_propio(ruta)`, y el alumno con sesión (`alumno_de_sesion()`) puede leer un archivo solo si se cumplen **las dos** cosas:
+
+1. **Es una de sus ayudas:** la ruta está en las ayudas de sus preferencias.
+2. **Es de uno de sus adultos:** la carpeta es la del tutor titular de su aula o la de alguien con un vínculo **activo** con él (aula, familia o especialista).
+
+No ve el resto de la biblioteca de sus adultos ni nada de un adulto ajeno, aunque su ruta esté en las ayudas. La política del dueño no cambia, y los adultos siguen sin ver la biblioteca de otros adultos.
+
+`alumno_ve_pictogramas_de_sus_ayudas_test.sql` hace 11 comprobaciones:
+
+- el alumno ve la ayuda de su tutora y la de su familia;
+- no ve un pictograma de su tutora que no es una ayuda, ni el de un adulto de otra aula, ni el de una especialista dada de baja;
+- se rechazan las rutas no válidas;
+- otro alumno no ve las ayudas de este;
+- la regla no abre nada a los adultos;
+- sin sesión no se ve nada;
+- al quitar la ayuda deja de verse;
+- `anon` no puede ejecutar la función.
+
+En un PostgreSQL sin Supabase no existe `storage.objects` y la migración solo crea la función.
