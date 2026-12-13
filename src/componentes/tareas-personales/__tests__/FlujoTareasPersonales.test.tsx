@@ -9,6 +9,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { FlujoTareasPersonales } from "../FlujoTareasPersonales";
 import { crearRepositorioPasosMemoria } from "../../pasos/repositorioPasosMemoria";
 import * as tareasBibliotecaService from "../../../servicios/tareasBibliotecaService";
+import * as aulasTutorService from "../../../servicios/aulasTutorService";
 
 /** En 28s, escribe un título en cada uno de los `n` pasos (vacíos en una tarea nueva). */
 async function titularPasos28s(n: number) {
@@ -254,5 +255,219 @@ describe("Buscador de pictogramas de un paso (28s → 28p)", () => {
     );
 
     expect(screen.getByTestId("input-buscar-picto-28p").props.value).toBe("jabón");
+  });
+});
+
+describe("SCRUM-281 · Clonado individual y errores al asignar en Supabase", () => {
+  const UUID_TUTOR = "22222222-2222-4222-8222-222222222222";
+  const UUID_ALUMNO = "33333333-3333-4333-8333-333333333333";
+  const UUID_TAREA = "11111111-1111-4111-8111-111111111111";
+  const UUID_CLON = "44444444-4444-4444-8444-444444444444";
+
+  it("edición individual con Supabase clona para el alumno sin sobrescribir la biblioteca", async () => {
+    const spyListar = jest
+      .spyOn(tareasBibliotecaService, "listarTareasBiblioteca")
+      .mockResolvedValue({
+        estado: "ok",
+        datos: [
+          {
+            id: UUID_TAREA,
+            owner: "tutor",
+            mine: true,
+            titulo: "Lavarse las manos",
+            descripcion: "Plantilla común",
+            pictogramaId: 2443,
+            pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+            pasosCount: 1,
+            subtitulo: "1 paso",
+          },
+        ],
+      });
+    const spyAulas = jest
+      .spyOn(aulasTutorService, "obtenerAulasDelTutor")
+      .mockResolvedValue({ estado: "ok", datos: [] });
+    const spyClonar = jest
+      .spyOn(tareasBibliotecaService, "clonarTareaParaAlumno")
+      .mockResolvedValue({
+        estado: "ok",
+        datos: {
+          id: UUID_CLON,
+          owner: "tutor",
+          mine: true,
+          titulo: "Lavarse las manos (Alejandro)",
+          descripcion: "Plantilla común",
+          pictogramaId: 2443,
+          pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+          pasosCount: 1,
+          subtitulo: "1 paso",
+        },
+      });
+    const spyGuardar = jest.spyOn(tareasBibliotecaService, "guardarTareaEnBiblioteca");
+    const repo = crearRepositorioPasosMemoria({
+      [UUID_TAREA]: [
+        {
+          id: "p1",
+          orden: 1,
+          titulo: "Mojar manos",
+          texto: "Con agua",
+          pictograma_url: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+        },
+      ],
+    });
+    const alVolverAgenda = jest.fn();
+
+    try {
+      await render(
+        <FlujoTareasPersonales
+          rol="tutor"
+          usarBaseDeDatos
+          usuarioId={UUID_TUTOR}
+          pantallaInicial="28"
+          alumnoEditadoInicial="Alejandro Pérez"
+          alumnoEditadoId={UUID_ALUMNO}
+          tareaInicialId={UUID_TAREA}
+          catalogoInicial={[
+            {
+              id: UUID_TAREA,
+              owner: "tutor",
+              mine: true,
+              titulo: "Lavarse las manos",
+              descripcion: "Plantilla común",
+              pictogramaId: 2443,
+              pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+              pasosCount: 1,
+              subtitulo: "1 paso",
+            },
+          ]}
+          repoPasos={repo}
+          alVolverAgendaAlumno={alVolverAgenda}
+        />,
+      );
+
+      await fireEvent.changeText(
+        screen.getByTestId("input-titulo-tarea-28"),
+        "Lavarse las manos (Alejandro)",
+      );
+      await fireEvent.press(screen.getByLabelText("Pasos"));
+      await screen.findByTestId("pantalla-28s-editor-pasos");
+      await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
+
+      expect(await screen.findByTestId("pantalla-28ok-confirmacion")).toBeTruthy();
+      expect(spyClonar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tareaOrigenId: UUID_TAREA,
+          alumnoId: UUID_ALUMNO,
+          tarea: expect.objectContaining({ titulo: "Lavarse las manos (Alejandro)" }),
+        }),
+      );
+      expect(spyGuardar).not.toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByLabelText("Aceptar"));
+      expect(alVolverAgenda).toHaveBeenCalledWith(
+        "39",
+        expect.objectContaining({
+          alumno: "Alejandro Pérez",
+          tarea: expect.objectContaining({ id: UUID_CLON }),
+        }),
+      );
+      // La plantilla en 31 mantiene su título original
+      expect(screen.getByText("Lavarse las manos")).toBeTruthy();
+    } finally {
+      spyListar.mockRestore();
+      spyAulas.mockRestore();
+      spyClonar.mockRestore();
+      spyGuardar.mockRestore();
+    }
+  });
+
+  it("si falla programarAsignacionesEnSupabase en 28c muestra el aviso y no vuelve a 31", async () => {
+    const spyListar = jest
+      .spyOn(tareasBibliotecaService, "listarTareasBiblioteca")
+      .mockResolvedValue({
+        estado: "ok",
+        datos: [
+          {
+            id: UUID_TAREA,
+            owner: "tutor",
+            mine: true,
+            titulo: "Recoger la mesa",
+            descripcion: "",
+            pictogramaId: 2443,
+            pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+            pasosCount: 1,
+            subtitulo: "1 paso",
+          },
+        ],
+      });
+    const spyAulas = jest.spyOn(aulasTutorService, "obtenerAulasDelTutor").mockResolvedValue({
+      estado: "ok",
+      datos: [
+        {
+          id: "aula-1",
+          nombre: "Clase Triángulo",
+          simbolo: "🔺",
+          color: "#2F5FBF",
+          totalAlumnos: 1,
+        },
+      ],
+    });
+    const spyAlumnos = jest.spyOn(aulasTutorService, "obtenerAlumnosDelAula").mockResolvedValue({
+      estado: "ok",
+      datos: [
+        {
+          id: UUID_ALUMNO,
+          nombre: "Alejandro",
+          nombreCompleto: "Alejandro Pérez",
+          claseId: "aula-1",
+          icono: "🦁",
+          color: "#2F5FBF",
+        },
+      ],
+    });
+    const spyProgramar = jest
+      .spyOn(tareasBibliotecaService, "programarAsignacionesEnSupabase")
+      .mockResolvedValue({
+        estado: "error",
+        mensaje: "Error de franja en base de datos",
+      });
+
+    try {
+      await render(
+        <FlujoTareasPersonales
+          rol="tutor"
+          usarBaseDeDatos
+          usuarioId={UUID_TUTOR}
+          catalogoInicial={[
+            {
+              id: UUID_TAREA,
+              owner: "tutor",
+              mine: true,
+              titulo: "Recoger la mesa",
+              descripcion: "",
+              pictogramaId: 2443,
+              pictogramaUrl: "https://static.arasaac.org/pictograms/2443/2443_500.png",
+              pasosCount: 1,
+              subtitulo: "1 paso",
+            },
+          ]}
+        />,
+      );
+
+      await fireEvent.press(await screen.findByLabelText("Asignar"));
+      await screen.findByTestId("pantalla-28b-asignar-alumnos");
+      await fireEvent.press(screen.getByLabelText("Horario"));
+      await screen.findByTestId("pantalla-28c-horario");
+      await fireEvent.press(screen.getByLabelText("Guardar"));
+
+      expect(await screen.findByTestId("aviso-horario-28c")).toHaveTextContent(
+        "Error de franja en base de datos",
+      );
+      expect(screen.getByTestId("pantalla-28c-horario")).toBeTruthy();
+    } finally {
+      spyListar.mockRestore();
+      spyAulas.mockRestore();
+      spyAlumnos.mockRestore();
+      spyProgramar.mockRestore();
+    }
   });
 });

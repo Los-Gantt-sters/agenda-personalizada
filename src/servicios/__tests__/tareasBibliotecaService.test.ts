@@ -295,6 +295,23 @@ describe("tareasBibliotecaService", () => {
     ).toEqual(expect.objectContaining({ ruta: `${UUID_CLON}/foto/orig.jpg`, url: null }));
   });
 
+  it("rechaza programar asignaciones fuera de la franja horaria del rol antes de escribir en Supabase", async () => {
+    const res = await programarAsignacionesEnSupabase({
+      rol: "tutor",
+      tareaId: UUID_TAREA,
+      alumnosIds: [UUID_ALUMNO],
+      diasSemana: ["Lunes"],
+      horaInicio: "14:30",
+      duracionMinutos: 45,
+    });
+
+    expect(res).toEqual({
+      estado: "error",
+      mensaje: "El perfil Tutor solo puede programar tareas entre las 08:00 y las 15:00.",
+    });
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
   it("programa asignaciones nuevas en Supabase evitando duplicados", async () => {
     mockColaRespuestas.push({ data: null, error: null }); // update tareas metadata
     mockColaRespuestas.push({ data: [], error: null }); // select existentes

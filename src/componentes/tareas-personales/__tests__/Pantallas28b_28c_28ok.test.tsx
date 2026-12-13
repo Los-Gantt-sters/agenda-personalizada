@@ -150,6 +150,25 @@ describe("SCRUM-91 · Pantallas 28b, 28c y 28ok", () => {
         }).valido,
       ).toBe(false);
     });
+
+    it("muestra aviso y no guarda si la duración invade la franja contraria (p. ej. 14:30 + 45 min)", async () => {
+      const alGuardar = jest.fn();
+      await render(
+        <ProgramarHorario28c
+          rol="tutor"
+          horaInicial="14:30"
+          duracionInicial={45}
+          alGuardarHorario={alGuardar}
+        />,
+      );
+
+      await fireEvent.press(screen.getByLabelText("Guardar"));
+
+      expect(alGuardar).not.toHaveBeenCalled();
+      expect(screen.getByTestId("aviso-horario-28c")).toHaveTextContent(
+        "El perfil Tutor solo puede programar tareas entre las 08:00 y las 15:00.",
+      );
+    });
   });
 
   describe("Pantalla 28ok — ConfirmacionTarea28ok", () => {

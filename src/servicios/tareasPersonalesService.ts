@@ -71,6 +71,35 @@ export function esHoraPermitidaParaRol28c(rol: RolBibliotecaAdulto, horaInicio: 
 }
 
 /**
+ * Comprueba que tanto el inicio como el fin (`horaInicio + duracionMinutos`) queden dentro
+ * de la franja del rol activo (Tutor 08:00–15:00; Familia 15:00–08:00), igual que `tramo_horario`
+ * en PostgreSQL.
+ */
+export function esTramoPermitidoParaRol28c(
+  rol: RolBibliotecaAdulto,
+  horaInicio: string,
+  duracionMinutos: number,
+): boolean {
+  const inicio = convertirHoraAMinutos(horaInicio);
+  if (Number.isNaN(inicio) || !Number.isFinite(duracionMinutos) || duracionMinutos <= 0) {
+    return false;
+  }
+
+  const OCHO_MANANA = 8 * 60; // 480
+  const TRES_TARDE = 15 * 60; // 900
+  const DIA = 24 * 60; // 1440
+  const fin = inicio + duracionMinutos;
+
+  if (rol === "tutor") {
+    return inicio >= OCHO_MANANA && fin <= TRES_TARDE;
+  }
+  if (inicio >= TRES_TARDE) {
+    return fin <= DIA + OCHO_MANANA;
+  }
+  return inicio < OCHO_MANANA && fin <= OCHO_MANANA;
+}
+
+/**
  * Horas (0-23) que puede elegir cada rol, en el orden en que las recorre el selector «−/+»:
  * - Tutor: de 8 a 14.
  * - Familia: de 15 a 23 y, pasada la medianoche, de 0 a 7.
@@ -213,6 +242,16 @@ export function validarProgramacionHorario28c(
     return {
       valido: false,
       error: `La duración debe estar entre ${DURACION_MIN_28C} y ${DURACION_MAX_28C} minutos, de ${PASO_MINUTOS_28C} en ${PASO_MINUTOS_28C}.`,
+    };
+  }
+
+  if (!esTramoPermitidoParaRol28c(datos.rol, datos.horaInicio, datos.duracionMinutos)) {
+    return {
+      valido: false,
+      error:
+        datos.rol === "tutor"
+          ? "El perfil Tutor solo puede programar tareas entre las 08:00 y las 15:00."
+          : "El perfil Familia solo puede programar tareas entre las 15:00 y las 08:00.",
     };
   }
 
