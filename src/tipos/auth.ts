@@ -13,6 +13,8 @@ export interface SupervisorProfile {
   role: UserRole;
   centroId?: string;
   createdAt?: string;
+  /** Entró con una contraseña temporal y tiene que elegir la suya (SCRUM-278). */
+  debeCambiarContrasena?: boolean;
 }
 
 export interface AuthSession {

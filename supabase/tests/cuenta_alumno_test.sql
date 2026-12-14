@@ -31,10 +31,10 @@ DECLARE
     hash     TEXT;
     fallo    BOOLEAN;
 BEGIN
-    -- 1. Alta con la secuencia por defecto (🍎 ⭐ 🐶): cuenta con el correo técnico, ya confirmada y
+    -- 1. Alta con su secuencia (🍎 ⭐ 🐶): cuenta con el correo técnico, ya confirmada y
     --    con la contraseña de sus dibujos; identidad de correo y perfil de estudiante
-    INSERT INTO public.alumnos (id, centro_id, aula_id, codigo_expediente, nombre, apellidos)
-    VALUES (lucia, centro, aula, 'EXP-CTA1', 'Lucía', 'Gómez Ruiz');
+    INSERT INTO public.alumnos (id, centro_id, aula_id, codigo_expediente, nombre, apellidos, secuencia_acceso)
+    VALUES (lucia, centro, aula, 'EXP-CTA1', 'Lucía', 'Gómez Ruiz', '["🍎", "⭐", "🐶"]');
     correo := 'alu-' || lucia || '@alumnos.agensible';
     SELECT * INTO usuario FROM auth.users WHERE email = correo;
     IF usuario.id IS NULL
@@ -100,8 +100,8 @@ BEGIN
     END IF;
 
     -- 6. Sin acceso visual no hay cuenta; al pasar a acceso visual, se crea
-    INSERT INTO public.alumnos (id, centro_id, aula_id, codigo_expediente, nombre, metodo_acceso)
-    VALUES (pablo, centro, aula, 'EXP-CTA3', 'Pablo', 'pin');
+    INSERT INTO public.alumnos (id, centro_id, aula_id, codigo_expediente, nombre, metodo_acceso, secuencia_acceso)
+    VALUES (pablo, centro, aula, 'EXP-CTA3', 'Pablo', 'pin', '["🍎", "⭐", "🐶"]');
     IF EXISTS (SELECT 1 FROM auth.users WHERE email = 'alu-' || pablo || '@alumnos.agensible') THEN
         RAISE EXCEPTION 'FALLA cuenta para un alumno sin acceso visual';
     END IF;

@@ -1,6 +1,7 @@
 /**
  * Ruta `/familiar/resumen` — Pantalla 34 (Panel de control · Familia)
- * y navegación hacia Agenda de Alejandro (40), Biblioteca de tareas (31) y Preferencias (16)
+ * y navegación hacia Agenda de Alejandro (40), Mi biblioteca de tareas (31), Preferencias (16) y
+ * Permisos del alumno (26d)
  * siguiendo exactamente `BOCETOS_NUEVOS/definitiva_v2/pantallas/34.html`
  * (SCRUM-228 / SCRUM-244 · T-02.5).
  *
@@ -93,6 +94,14 @@ export default function FamiliarResumenScreen() {
               });
             } else {
               router.push("/preferencias");
+            }
+          } else if (destino === "26d") {
+            // Permisos del alumno (26d), los mismos que pone el tutor.
+            if (alumno) {
+              router.push({
+                pathname: "/familiar/permisos-alumno",
+                params: { alumnoId: alumno.id, nombre: alumno.nombre },
+              });
             }
           } else if (destino === "51") {
             router.push("/biblioteca-pictogramas");

@@ -122,16 +122,22 @@ export async function vincularPlanB(asignacionIds: string[], tareaPlanBId: strin
   await cambiar(asignacionIds, { plan_b_tarea_id: tareaPlanBId });
 }
 
-/** Activar el Plan B de una tarea bloqueada además la devuelve a pendiente, para poder hacerla. */
+/**
+ * Activa o desactiva el Plan B de las asignaciones pedidas (SCRUM-293). Lo hace la función de la base
+ * de datos `activar_plan_b` en una sola transacción: o cambian todas o no cambia ninguna, y al
+ * activarlo una tarea bloqueada vuelve a pendiente para poder hacerse. Como es un solo cambio,
+ * Realtime avisa a la tableta del alumno una vez y con el estado completo (pantalla 08c).
+ */
 export async function activarPlanB(asignacionIds: string[], activo: boolean): Promise<void> {
-  await cambiar(asignacionIds, { plan_b_activado: activo });
-  if (!activo) return;
-  const { error } = await supabase
-    .from("asignaciones")
-    .update({ estado: "pendiente" })
-    .in("id", asignacionIds)
-    .eq("estado", "bloqueada");
-  if (error) throw error;
+  if (asignacionIds.length === 0) return;
+  const { error } = await supabase.rpc("activar_plan_b", {
+    p_asignaciones: asignacionIds,
+    p_activo: activo,
+  });
+  if (!error) return;
+  // 42501: alguna de las asignaciones no es de los alumnos de este tutor
+  if (error.code === "42501") throw new Error(ERROR_SIN_PERMISO_PLAN_B);
+  throw error;
 }
 
 export const repositorioPlanBSupabase: RepositorioPlanB = {

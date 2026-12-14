@@ -1,3 +1,5 @@
+import React from "react";
+import { Pressable } from "react-native";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { EditorPasos28s } from "../EditorPasos28s";
 import { crearRepositorioPasosMemoria } from "../repositorioPasosMemoria";
@@ -14,17 +16,27 @@ const PASOS: PasoTarea[] = [
     texto: "Gira el grifo despacio.",
     pictograma_url: "https://picto/1.png",
   },
-  { id: "p2", orden: 2, titulo: "Echa jabón", texto: "Pon una gota de jabón." },
+  {
+    id: "p2",
+    orden: 2,
+    titulo: "Echa jabón",
+    texto: "Pon una gota de jabón.",
+    pictograma_url: "https://picto/2.png",
+  },
   {
     id: "p3",
     orden: 3,
     titulo: "Sécate",
     texto: "Coge la toalla.",
+    pictograma_url: "https://picto/3.png",
     foto: { ruta: `${TAREA}/foto/a.jpg`, url: "https://x/a.jpg" },
   },
 ];
 
-async function abrir(pasos: PasoTarea[] = PASOS) {
+async function abrir(
+  pasos: PasoTarea[] = PASOS,
+  extra: Partial<React.ComponentProps<typeof EditorPasos28s>> = {},
+) {
   const repo = crearRepositorioPasosMemoria({ [TAREA]: pasos });
   const guardar = jest.spyOn(repo, "guardarPasos");
   const onGuardado = jest.fn();
@@ -36,6 +48,7 @@ async function abrir(pasos: PasoTarea[] = PASOS) {
       nombreAdulto="Carmen Ruiz"
       alAtras={alAtras}
       onGuardado={onGuardado}
+      {...extra}
     />,
   );
   await screen.findByTestId("fila-paso-1");
@@ -93,8 +106,15 @@ describe("Pantalla 28s: editor de pasos (SCRUM-95: T-10.2)", () => {
     expect(guardar.mock.calls[0][1].map((p) => p.orden)).toEqual([1, 2]);
   });
 
-  it("«Añadir paso» crea uno vacío y no deja guardar sin título", async () => {
-    const { guardar } = await abrir();
+  it("«Añadir paso» crea uno vacío y no deja guardar sin título ni pictograma", async () => {
+    const { guardar } = await abrir(PASOS, {
+      BuscadorPictograma: ({ alElegir }) => (
+        <Pressable
+          testID="elegir-picto-falso"
+          onPress={() => alElegir({ id: 11737, url: "https://picto/4.png", origen: "arasaac" })}
+        />
+      ),
+    });
     await fireEvent.press(screen.getByTestId("btn-28s-anadir"));
     expect(screen.getByTestId("titulo-configurando")).toHaveTextContent(
       /^Configurando Paso 4 de 4/,
@@ -108,6 +128,14 @@ describe("Pantalla 28s: editor de pasos (SCRUM-95: T-10.2)", () => {
 
     await fireEvent.changeText(screen.getByTestId("campo-titulo-paso"), "Cierra el grifo");
     await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getByTestId("error-28s")).toHaveTextContent(
+      "El paso 4 necesita un pictograma. Pulsa «Elegir pictograma».",
+    );
+    expect(guardar).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId("btn-28s-elegir-picto"));
+    await fireEvent.press(screen.getByTestId("elegir-picto-falso"));
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(guardar).toHaveBeenCalled());
     expect(titulos(guardar.mock.calls[0][1])).toEqual([
       "Abre el grifo",
@@ -115,6 +143,27 @@ describe("Pantalla 28s: editor de pasos (SCRUM-95: T-10.2)", () => {
       "Sécate",
       "Cierra el grifo",
     ]);
+  });
+
+  it("abre con tantos pasos como el «Número de pasos» de la 28: los que faltan, en blanco", async () => {
+    await abrir(PASOS, { numeroPasos: 5 });
+    expect(screen.getByText("Pasos de la tarea (5)")).toBeTruthy();
+    expect(screen.getByTestId("fila-paso-5")).toBeTruthy();
+  });
+
+  it("si el «Número de pasos» es menor que los que hay, no quita ninguno", async () => {
+    await abrir(PASOS, { numeroPasos: 1 });
+    expect(screen.getByText("Pasos de la tarea (3)")).toBeTruthy();
+  });
+
+  it("no deja guardar una tarea sin pasos", async () => {
+    const { guardar } = await abrir([PASOS[0]]);
+    await fireEvent.press(screen.getByTestId("btn-28s-quitar"));
+    await fireEvent.press(screen.getByRole("button", { name: "Guardar" }));
+    expect(screen.getByTestId("error-28s")).toHaveTextContent(
+      "La tarea necesita al menos un paso. Pulsa «Añadir paso».",
+    );
+    expect(guardar).not.toHaveBeenCalled();
   });
 
   it("se puede quitar la foto de un paso", async () => {

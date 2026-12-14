@@ -215,6 +215,9 @@ describe("SCRUM-90 · Pantallas 31, 28 y 28p (Biblioteca y Editor F11)", () => {
         for (let i = 1; i <= 4; i++) {
           await fireEvent.press(screen.getByTestId(`fila-paso-${i}`));
           await fireEvent.changeText(screen.getByTestId("campo-titulo-paso"), `Paso ${i}`);
+          // Cada paso necesita pictograma: se elige el primero del buscador (28p)
+          await fireEvent.press(screen.getByTestId("btn-28s-elegir-picto"));
+          await fireEvent.press(screen.getByTestId("btn-barra-adelante"));
         }
         await fireEvent.press(screen.getByLabelText("Guardar"));
 

@@ -1,7 +1,7 @@
 /**
  * Pruebas unitarias de los paneles de inicio:
  * - Pantalla 33 (`PanelInicioTutor33` · 5 tarjetas del Tutor SIN tarjeta Menú y con borde rojo en Alertas SOS)
- * - Pantalla 34 (`PanelInicioFamilia34` · 5 tarjetas de la Familia SIN antigua ficha 38)
+ * - Pantalla 34 (`PanelInicioFamilia34` · 6 tarjetas de la Familia SIN antigua ficha 38)
  * - Pantalla 54 (`ParteCocina54` · Parte diario de Cocina)
  * siguiendo exactamente los bocetos `33.html`, `34.html` y `54.html`
  * (SCRUM-228 / SCRUM-244 · T-02.5).
@@ -70,7 +70,7 @@ describe("SCRUM-244 · Paneles de inicio Tutor (33), Familia (34) y Cocina (54)"
   });
 
   describe("Pantalla 34 — PanelInicioFamilia34", () => {
-    it("renderiza las 5 tarjetas de la Familia exactas a 34.html SIN la antigua tarjeta «Ficha de Alejandro» (38)", async () => {
+    it("renderiza las 6 tarjetas de la Familia (34.html y Permisos) SIN la antigua tarjeta «Ficha de Alejandro» (38)", async () => {
       const alNavegar = jest.fn();
       const alCerrarSesion = jest.fn();
 
@@ -89,17 +89,18 @@ describe("SCRUM-244 · Paneles de inicio Tutor (33), Familia (34) y Cocina (54)"
       expect(screen.getByText("FG")).toBeTruthy();
       expect(screen.getByText("Hola, Familia García · Alumno vinculado: Alejandro")).toBeTruthy();
 
-      // Las 5 tarjetas del boceto 34.html
+      // Las 5 tarjetas del boceto 34.html y «Permisos de Alejandro» (26d)
       expect(screen.getByText("Agenda de Alejandro")).toBeTruthy();
       expect(screen.getByText("Progreso e historial")).toBeTruthy();
-      expect(screen.getByText("Biblioteca de tareas")).toBeTruthy();
+      expect(screen.getByText("Mi biblioteca de tareas")).toBeTruthy();
       expect(screen.getByText("Mi biblioteca de pictogramas")).toBeTruthy();
       expect(screen.getByText("Preferencias")).toBeTruthy();
+      expect(screen.getByText("Permisos de Alejandro")).toBeTruthy();
 
       // Restricción clave de 34.html / SCRUM-244: SIN «Ficha de Alejandro» (antigua pantalla 38 eliminada)
       expect(screen.queryByText(/Ficha de Alejandro/i)).toBeNull();
 
-      // Navegación desde cada una de las 5 tarjetas
+      // Navegación desde cada una de las 6 tarjetas
       await fireEvent.press(screen.getByTestId("tarjeta-familia-34-agenda"));
       expect(alNavegar).toHaveBeenLastCalledWith("40");
 
@@ -114,6 +115,9 @@ describe("SCRUM-244 · Paneles de inicio Tutor (33), Familia (34) y Cocina (54)"
 
       await fireEvent.press(screen.getByTestId("tarjeta-familia-34-preferencias"));
       expect(alNavegar).toHaveBeenLastCalledWith("16");
+
+      await fireEvent.press(screen.getByTestId("tarjeta-familia-34-permisos"));
+      expect(alNavegar).toHaveBeenLastCalledWith("26d");
 
       await fireEvent.press(screen.getByTestId("boton-salir-panel-adulto"));
       expect(alCerrarSesion).toHaveBeenCalledTimes(1);

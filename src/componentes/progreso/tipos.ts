@@ -97,4 +97,10 @@ export interface ProgresoAlumno {
  */
 export interface RepositorioProgreso {
   obtener(estudianteId: string, desde: string, hasta: string): Promise<ProgresoAlumno>;
+  /**
+   * Guarda la valoración docente de una tarea del periodo (`tareaId` es el id de su asignación):
+   * va a `ejecuciones.observaciones`, así que la tarea tiene que estar empezada. Sin esta función
+   * la pantalla no deja añadir valoraciones.
+   */
+  guardarValoracion?(tareaId: string, texto: string): Promise<void>;
 }

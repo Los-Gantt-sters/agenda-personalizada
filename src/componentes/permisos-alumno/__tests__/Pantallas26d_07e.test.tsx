@@ -124,6 +124,36 @@ describe("Pantallas 26d y 07e (HU-23 · SCRUM-143 · Permisos simplificados y ej
     expect(screen.getByTestId("mensaje-permisos-guardados-26d")).toBeTruthy();
   });
 
+  it("«Guardar» solo está activo si hay cambios sin guardar, y tras guardar se apaga y avisa", async () => {
+    const alGuardar = jest.fn();
+    await render(
+      <PantallaPermisosAlumno26d
+        alumnoId="ale"
+        nombreAlumno="Alejandro"
+        entradaInicial="06b"
+        mostrarPreferenciasInicial
+        alGuardar={alGuardar}
+      />,
+    );
+    const guardar = () => screen.getByTestId("btn-barra-adelante");
+
+    // Recién abierta: no hay nada que guardar
+    expect(guardar().props.accessibilityState).toMatchObject({ disabled: true });
+
+    // Un cambio lo activa; deshacerlo lo vuelve a apagar
+    await fireEvent.press(screen.getByTestId("opcion-entrada-login-06"));
+    expect(guardar().props.accessibilityState).toMatchObject({ disabled: false });
+    await fireEvent.press(screen.getByTestId("opcion-entrada-login-06b"));
+    expect(guardar().props.accessibilityState).toMatchObject({ disabled: true });
+
+    // Se cambia, se guarda: se apaga y el aviso sigue a la vista
+    await fireEvent.press(screen.getByTestId("opcion-mostrar-preferencias-16"));
+    await fireEvent.press(guardar());
+    expect(alGuardar).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("mensaje-permisos-guardados-26d")).toBeTruthy();
+    expect(guardar().props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
   it("filtra dinámicamente en 07e los formatos multimedia mostrando solo Pictograma y Audio según el boceto 07e.html", async () => {
     await render(<PantallaEjecucionRestringida07e />);
     // Sin el nombre del alumno en la cabecera (03/12/2026)

@@ -12,6 +12,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { urlImagenPictograma } from "../../arasaac/urls";
+import { supabaseConfigurado } from "../../lib/supabaseClient";
 import { obtenerAlumnosDeFamilia } from "../../servicios/agendaAdultoService";
 import { obtenerAlumnosDelAula, obtenerAulasDelTutor } from "../../servicios/aulasTutorService";
 import {
@@ -42,7 +43,7 @@ import {
   type TareaBiblioteca31,
 } from "./datosTareasPersonales";
 import { EditorTarea28, type DatosGeneralesTarea28 } from "./EditorTarea28";
-import { EditorPasos28s } from "../pasos/EditorPasos28s";
+import { EditorPasos28s, type PropsBuscadorPictograma } from "../pasos/EditorPasos28s";
 import { crearRepositorioPasosMemoria } from "../pasos/repositorioPasosMemoria";
 import type { PasoTarea } from "../agenda/tipos";
 import { repositorioPasosSupabase, type RepositorioPasos } from "../../servicios/pasosService";
@@ -119,6 +120,15 @@ export interface FlujoTareasPersonalesProps {
   usuarioId?: string | null;
 }
 
+/** Tarea nueva en blanco: sin título, sin pictograma y con un paso. */
+const BORRADOR_VACIO: DatosGeneralesTarea28 = {
+  titulo: "",
+  descripcion: "",
+  pictogramaId: 0,
+  pictogramaNombre: "",
+  pasosCount: 1,
+};
+
 /**
  * Componente integrador del flujo `31 <-> 28 <-> 28p -> 28ok` y `31 -> 28b -> 28c`
  * con aislamiento por rol activo y soporte de edición individual por alumno.
@@ -131,7 +141,8 @@ export function FlujoTareasPersonales({
   pantallaInicial = "31",
   alumnoEditadoInicial = null,
   tareaInicialId,
-  catalogoInicial = CATALOGO_BIBLIOTECA_31,
+  // Con Supabase, la biblioteca sale solo de la base (vacía hasta que carga); sin ella, la de ejemplo.
+  catalogoInicial = supabaseConfigurado ? [] : CATALOGO_BIBLIOTECA_31,
   alVolverPanel,
   alVolverAgendaAlumno,
   alHorarioGuardado,
@@ -141,6 +152,38 @@ export function FlujoTareasPersonales({
   usuarioId = null,
 }: FlujoTareasPersonalesProps) {
   const [pantalla, setPantalla] = useState<PantallaFlujoTareas>(pantallaInicial);
+  // «Salir» más reciente, para el buscador de pictogramas de los pasos (que no debe cambiar).
+  const alCerrarSesionRef = useRef(alCerrarSesion);
+  useEffect(() => {
+    alCerrarSesionRef.current = alCerrarSesion;
+  }, [alCerrarSesion]);
+  // Buscador de pictogramas de cada paso en 28s (28p de la HU-07: ARASAAC y «Mi biblioteca»).
+  // Se crea una sola vez: si fuera una función nueva en cada render, React lo montaría de nuevo
+  // cada vez que el panel se repinta (p. ej. al comprobar las alertas SOS cada 5 s) y se perdería
+  // lo escrito y los resultados de ARASAAC.
+  const conSalir = Boolean(alCerrarSesion);
+  const BuscadorPictogramaPasos = useMemo(
+    () =>
+      function BuscadorPictogramaPasos({ alElegir, alAtras }: PropsBuscadorPictograma) {
+        return (
+          <BuscadorPictogramas28p
+            rol={rol}
+            nombreUsuario={nombreUsuario}
+            alSeleccionarPictograma={(picto) => {
+              if (!picto) return alAtras();
+              alElegir({
+                id: picto.pictogramaId,
+                url: picto.pictogramaUrl,
+                origen: picto.fuente === "mio" ? "propio" : "arasaac",
+              });
+            }}
+            alAtras={alAtras}
+            alCerrarSesion={conSalir ? () => alCerrarSesionRef.current?.() : undefined}
+          />
+        );
+      },
+    [rol, nombreUsuario, conSalir],
+  );
   const repoMemoria = useMemo(() => crearRepositorioPasosMemoria(), []);
   const archivosPendientesRef = useRef<Map<string, ArchivoPendientePaso>>(new Map());
   const repo = useMemo<RepositorioPasos>(() => {
@@ -271,15 +314,19 @@ export function FlujoTareasPersonales({
 
   const [tareaActivaId, setTareaActivaId] = useState<string | null>(tareaPorDefecto?.id ?? null);
 
-  const [borrador28, setBorrador28] = useState<DatosGeneralesTarea28>(() => ({
-    titulo: tareaPorDefecto?.titulo ?? "Lavarse las manos",
-    descripcion:
-      tareaPorDefecto?.descripcion ??
-      "Tarea de higiene antes del recreo y del comedor con pictogramas y audio.",
-    pictogramaId: tareaPorDefecto?.pictogramaId ?? 2443,
-    pictogramaNombre: tareaPorDefecto?.titulo ?? "Lavarse las manos",
-    pasosCount: tareaPorDefecto?.pasosCount ?? 5,
-  }));
+  const [borrador28, setBorrador28] = useState<DatosGeneralesTarea28>(() =>
+    supabaseConfigurado && !tareaPorDefecto
+      ? BORRADOR_VACIO
+      : {
+          titulo: tareaPorDefecto?.titulo ?? "Lavarse las manos",
+          descripcion:
+            tareaPorDefecto?.descripcion ??
+            "Tarea de higiene antes del recreo y del comedor con pictogramas y audio.",
+          pictogramaId: tareaPorDefecto?.pictogramaId ?? 2443,
+          pictogramaNombre: tareaPorDefecto?.titulo ?? "Lavarse las manos",
+          pasosCount: tareaPorDefecto?.pasosCount ?? 5,
+        },
+  );
 
   const [seleccion28b, setSeleccion28b] = useState<SeleccionAsignacion28b | null>(null);
   const [ultimoOverrideAlumno, setUltimoOverrideAlumno] = useState<{
@@ -307,6 +354,12 @@ export function FlujoTareasPersonales({
     setAvisoError(null);
     setTareaActivaId(null);
     setAlumnoEditado(null);
+    // Con Supabase, una tarea nueva empieza en blanco: nada de datos de ejemplo.
+    if (supabaseConfigurado) {
+      setBorrador28(BORRADOR_VACIO);
+      setPantalla("28");
+      return;
+    }
     setBorrador28({
       titulo: rol === "familia" ? "Preparar la mochila" : "Lavarse las manos",
       descripcion: "Tarea paso a paso en Lectura Fácil con pictogramas y audio.",
@@ -508,27 +561,12 @@ export function FlujoTareasPersonales({
         tareaId={clave}
         repo={repo}
         pasosIniciales={pasosIniciales28s}
+        numeroPasos={borrador28.pasosCount}
         nombreAdulto={nombreUsuario}
         alSalir={alCerrarSesion}
         alAtras={() => setPantalla("28")}
         onGuardado={manejarPasosGuardados28s}
-        // 28p de la HU-07: ARASAAC y «Mi biblioteca».
-        BuscadorPictograma={({ alElegir, alAtras }) => (
-          <BuscadorPictogramas28p
-            rol={rol}
-            nombreUsuario={nombreUsuario}
-            alSeleccionarPictograma={(picto) => {
-              if (!picto) return alAtras();
-              alElegir({
-                id: picto.pictogramaId,
-                url: picto.pictogramaUrl,
-                origen: picto.fuente === "mio" ? "propio" : "arasaac",
-              });
-            }}
-            alAtras={alAtras}
-            alCerrarSesion={alCerrarSesion}
-          />
-        )}
+        BuscadorPictograma={BuscadorPictogramaPasos}
       />
     );
   }
@@ -567,8 +605,10 @@ export function FlujoTareasPersonales({
         nombreUsuario={nombreUsuario}
         tituloTarea={borrador28.titulo}
         pictogramaTareaId={borrador28.pictogramaId}
-        clases={clases28b}
-        alumnosPorClase={alumnosPorClase28b}
+        // Con Supabase, solo las clases y alumnos de la base (ninguno mientras cargan).
+        clases={supabaseConfigurado ? (clases28b ?? []) : clases28b}
+        alumnos={supabaseConfigurado ? [] : undefined}
+        alumnosPorClase={supabaseConfigurado ? (alumnosPorClase28b ?? {}) : alumnosPorClase28b}
         claseInicialId={clases28b?.[0]?.id}
         alContinuarHorario={(seleccion) => {
           setSeleccion28b(seleccion);

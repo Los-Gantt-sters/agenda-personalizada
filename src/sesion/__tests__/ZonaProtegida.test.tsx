@@ -67,6 +67,16 @@ describe("ZonaProtegida - HUT-03 (T-T03.1, protección de rutas por rol)", () =>
     expect(screen.getByText("redirige a /login")).toBeTruthy();
   });
 
+  it("con una contraseña temporal manda a cambiarla antes de entrar", async () => {
+    const temporal = sesionCon("admin");
+    temporal.user.debeCambiarContrasena = true;
+    mockUseSesion.mockReturnValue({ sesion: temporal, cargando: false });
+    await pintar();
+
+    expect(screen.getByText("redirige a /cambiar-contrasena")).toBeTruthy();
+    expect(screen.queryByText("Contenido privado")).toBeNull();
+  });
+
   it("el administrador entra en /admin", async () => {
     mockUseSesion.mockReturnValue({ sesion: sesionCon("admin"), cargando: false });
     await pintar();
