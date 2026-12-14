@@ -255,3 +255,27 @@ Debe terminar con `NOTICE: avisos_realtime: las 6 comprobaciones pasan`.
 > **Si no llegan los avisos al momento en Supabase:** comprobar que `avisos_peticiones` está publicada con `select tablename from pg_publication_tables where pubname = 'supabase_realtime';`. La migración que la publica es `20261202120000_biblioteca_tareas_y_preferencias_persistentes.sql`. Mientras tanto el panel del tutor sigue enterándose, pero solo por la lectura de respaldo de cada 5 segundos.
 
 Al volver la conexión del canal, el panel del tutor lee de nuevo los avisos y recupera los que llegaron mientras tanto (CA-6).
+
+## Pictogramas de Mi biblioteca en las ayudas del alumno (SCRUM-303 · T-18.7, historia SCRUM-302)
+
+En la 26 el adulto puede poner como ayuda de la 14 un pictograma propio de Mi biblioteca (51). La ayuda se guarda en `preferencias_alumnos.configuracion_apariencia->'ayudas'` con la ruta del archivo en el bucket privado `pictogramas-propios` (`rutaStorage = '<id del adulto>/<archivo>'`). Hasta ahora solo lo leía quien lo subió, así que la tableta del alumno no podía firmar la URL.
+
+`20261204200000_alumno_ve_pictogramas_de_sus_ayudas.sql` añade la política `storage_pictogramas_propios_lectura_alumno` sobre `storage.objects`. Se apoya en `alumno_ve_pictograma_propio(ruta)`, y el alumno con sesión (`alumno_de_sesion()`) puede leer un archivo solo si se cumplen **las dos** cosas:
+
+1. **Es una de sus ayudas:** la ruta está en las ayudas de sus preferencias.
+2. **Es de uno de sus adultos:** la carpeta es la del tutor titular de su aula o la de alguien con un vínculo **activo** con él (aula, familia o especialista).
+
+No ve el resto de la biblioteca de sus adultos ni nada de un adulto ajeno, aunque su ruta esté en las ayudas. La política del dueño no cambia, y los adultos siguen sin ver la biblioteca de otros adultos.
+
+`alumno_ve_pictogramas_de_sus_ayudas_test.sql` hace 11 comprobaciones:
+
+- el alumno ve la ayuda de su tutora y la de su familia;
+- no ve un pictograma de su tutora que no es una ayuda, ni el de un adulto de otra aula, ni el de una especialista dada de baja;
+- se rechazan las rutas no válidas;
+- otro alumno no ve las ayudas de este;
+- la regla no abre nada a los adultos;
+- sin sesión no se ve nada;
+- al quitar la ayuda deja de verse;
+- `anon` no puede ejecutar la función.
+
+En un PostgreSQL sin Supabase no existe `storage.objects` y la migración solo crea la función.
