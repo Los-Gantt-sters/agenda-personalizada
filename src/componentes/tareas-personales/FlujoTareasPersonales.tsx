@@ -16,6 +16,7 @@ import { supabaseConfigurado } from "../../lib/supabaseClient";
 import { obtenerAlumnosDeFamilia } from "../../servicios/agendaAdultoService";
 import { obtenerAlumnosDelAula, obtenerAulasDelTutor } from "../../servicios/aulasTutorService";
 import {
+  clonarTareaParaAlumno,
   eliminarTareaDeBiblioteca,
   esUuidValido,
   guardarTareaEnBiblioteca,
@@ -91,6 +92,10 @@ export interface FlujoTareasPersonalesProps {
    * nombre del alumno (p. ej. `"Alejandro Pérez"` o `"Lucas"`).
    */
   alumnoEditadoInicial?: string | null;
+  /** UUID del alumno concreto en Supabase cuando se edita/clona desde 41/42b. */
+  alumnoEditadoId?: string | null;
+  /** UUID opcional de la asignación concreta a reasignar tras clonar la tarea. */
+  asignacionEditadaId?: string | null;
   /** ID de la tarea inicial sobre la que operar. */
   tareaInicialId?: string;
   /** Catálogo inicial de tareas. */
@@ -140,6 +145,8 @@ export function FlujoTareasPersonales({
   nombreUsuario,
   pantallaInicial = "31",
   alumnoEditadoInicial = null,
+  alumnoEditadoId = null,
+  asignacionEditadaId = null,
   tareaInicialId,
   // Con Supabase, la biblioteca sale solo de la base (vacía hasta que carga); sin ella, la de ejemplo.
   catalogoInicial = supabaseConfigurado ? [] : CATALOGO_BIBLIOTECA_31,
@@ -465,6 +472,40 @@ export function FlujoTareasPersonales({
       subtitulo: `${datos.pasosCount} ${datos.pasosCount === 1 ? "paso" : "pasos"}`,
     };
 
+    const alumnoIndividualUuid = esUuidValido(alumnoEditadoId)
+      ? alumnoEditadoId.trim()
+      : esUuidValido(alumnoEditado)
+        ? alumnoEditado.trim()
+        : null;
+
+    if (alumnoEditado && alumnoIndividualUuid) {
+      void clonarTareaParaAlumno({
+        rol,
+        usuarioId,
+        tareaOrigenId: esUuidValido(tareaActivaId) ? tareaActivaId : null,
+        alumnoId: alumnoIndividualUuid,
+        asignacionId: esUuidValido(asignacionEditadaId) ? asignacionEditadaId : null,
+        tarea: tareaAEnviar,
+        pasos,
+        archivosPendientes: archivosPendientesRef.current,
+      }).then((res) => {
+        if (res.estado === "ok") {
+          archivosPendientesRef.current.clear();
+          setAvisoError(null);
+          setUltimoOverrideAlumno({ alumno: alumnoEditado, tarea: res.datos });
+          setTareaActivaId(res.datos.id);
+          setPasosPorTarea((prev) => ({ ...prev, [res.datos.id]: pasos }));
+          setPantalla("28ok");
+        } else if (res.estado === "error") {
+          setAvisoError(res.mensaje);
+          setPantalla("31");
+        } else {
+          aplicarGuardadoLocal();
+        }
+      });
+      return;
+    }
+
     void guardarTareaEnBiblioteca({
       rol,
       usuarioId,
@@ -634,21 +675,40 @@ export function FlujoTareasPersonales({
         tituloTarea={borrador28.titulo}
         destinatariosTexto={destinatarios}
         pictogramaTareaId={borrador28.pictogramaId}
+        avisoError={avisoError}
         alGuardarHorario={(horario) => {
           alHorarioGuardado?.(horario);
-          if (usarBaseDeDatos && tareaActivaId) {
+          if (usarBaseDeDatos) {
+            if (!tareaActivaId) {
+              setAvisoError("Guarda primero la tarea antes de asignarla en la base de datos.");
+              return;
+            }
+            const alumnoObjetivo = esUuidValido(alumnoEditadoId)
+              ? alumnoEditadoId.trim()
+              : alumnoEditado;
             const alumnosIds =
-              seleccion28b?.alumnosSeleccionadosIds ?? (alumnoEditado ? [alumnoEditado] : []);
+              seleccion28b?.alumnosSeleccionadosIds ?? (alumnoObjetivo ? [alumnoObjetivo] : []);
+            setAvisoError(null);
             void programarAsignacionesEnSupabase({
+              rol,
               tareaId: tareaActivaId,
               alumnosIds,
               diasSemana: horario.diasSeleccionados,
               horaInicio: horario.horaInicio,
               duracionMinutos: horario.duracionMinutos,
             }).then((res) => {
-              if (res.estado === "error") setAvisoError(res.mensaje);
-              else if (res.estado === "ok") setAvisoError(null);
+              if (res.estado === "error") {
+                setAvisoError(res.mensaje);
+                return;
+              }
+              setAvisoError(null);
+              if (alumnoEditado) {
+                alVolverAgendaAlumno?.(rol === "familia" ? "40" : "39", ultimoOverrideAlumno);
+                setAlumnoEditado(null);
+              }
+              setPantalla("31");
             });
+            return;
           }
           if (alumnoEditado) {
             alVolverAgendaAlumno?.(rol === "familia" ? "40" : "39", ultimoOverrideAlumno);
@@ -656,7 +716,10 @@ export function FlujoTareasPersonales({
           }
           setPantalla("31");
         }}
-        alAtras={() => setPantalla(alumnoEditado ? "31" : "28b")}
+        alAtras={() => {
+          setAvisoError(null);
+          setPantalla(alumnoEditado ? "31" : "28b");
+        }}
         alCerrarSesion={alCerrarSesion}
       />
     );

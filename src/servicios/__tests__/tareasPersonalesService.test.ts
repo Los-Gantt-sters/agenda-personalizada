@@ -13,6 +13,7 @@ import {
   esDuracionValida28c,
   esHoraPermitidaParaRol28c,
   esLimiteHora28c,
+  esTramoPermitidoParaRol28c,
   moverDuracion28c,
   moverHoraInicio28c,
   moverMinutosInicio28c,
@@ -121,6 +122,25 @@ describe("SCRUM-92 · tareasPersonalesService (Aislamiento por rol y edición in
         duracionMinutos: 30,
       }).valido,
     ).toBe(false);
+
+    // El intervalo completo (inicio + duración) tampoco debe cruzar a la franja contraria
+    expect(esTramoPermitidoParaRol28c("tutor", "14:30", 30)).toBe(true);
+    expect(esTramoPermitidoParaRol28c("tutor", "14:30", 45)).toBe(false);
+    expect(esTramoPermitidoParaRol28c("familia", "07:30", 30)).toBe(true);
+    expect(esTramoPermitidoParaRol28c("familia", "07:30", 45)).toBe(false);
+    expect(esTramoPermitidoParaRol28c("familia", "23:30", 60)).toBe(true);
+    expect(
+      validarProgramacionHorario28c({
+        rol: "tutor",
+        alumnosIds: ["ale"],
+        diasSemana: ["Lunes"],
+        horaInicio: "14:30",
+        duracionMinutos: 45,
+      }),
+    ).toEqual({
+      valido: false,
+      error: "El perfil Tutor solo puede programar tareas entre las 08:00 y las 15:00.",
+    });
   });
 
   it("aplica edición individual para un alumno concreto SIN alterar el catálogo general de la Biblioteca", () => {

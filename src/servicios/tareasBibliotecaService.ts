@@ -13,6 +13,7 @@ import type {
 import { supabase, supabaseConfigurado } from "../lib/supabaseClient";
 import type { ArchivoPreparado, TipoMultimedia } from "./compresionMultimedia";
 import { BUCKET_MULTIMEDIA_PASOS, subirMultimedia } from "./pasosService";
+import { validarProgramacionHorario28c } from "./tareasPersonalesService";
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -696,6 +697,7 @@ export async function eliminarTareaDeBiblioteca(
 }
 
 export interface ProgramarAsignacionesParams {
+  rol?: RolBibliotecaAdulto;
   tareaId: string;
   alumnosIds: string[];
   diasSemana: string[];
@@ -708,6 +710,7 @@ export interface ProgramarAsignacionesParams {
  * marcados y los días de la semana elegidos en la Pantalla 28c.
  */
 export async function programarAsignacionesEnSupabase({
+  rol,
   tareaId,
   alumnosIds,
   diasSemana,
@@ -720,6 +723,22 @@ export async function programarAsignacionesEnSupabase({
       estado: "error",
       mensaje: "Guarda primero la tarea antes de asignarla en la base de datos.",
     };
+  }
+
+  if (rol) {
+    const validacion = validarProgramacionHorario28c({
+      rol,
+      alumnosIds,
+      diasSemana,
+      horaInicio,
+      duracionMinutos,
+    });
+    if (!validacion.valido) {
+      return {
+        estado: "error",
+        mensaje: validacion.error ?? "El horario seleccionado no es válido para este perfil.",
+      };
+    }
   }
 
   const alumnosReales = alumnosIds.filter(esUuidValido);

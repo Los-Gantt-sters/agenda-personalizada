@@ -83,6 +83,8 @@ export interface ProgramarHorario28cProps {
   duracionInicial?: DuracionTarea28c;
   /** Se invoca al pulsar el botón inferior «Guardar» cuando el horario es válido. */
   alGuardarHorario?: (datos: DatosGuardadoHorario28c) => void;
+  /** Mensaje de error recibido al guardar en la base de datos (p. ej. fuera de franja). */
+  avisoError?: string | null;
   /** Acción del botón inferior «Atrás» (-> Pantalla 28b). */
   alAtras?: (() => void) | null;
   /** Acción para cerrar sesión desde la cabecera. */
@@ -105,6 +107,7 @@ export function ProgramarHorario28c({
   horaInicial,
   duracionInicial = 45,
   alGuardarHorario,
+  avisoError = null,
   alAtras = null,
   alCerrarSesion,
 }: ProgramarHorario28cProps) {
@@ -116,6 +119,7 @@ export function ProgramarHorario28c({
   const [diasSeleccionados, setDiasSeleccionados] = useState<string[]>(diasIniciales);
   const [horaActiva, setHoraActiva] = useState<string>(horaPorDefecto);
   const [duracionActiva, setDuracionActiva] = useState<DuracionTarea28c>(duracionInicial);
+  const [avisoValidacion, setAvisoValidacion] = useState<string | null>(null);
 
   // Si cambia el rol dinámicamente, resuelve la hora activa dentro de la franja permitida del rol
   const horaResuelta = useMemo(
@@ -130,6 +134,7 @@ export function ProgramarHorario28c({
   const [horasTexto, minutosTexto] = horaResuelta.split(":");
 
   const alternarDia = (dia: string) => {
+    setAvisoValidacion(null);
     setDiasSeleccionados((prev) => {
       if (prev.includes(dia)) {
         return prev.length > 1 ? prev.filter((d) => d !== dia) : prev;
@@ -192,15 +197,20 @@ export function ProgramarHorario28c({
       duracionMinutos: duracionActiva,
       alumnosIds: ["ale"],
     });
-    if (validacion.valido) {
-      alGuardarHorario?.({
-        rol,
-        diasSeleccionados,
-        horaInicio: horaResuelta,
-        duracionMinutos: duracionActiva,
-      });
+    if (!validacion.valido) {
+      setAvisoValidacion(validacion.error ?? "El horario seleccionado no es válido.");
+      return;
     }
+    setAvisoValidacion(null);
+    alGuardarHorario?.({
+      rol,
+      diasSeleccionados,
+      horaInicio: horaResuelta,
+      duracionMinutos: duracionActiva,
+    });
   };
+
+  const mensajeAviso = avisoValidacion ?? avisoError;
 
   return (
     <MarcoPantalla
@@ -232,6 +242,13 @@ export function ProgramarHorario28c({
             <Texto style={estilos.textoInsigniaFranja}>{textoInsigniaFranja}</Texto>
           </View>
         </View>
+
+        {mensajeAviso ? (
+          <View style={estilos.avisoError} testID="aviso-horario-28c" accessibilityRole="alert">
+            <Icono nombre="alerta" tam={18} color={colores.peligro} />
+            <Texto style={estilos.textoAvisoError}>{mensajeAviso}</Texto>
+          </View>
+        ) : null}
 
         {/* 1. ¿Qué día o días de la semana se va a realizar la tarea? */}
         <View style={estilos.tarjetaSeccion}>
@@ -281,8 +298,14 @@ export function ProgramarHorario28c({
               testID="selector-hora-28c"
               etiqueta="Hora"
               valor={horasTexto}
-              alBajar={() => setHoraActiva(moverHoraInicio28c(rol, horaResuelta, -1))}
-              alSubir={() => setHoraActiva(moverHoraInicio28c(rol, horaResuelta, 1))}
+              alBajar={() => {
+                setAvisoValidacion(null);
+                setHoraActiva(moverHoraInicio28c(rol, horaResuelta, -1));
+              }}
+              alSubir={() => {
+                setAvisoValidacion(null);
+                setHoraActiva(moverHoraInicio28c(rol, horaResuelta, 1));
+              }}
               bajarDesactivado={esLimiteHora28c(rol, horaResuelta, -1)}
               subirDesactivado={esLimiteHora28c(rol, horaResuelta, 1)}
             />
@@ -291,8 +314,14 @@ export function ProgramarHorario28c({
               testID="selector-minutos-28c"
               etiqueta="Minutos"
               valor={minutosTexto}
-              alBajar={() => setHoraActiva(moverMinutosInicio28c(horaResuelta, -1))}
-              alSubir={() => setHoraActiva(moverMinutosInicio28c(horaResuelta, 1))}
+              alBajar={() => {
+                setAvisoValidacion(null);
+                setHoraActiva(moverMinutosInicio28c(horaResuelta, -1));
+              }}
+              alSubir={() => {
+                setAvisoValidacion(null);
+                setHoraActiva(moverMinutosInicio28c(horaResuelta, 1));
+              }}
             />
             <View style={estilos.resumenValor}>
               <Texto style={estilos.textoSubtituloOpcion}>Empieza a las</Texto>
@@ -321,8 +350,14 @@ export function ProgramarHorario28c({
               testID="selector-duracion-28c"
               etiqueta="Duración"
               valor={`${duracionActiva} min`}
-              alBajar={() => setDuracionActiva((d) => moverDuracion28c(d, -1))}
-              alSubir={() => setDuracionActiva((d) => moverDuracion28c(d, 1))}
+              alBajar={() => {
+                setAvisoValidacion(null);
+                setDuracionActiva((d) => moverDuracion28c(d, -1));
+              }}
+              alSubir={() => {
+                setAvisoValidacion(null);
+                setDuracionActiva((d) => moverDuracion28c(d, 1));
+              }}
               bajarDesactivado={duracionActiva <= DURACION_MIN_28C}
               subirDesactivado={duracionActiva >= DURACION_MAX_28C}
             />
@@ -336,7 +371,10 @@ export function ProgramarHorario28c({
                   accessibilityRole="button"
                   accessibilityState={{ selected: activa }}
                   accessibilityLabel={`${d.titulo}, ${d.subtitulo}`}
-                  onPress={() => setDuracionActiva(d.minutos)}
+                  onPress={() => {
+                    setAvisoValidacion(null);
+                    setDuracionActiva(d.minutos);
+                  }}
                   style={[estilos.botonDuracion, activa && estilos.botonOpcionActivo]}
                 >
                   <Texto style={[estilos.textoHoraPrincipal, activa && estilos.textoOpcionActivo]}>
@@ -527,6 +565,23 @@ const crearEstilos = (c: Paleta) =>
       fontSize: 13,
       fontWeight: "800",
       color: c.primario,
+    },
+    avisoError: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: FORMA.radioPequeno,
+      backgroundColor: c.superficie,
+      borderWidth: FORMA.bordeDestacado,
+      borderColor: c.peligro,
+    },
+    textoAvisoError: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: "700",
+      color: c.peligro,
     },
     tarjetaSeccion: {
       flex: 1,
