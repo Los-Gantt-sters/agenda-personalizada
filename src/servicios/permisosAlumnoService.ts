@@ -23,11 +23,11 @@ export const ORDEN_FORMATOS_MULTIMEDIA: readonly FormatoMultimediaAlumno[] = [
 ] as const;
 
 export const CATALOGO_FORMATOS_MULTIMEDIA: readonly DefinicionFormatoMultimedia[] = [
-  { clave: "pictograma", etiqueta: "Pictograma", pictogramaId: 31907 },
-  { clave: "texto", etiqueta: "Texto", pictogramaId: 24508 },
-  { clave: "foto", etiqueta: "Foto", pictogramaId: 6961 },
-  { clave: "video", etiqueta: "Vídeo", pictogramaId: 6247 },
-  { clave: "audio", etiqueta: "Audio", pictogramaId: 5993 },
+  { clave: "pictograma", etiqueta: "Pictograma", pictogramaId: 15018 },
+  { clave: "texto", etiqueta: "Texto", pictogramaId: 37340 },
+  { clave: "foto", etiqueta: "Foto", pictogramaId: 7107 },
+  { clave: "video", etiqueta: "Vídeo", pictogramaId: 25524 },
+  { clave: "audio", etiqueta: "Audio", pictogramaId: 6572 },
 ] as const;
 
 export const FORMATOS_RESTRINGIDOS_DEMO_07E: readonly FormatoMultimediaAlumno[] = [
@@ -49,7 +49,7 @@ export const PASOS_LAVARSE_MANOS_07E: readonly PasoEjecucionTarea07e[] = [
     orden: 2,
     titulo: "Echa jabón en las manos",
     textoLecturaFacil: "2. Pulsa una vez el dispensador para poner jabón en la palma de tu mano.",
-    pictogramaId: 2433,
+    pictogramaId: 36525,
     descripcionFoto: "Fotografía real del dispensador de jabón junto al lavabo.",
     descripcionVideo: "Vídeo demostrativo (0:09): pulsar una vez el dispensador de jabón.",
     textoAudio: "Paso 2. Echa jabón en las manos.",
@@ -58,7 +58,7 @@ export const PASOS_LAVARSE_MANOS_07E: readonly PasoEjecucionTarea07e[] = [
     orden: 3,
     titulo: "Frota las manos",
     textoLecturaFacil: "3. Frota las palmas y entre los dedos hasta hacer espuma limpia.",
-    pictogramaId: 8988,
+    pictogramaId: 36860,
     descripcionFoto: "Fotografía real frotando las manos con espuma.",
     descripcionVideo: "Vídeo demostrativo (0:12): frotar palmas, dorso y dedos.",
     textoAudio: "Paso 3. Frota las manos.",
@@ -77,7 +77,7 @@ export const PASOS_LAVARSE_MANOS_07E: readonly PasoEjecucionTarea07e[] = [
     orden: 5,
     titulo: "Sécate con la toalla",
     textoLecturaFacil: "5. Seca bien tus manos con la toalla o papel antes de volver al aula.",
-    pictogramaId: 2583,
+    pictogramaId: 2566,
     descripcionFoto: "Fotografía real de la toalla y papel secamanos del baño.",
     descripcionVideo: "Vídeo demostrativo (0:08): secarse las manos por completo.",
     textoAudio: "Paso 5. Sécate con la toalla.",

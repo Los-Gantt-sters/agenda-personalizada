@@ -104,6 +104,9 @@ export function EditorTarea28({
   const [pasosCount, setPasosCount] = useState<number>(() =>
     acotarNumeroPasos28(pasosCountInicial),
   );
+  // Lo que falta para pasar a «Pasos» (título o pictograma), si se intenta sin ello.
+  const [aviso, setAviso] = useState<string | null>(null);
+  const tienePictograma = Boolean(pictogramaUrlInicial) || pictogramaIdInicial > 0;
 
   const etiquetaUsuario = nombreUsuario ?? (rol === "familia" ? "Familia García" : "Carmen Ruiz");
 
@@ -153,7 +156,12 @@ export function EditorTarea28({
       simbolo={<Icono nombre="lista" tam={34} color={colores.primario} />}
       derecha={derecha}
       atras={alAtras}
-      adelante={() => alContinuarPasos?.(datosActuales)}
+      adelante={() => {
+        if (!titulo.trim()) return setAviso("Escribe el título de la tarea.");
+        if (!tienePictograma) return setAviso("Elige el pictograma de la tarea.");
+        setAviso(null);
+        alContinuarPasos?.(datosActuales);
+      }}
       textoAdelante="Pasos"
     >
       <View style={estilos.contenedor} testID="pantalla-28-editor-tarea">
@@ -169,6 +177,12 @@ export function EditorTarea28({
             <Texto style={estilos.textoPildoraAmbito}>{pildoraAmbito}</Texto>
           </View>
         </View>
+
+        {aviso ? (
+          <Texto style={estilos.textoAviso} testID="aviso-editor-28" accessibilityRole="alert">
+            {aviso}
+          </Texto>
+        ) : null}
 
         {/* Diseño de 2 columnas: izquierda Datos generales (1, 2, 3) y derecha Número de pasos (4) */}
         <View style={estilos.columnas}>
@@ -197,18 +211,26 @@ export function EditorTarea28({
             <View style={estilos.bloqueCampo}>
               <Texto style={estilos.etiquetaCampo}>2. Pictograma principal de la tarea</Texto>
               <View style={estilos.filaPictograma}>
-                <Image
-                  source={{ uri: pictogramaUrlInicial || urlImagenPictograma(pictogramaIdInicial) }}
-                  style={estilos.imagenPictogramaPrincipal}
-                  accessibilityIgnoresInvertColors
-                />
+                {tienePictograma ? (
+                  <Image
+                    source={{
+                      uri: pictogramaUrlInicial || urlImagenPictograma(pictogramaIdInicial),
+                    }}
+                    style={estilos.imagenPictogramaPrincipal}
+                    accessibilityIgnoresInvertColors
+                  />
+                ) : (
+                  <View style={estilos.imagenPictogramaPrincipal} testID="sin-pictograma-28" />
+                )}
                 <View style={estilos.columnaPictogramaInfo}>
                   <View style={estilos.filaPildoraPicto}>
                     <View style={estilos.pildoraFuente}>
                       <Texto style={estilos.textoPildoraFuente}>ARASAAC + Mi biblioteca</Texto>
                     </View>
                     <Texto style={estilos.textoPictoActual}>
-                      {`Pictograma actual: ${pictogramaNombreInicial}`}
+                      {tienePictograma
+                        ? `Pictograma actual: ${pictogramaNombreInicial}`
+                        : "Todavía sin pictograma"}
                     </Texto>
                   </View>
                   <Pressable
@@ -436,6 +458,11 @@ const crearEstilos = (c: Paleta) =>
       borderWidth: 1,
       borderColor: c.borde,
       borderRadius: FORMA.radioPequeno,
+    },
+    textoAviso: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: c.peligro,
     },
     imagenPictogramaPrincipal: {
       width: 68,

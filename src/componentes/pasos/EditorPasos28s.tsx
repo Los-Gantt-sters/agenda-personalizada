@@ -54,6 +54,21 @@ interface Fila {
 let contadorClaves = 0;
 const nuevaClave = () => `f${++contadorClaves}`;
 
+/**
+ * Filas de los pasos, con pasos en blanco al final hasta llegar a `numeroPasos` (el «Número de
+ * pasos» elegido en la 28). Si ya hay más, no se quita ninguno: eso se hace con «Quitar».
+ */
+function filasDe(pasos: PasoTarea[], numeroPasos = 0): Fila[] {
+  const filas = pasos.map((paso) => ({ clave: nuevaClave(), paso }));
+  for (let i = filas.length; i < numeroPasos; i++) {
+    filas.push({ clave: nuevaClave(), paso: { orden: i + 1, titulo: "", texto: "" } });
+  }
+  return filas;
+}
+
+/** true si el paso tiene pictograma (de ARASAAC o de «Mi biblioteca»). */
+const tienePictograma = (p: PasoTarea) => Boolean(p.pictograma_url || p.pictograma_id);
+
 const ABREVIATURAS: Record<FormatoPaso, string> = {
   pictograma: "Picto",
   texto: "Texto",
@@ -126,6 +141,7 @@ export function EditorPasos28s({
   tareaId,
   repo,
   pasosIniciales,
+  numeroPasos,
   nombreAdulto,
   alAtras,
   alSalir,
@@ -136,6 +152,8 @@ export function EditorPasos28s({
   repo: RepositorioPasos;
   /** Pasos con los que se abre; si no se dan, se leen del repositorio. */
   pasosIniciales?: PasoTarea[];
+  /** «Número de pasos» elegido en la 28: si hay menos, se añaden en blanco al abrir. */
+  numeroPasos?: number;
   /** Nombre del tutor o familiar en la cabecera («Carmen Ruiz»). */
   nombreAdulto?: string;
   /** «Atrás» (→ 28). */
@@ -153,7 +171,7 @@ export function EditorPasos28s({
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
   const [filas, setFilas] = useState<Fila[] | null>(
-    pasosIniciales ? pasosIniciales.map((paso) => ({ clave: nuevaClave(), paso })) : null,
+    pasosIniciales ? filasDe(pasosIniciales, numeroPasos) : null,
   );
   const [elegido, setElegido] = useState(0);
   const [guardando, setGuardando] = useState(false);
@@ -176,7 +194,7 @@ export function EditorPasos28s({
     let vivo = true;
     repo
       .obtenerPasos(tareaId)
-      .then((pasos) => vivo && setFilas(pasos.map((paso) => ({ clave: nuevaClave(), paso }))))
+      .then((pasos) => vivo && setFilas(filasDe(pasos, numeroPasos)))
       .catch(() => {
         if (!vivo) return;
         setFilas([]);
@@ -185,7 +203,7 @@ export function EditorPasos28s({
     return () => {
       vivo = false;
     };
-  }, [filas, repo, tareaId]);
+  }, [filas, repo, tareaId, numeroPasos]);
 
   const lista = filas ?? [];
   const actual = lista[Math.min(elegido, lista.length - 1)];
@@ -242,10 +260,21 @@ export function EditorPasos28s({
   };
 
   const guardar = async () => {
+    if (lista.length === 0) {
+      setError("La tarea necesita al menos un paso. Pulsa «Añadir paso».");
+      return;
+    }
     const sinTitulo = lista.findIndex((f) => !(f.paso.titulo ?? "").trim());
     if (sinTitulo >= 0) {
       setElegido(sinTitulo);
       setError(`El paso ${sinTitulo + 1} necesita un título corto.`);
+      return;
+    }
+    // Todos los pasos llevan pictograma: es lo que guía al alumno en cada paso.
+    const sinPicto = lista.findIndex((f) => !tienePictograma(f.paso));
+    if (sinPicto >= 0) {
+      setElegido(sinPicto);
+      setError(`El paso ${sinPicto + 1} necesita un pictograma. Pulsa «Elegir pictograma».`);
       return;
     }
     setError(null);

@@ -87,3 +87,16 @@ describe("Panel de la familia (34) con el alumno vinculado", () => {
     expect(screen.getByTestId("pantalla-31-biblioteca-tareas")).toBeTruthy();
   });
 });
+
+describe("Panel de la familia (34): permisos del alumno (26d)", () => {
+  it("«Permisos de <alumno>» abre la 26d de la familia con su alumno", async () => {
+    await render(<FamiliarResumenScreen />);
+    await waitFor(() => expect(screen.getByText("Permisos de Alejandro")).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId("tarjeta-familia-34-permisos"));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: "/familiar/permisos-alumno",
+      params: { alumnoId: "al-1", nombre: "Alejandro" },
+    });
+  });
+});

@@ -1,5 +1,11 @@
 import type { UsuarioPanel } from "../../../servicios/usuariosPanelService";
-import { filtrarUsuarios, SIN_FILTROS, textoAcceso, textoVinculos } from "../panelUsuarios";
+import {
+  filtrarUsuarios,
+  ordenarConRecientes,
+  SIN_FILTROS,
+  textoAcceso,
+  textoVinculos,
+} from "../panelUsuarios";
 
 const ALEJANDRO: UsuarioPanel = {
   id: "e1",
@@ -112,6 +118,23 @@ describe("panelUsuarios (pantalla 48)", () => {
         aula: null,
       });
       expect(r.map((u) => u.id)).toEqual(["f1"]);
+    });
+  });
+
+  describe("ordenarConRecientes", () => {
+    const AULAS = ["A", "B", "C", "D"];
+
+    it("sin recientes deja el orden de siempre", () => {
+      expect(ordenarConRecientes(AULAS, [])).toEqual(AULAS);
+    });
+
+    it("pone delante lo último elegido y deja el resto en su orden", () => {
+      expect(ordenarConRecientes(AULAS, ["C"])).toEqual(["C", "A", "B", "D"]);
+      expect(ordenarConRecientes(AULAS, ["D", "C"])).toEqual(["D", "C", "A", "B"]);
+    });
+
+    it("ignora lo que ya no existe y no repite", () => {
+      expect(ordenarConRecientes(AULAS, ["Z", "B", "B"])).toEqual(["B", "A", "C", "D"]);
     });
   });
 });

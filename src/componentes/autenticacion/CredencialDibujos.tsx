@@ -91,6 +91,10 @@ export interface CredencialDibujosProps {
   comprobando?: boolean;
   /** Catálogo de dibujos (por defecto los 9 del prototipo 03-estudiante-contrasena.html). */
   opcionesDibujos?: DibujoCredencialVisual[];
+  /** Textos para quien no está entrando: el tutor que pone la contraseña (SCRUM-306). */
+  instruccion?: string;
+  textoBoton?: string;
+  textoComprobando?: string;
 }
 
 export function CredencialDibujos({
@@ -101,6 +105,9 @@ export function CredencialDibujos({
   mensajeError,
   comprobando = false,
   opcionesDibujos = DIBUJOS_CREDENCIAL_VISUAL,
+  instruccion = "Toca tus 3 dibujos en orden",
+  textoBoton = "Entrar",
+  textoComprobando = "Comprobando…",
 }: CredencialDibujosProps) {
   const { colores } = useApariencia();
   const e = useEstilos(crearEstilos);
@@ -132,7 +139,7 @@ export function CredencialDibujos({
     <View
       style={e.raiz}
       testID="credencial-dibujos"
-      accessibilityLabel={`Contraseña de ${estudiante.nombre}. Toca tus 3 dibujos en orden y pulsa Entrar`}
+      accessibilityLabel={`Contraseña de ${estudiante.nombre}. ${instruccion} y pulsa ${textoBoton}`}
     >
       {/* Los 9 dibujos, a la izquierda: grandes y separados para quien tiene poca precisión */}
       <View style={e.cuadricula} testID="cuadricula-dibujos-credencial">
@@ -163,7 +170,7 @@ export function CredencialDibujos({
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               <PictogramaInterfaz nombre="contrasena" etiqueta="contraseña" tam={52} />
             </View>
-            <Texto style={e.instruccion}>Toca tus 3 dibujos en orden</Texto>
+            <Texto style={e.instruccion}>{instruccion}</Texto>
           </View>
         )}
 
@@ -231,7 +238,7 @@ export function CredencialDibujos({
               style={[e.boton, e.botonEntrar, (!completa || comprobando) && e.entrarApagado]}
               disabled={!completa || comprobando}
               accessibilityRole="button"
-              accessibilityLabel="Entrar"
+              accessibilityLabel={textoBoton}
               accessibilityState={{ disabled: !completa || comprobando }}
               testID="btn-entrar-credencial"
               onPress={alEntrar}
@@ -243,7 +250,7 @@ export function CredencialDibujos({
                 grosor={3}
               />
               <Texto style={[e.textoEntrar, !completa && { color: colores.textoSecundario }]}>
-                {comprobando ? "Comprobando…" : "Entrar"}
+                {comprobando ? textoComprobando : textoBoton}
               </Texto>
             </TouchableOpacity>
           </View>

@@ -44,8 +44,8 @@ export const CATALOGO_INICIAL_PICTOGRAMAS_51: readonly PictogramaPropio51[] = [
     owner: "tutor",
     palabraClave: "Toallitas Plan B",
     textoAlternativo: "Caja de toallitas húmedas del aula para Plan B",
-    pictogramaId: 35743,
-    imagenUrl: urlImagenPictograma(35743),
+    pictogramaId: 6231,
+    imagenUrl: urlImagenPictograma(6231),
     creadoEn: "2026-11-20T09:10:00.000Z",
   },
   {
@@ -396,10 +396,10 @@ export async function subirPictogramaPropioAlPulsarMas(
     owner: input.owner,
     palabraClave: input.palabraClave?.trim() || palabraPorDefecto,
     textoAlternativo: input.textoAlternativo?.trim() || textoAltPorDefecto,
-    pictogramaId: input.pictogramaId ?? (input.owner === "familia" ? 2450 : 2433),
+    pictogramaId: input.pictogramaId ?? (input.owner === "familia" ? 2450 : 7107),
     imagenUrl:
       input.imagenUrl?.trim() ||
-      urlImagenPictograma(input.pictogramaId ?? (input.owner === "familia" ? 2450 : 2433)),
+      urlImagenPictograma(input.pictogramaId ?? (input.owner === "familia" ? 2450 : 7107)),
     creadoEn: new Date().toISOString(),
   };
 
