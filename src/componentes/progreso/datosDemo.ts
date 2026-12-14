@@ -1,9 +1,11 @@
 // Datos de ejemplo de la pantalla 43 (HU-25): se usan con /progreso sin ?estudiante= y en las
 // pruebas. Siempre salen los mismos para el mismo día, para que la demo no cambie al recargar.
-import { aISO, deISO } from "./periodos";
+import { porcentajeHechas } from "./resumen";
+import { aISO, deISO, sumarDias } from "./periodos";
 import type {
   AmbitoTarea,
   AvisoProgreso,
+  EmocionGuardada,
   ProgresoAlumno,
   RepositorioProgreso,
   TareaProgreso,
@@ -32,7 +34,7 @@ const FIN_DE_SEMANA: Plantilla[] = [
 ];
 
 /** Reparto de emociones de la demo: sobre todo contento. */
-const EMOCIONES_DEMO = [
+const EMOCIONES_DEMO: EmocionGuardada[] = [
   "contento",
   "contento",
   "contento",
@@ -109,7 +111,13 @@ function avisosDelDia(fecha: string): AvisoProgreso[] {
   return avisos;
 }
 
-/** Resumen, emociones y días a partir de las tareas: lo mismo que calcula progreso_alumno en SQL. */
+/** Lunes (AAAA-MM-DD) de la semana de una fecha, como date_trunc('week') en SQL. */
+function lunesDe(fecha: string): string {
+  const desdeLunes = (deISO(fecha).getDay() + 6) % 7;
+  return sumarDias(fecha, -desdeLunes);
+}
+
+/** Resumen, emociones, días y semanas a partir de las tareas: lo mismo que calcula progreso_alumno en SQL. */
 export function consolidarProgreso(
   tareas: TareaProgreso[],
   avisos: AvisoProgreso[],
@@ -118,37 +126,65 @@ export function consolidarProgreso(
   alumno: ProgresoAlumno["alumno"] = null,
 ): ProgresoAlumno {
   const cuenta = (f: (t: TareaProgreso) => boolean) => tareas.filter(f).length;
-  const emociones = new Map<string, number>();
+  const emociones = new Map<EmocionGuardada, number>();
   const dias = new Map<string, { total: number; hechas: number }>();
+  const semanas = new Map<string, { total: number; hechas: number }>();
   for (const t of tareas) {
     if (t.emocion) emociones.set(t.emocion, (emociones.get(t.emocion) ?? 0) + 1);
-    const dia = dias.get(t.fecha) ?? { total: 0, hechas: 0 };
-    dia.total += 1;
-    if (t.estado === "hecha") dia.hechas += 1;
-    dias.set(t.fecha, dia);
+    const lunes = lunesDe(t.fecha);
+    for (const [mapa, clave] of [
+      [dias, t.fecha],
+      [semanas, lunes],
+    ] as const) {
+      const grupo = mapa.get(clave) ?? { total: 0, hechas: 0 };
+      grupo.total += 1;
+      if (t.estado === "hecha") grupo.hechas += 1;
+      mapa.set(clave, grupo);
+    }
   }
+  const hechas = cuenta((t) => t.estado === "hecha");
+  const totalEmociones = [...emociones.values()].reduce((a, b) => a + b, 0);
+  const urgentes = avisos.filter((a) => a.urgencia);
   return {
     alumno,
     desde,
     hasta,
     resumen: {
       total: tareas.length,
-      hechas: cuenta((t) => t.estado === "hecha"),
+      hechas,
       pendientes: cuenta((t) => t.estado === "pendiente"),
       en_curso: cuenta((t) => t.estado === "en_curso"),
       sin_terminar: cuenta(
         (t) => t.estado === "pendiente" && t.pendiente_motivo === "tiempo_agotado",
       ),
       planes_b: cuenta((t) => t.plan_b),
+      porcentaje_hechas: porcentajeHechas(hechas, tareas.length),
     },
     emociones: [...emociones.entries()]
-      .map(([emocion, total]) => ({ emocion, total }))
+      .map(([emocion, total]) => ({
+        emocion,
+        total,
+        porcentaje: porcentajeHechas(total, totalEmociones),
+      }))
       .sort((a, b) => b.total - a.total || a.emocion.localeCompare(b.emocion)),
     dias: [...dias.entries()]
-      .map(([fecha, d]) => ({ fecha, ...d }))
+      .map(([fecha, d]) => ({ fecha, ...d, porcentaje: porcentajeHechas(d.hechas, d.total) }))
       .sort((a, b) => a.fecha.localeCompare(b.fecha)),
+    semanas: [...semanas.entries()]
+      .map(([lunes, s]) => ({
+        desde: lunes,
+        hasta: sumarDias(lunes, 6),
+        ...s,
+        porcentaje: porcentajeHechas(s.hechas, s.total),
+      }))
+      .sort((a, b) => a.desde.localeCompare(b.desde)),
     tareas,
     avisos: [...avisos].sort((a, b) => b.creado_en.localeCompare(a.creado_en)),
+    avisos_resumen: {
+      total: avisos.length,
+      urgentes: urgentes.length,
+      urgentes_sin_atender: urgentes.filter((a) => !a.atendido).length,
+    },
   };
 }
 

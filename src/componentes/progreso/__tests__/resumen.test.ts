@@ -8,6 +8,7 @@ import {
   etiquetaEmocion,
   etiquetaNecesidad,
   paginar,
+  porcentajeDe,
   porcentajeHechas,
   tarjetasResumen,
 } from "../resumen";
@@ -63,15 +64,33 @@ describe("resumen de la pantalla 43 (HU-25)", () => {
       en_curso: 1,
       sin_terminar: 2,
       planes_b: 1,
+      porcentaje_hechas: 43,
     });
     expect(progreso.emociones).toEqual([
-      { emocion: "contento", total: 2 },
-      { emocion: "triste", total: 1 },
+      { emocion: "contento", total: 2, porcentaje: 67 },
+      { emocion: "triste", total: 1, porcentaje: 33 },
     ]);
     expect(progreso.dias).toEqual([
-      { fecha: "2026-11-23", total: 4, hechas: 3 },
-      { fecha: "2026-11-24", total: 3, hechas: 0 },
+      { fecha: "2026-11-23", total: 4, hechas: 3, porcentaje: 75 },
+      { fecha: "2026-11-24", total: 3, hechas: 0, porcentaje: 0 },
     ]);
+    expect(progreso.semanas).toEqual([
+      { desde: "2026-11-23", hasta: "2026-11-29", total: 7, hechas: 3, porcentaje: 43 },
+    ]);
+    expect(progreso.avisos_resumen).toEqual({ total: 0, urgentes: 0, urgentes_sin_atender: 0 });
+  });
+
+  it("porcentajes: usa los de la base (SCRUM-296) y, si no vienen, los calcula", () => {
+    const base = { total: 3, hechas: 1, pendientes: 2, en_curso: 0, sin_terminar: 0, planes_b: 0 };
+    expect(porcentajeDe(base)).toBe(33);
+    expect(porcentajeDe({ ...base, porcentaje_hechas: 40 })).toBe(40);
+    expect(porcentajeDe({ fecha: "2026-11-23", total: 0, hechas: 0 })).toBe(0);
+    expect(porcentajeDe({ fecha: "2026-11-23", total: 2, hechas: 1, porcentaje: 50 })).toBe(50);
+    const conBase = {
+      ...progreso,
+      emociones: [{ emocion: "cansado" as const, total: 1, porcentaje: 25 }],
+    };
+    expect(emocionMasFrecuente(conBase)?.porcentaje).toBe(25);
   });
 
   it("indicadores: pendientes, su detalle y la emoción más frecuente", () => {
@@ -127,9 +146,9 @@ describe("resumen de la pantalla 43 (HU-25)", () => {
     expect(estadoVisible(TAREAS[6], "2026-11-25").texto).toBe("Pendiente");
   });
 
-  it("etiquetas de emociones (las de la app y las de la base), necesidades y ámbitos", () => {
+  it("etiquetas de las 5 emociones, necesidades y ámbitos", () => {
     expect(etiquetaEmocion("tranquilo")).toBe("Tranquilo");
-    expect(etiquetaEmocion("regular")).toBe("Regular");
+    expect(etiquetaEmocion("enfadado")).toBe("Enfadado");
     expect(etiquetaEmocion("muy_bien")).toBe("Muy bien");
     expect(etiquetaNecesidad("bano")).toBe("Baño");
     expect(etiquetaAmbito("hogar")).toBe("Casa");
