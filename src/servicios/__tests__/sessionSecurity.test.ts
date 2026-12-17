@@ -239,6 +239,11 @@ describe("SCRUM-57 · Seguridad de acceso", () => {
       ["tutor_docente", "/docente/panel"],
       ["familiar", "/familiar/resumen"],
       ["especialista", "/especialista/terapias"],
+      ["cocina", "/cocina/parte"],
+      ["tutor_docente", "/biblioteca-pictogramas"],
+      ["familiar", "/biblioteca-pictogramas"],
+      ["tutor_docente", "/progreso"],
+      ["familiar", "/progreso"],
       ["admin", "/admin/dashboard"],
     ])("permite al rol %s acceder a su zona %s", (role, route) => {
       expect(checkRouteAccess(buildSession(role), route, NOW_MS)).toEqual({ allowed: true });
@@ -248,9 +253,15 @@ describe("SCRUM-57 · Seguridad de acceso", () => {
       ["tutor_docente", "/admin/dashboard"],
       ["familiar", "/admin/dashboard"],
       ["especialista", "/admin/dashboard"],
+      ["cocina", "/admin/dashboard"],
+      ["cocina", "/docente/panel"],
+      ["cocina", "/progreso"],
+      ["cocina", "/biblioteca-pictogramas"],
       ["familiar", "/docente/panel"],
+      ["familiar", "/cocina/parte"],
       ["familiar", "/especialista/terapias"],
       ["tutor_docente", "/familiar/resumen"],
+      ["tutor_docente", "/cocina/parte"],
       ["especialista", "/docente/panel"],
     ])("deniega al rol %s el acceso a %s (escalada de privilegios)", (role, route) => {
       expect(checkRouteAccess(buildSession(role), route, NOW_MS)).toMatchObject({

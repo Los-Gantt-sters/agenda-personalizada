@@ -49,6 +49,16 @@ ON CONFLICT (id) DO UPDATE
 SET curso_lectivo_id = EXCLUDED.curso_lectivo_id, nombre = EXCLUDED.nombre;
 
 -- 4. Supervisores y Perfiles de Usuario (según SUP del prototipo)
+-- Cuentas base en auth.users para que la semilla funcione sobre una base de datos vacía e idempotente.
+INSERT INTO auth.users (id, email)
+VALUES
+    ('a0000000-0000-0000-0000-000000000001', 'gonzalo.navas@fpurisima.es'),
+    ('b0000000-0000-0000-0000-000000000002', 'carmen.heredia@fpurisima.es'),
+    ('b0000000-0000-0000-0000-000000000003', 'manuel.gomez@fpurisima.es'),
+    ('b0000000-0000-0000-0000-000000000004', 'laura.pt@fpurisima.es'),
+    ('c0000000-0000-0000-0000-000000000003', 'rosa.castillo@correo.es')
+ON CONFLICT (id) DO NOTHING;
+
 -- 4.1 Administrador (Gonzalo Navas)
 INSERT INTO public.perfiles (id, centro_id, email, nombre_completo, rol, activo)
 VALUES (
@@ -122,6 +132,17 @@ VALUES (
     'c0000000-0000-0000-0000-000000000003',
     'Madre / Tutora Legal',
     '655 44 33 22'
+) ON CONFLICT (id) DO NOTHING;
+
+-- 4.5 Especialista PT: Laura Domínguez
+INSERT INTO public.perfiles (id, centro_id, email, nombre_completo, rol, activo)
+VALUES (
+    'b0000000-0000-0000-0000-000000000004',
+    '11111111-1111-1111-1111-111111111111',
+    'laura.pt@fpurisima.es',
+    'Laura Domínguez (Especialista PT)',
+    'especialista',
+    true
 ) ON CONFLICT (id) DO NOTHING;
 
 -- 5. Estudiantes del PTVAL (Alineados con el Prototipo y Figura 3)
@@ -213,6 +234,7 @@ INSERT INTO public.vinculos_alumno_supervisor (alumno_id, supervisor_id, curso_l
 VALUES 
     ('e0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333331', 'aula', true),
     ('e0000000-0000-0000-0000-000000000002', 'c0000000-0000-0000-0000-000000000003', NULL, 'familiar', true),
+    ('e0000000-0000-0000-0000-000000000002', 'b0000000-0000-0000-0000-000000000004', '33333333-3333-3333-3333-333333333331', 'especialista_pt', true),
     ('e0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333331', 'aula', true),
     ('e0000000-0000-0000-0000-000000000003', 'b0000000-0000-0000-0000-000000000002', '33333333-3333-3333-3333-333333333331', 'aula', true)
 ON CONFLICT DO NOTHING;

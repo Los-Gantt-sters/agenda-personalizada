@@ -279,3 +279,8 @@ No ve el resto de la biblioteca de sus adultos ni nada de un adulto ajeno, aunqu
 - `anon` no puede ejecutar la función.
 
 En un PostgreSQL sin Supabase no existe `storage.objects` y la migración solo crea la función.
+
+## Biblioteca de pictogramas propios y flujo Tutor → Alumno E2E (SCRUM-282 / SCRUM-287)
+
+- `biblioteca_pictogramas_propios_test.sql`: comprueba creación, actualización y borrado en `public.pictogramas_propios` con aislamiento estricto `propietario_id = auth.uid()` entre distintos adultos, restricción `CHECK` de rol (`tutor` / `familia`) y privacidad del bucket cuando existe `storage.buckets`.
+- `flujo_tutor_alumno_e2e_test.sql`: prueba de extremo a extremo en PostgreSQL (Tutor crea tarea y pasos con `guardar_pasos`, asigna para hoy, Alumno la consulta en `secuencia_dia`, la completa con valoración `'contento'` y el Tutor ve las métricas actualizadas en `progreso_alumno`).

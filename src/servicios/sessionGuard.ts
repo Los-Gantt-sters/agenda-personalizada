@@ -32,6 +32,9 @@ export const PROTECTED_ROUTES: Record<string, UserRole[]> = {
   "/docente": ["tutor_docente", "admin"],
   "/familiar": ["familiar", "admin"],
   "/especialista": ["especialista", "admin"],
+  "/cocina": ["cocina", "admin"],
+  "/biblioteca-pictogramas": ["tutor_docente", "especialista", "familiar", "admin"],
+  "/progreso": ["tutor_docente", "especialista", "familiar", "admin"],
 };
 
 /** Rutas públicas accesibles sin sesión. */
