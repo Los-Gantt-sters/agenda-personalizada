@@ -4,10 +4,20 @@
  */
 
 import React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import type { EleccionAvatar } from "../../../servicios/avatarAlumnoService";
+import { seleccionarArchivoImagenPropio } from "../../../servicios/bibliotecaPictogramasService";
 import { AVATARES_ALUMNO } from "../avataresAlumno";
 import { FichaAlumnoTutor } from "../FichaAlumnoTutor";
 import { NavegacionTutor } from "../NavegacionTutor";
+import { AVISO_FOTO_AVATAR } from "../VentanaAvatarAlumno";
+
+// La galería del dispositivo: el selector de archivos, simulado
+jest.mock("../../../servicios/bibliotecaPictogramasService", () => ({
+  ...jest.requireActual("../../../servicios/bibliotecaPictogramasService"),
+  seleccionarArchivoImagenPropio: jest.fn(),
+}));
+const mockSeleccionar = seleccionarArchivoImagenPropio as jest.Mock;
 
 describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-254)", () => {
   it("renderiza la ficha limpia del alumno SIN etiquetas RGPD y con los 5 enlaces (39, 43, 16, 26d, 47b)", async () => {
@@ -94,10 +104,26 @@ describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-
 describe("Ficha 37 · cambiar el avatar con el lápiz junto al nombre", () => {
   const indice = (id: string) => AVATARES_ALUMNO.findIndex((a) => a.id === id);
 
-  async function abrirVentana(alCambiarAvatar: (icono: string) => Promise<void>) {
+  async function abrirVentana(
+    alCambiarAvatar: (eleccion: EleccionAvatar) => Promise<void>,
+    fotoUrl?: string,
+  ) {
     await render(
       <FichaAlumnoTutor
         alumnoId="luc"
+        alumno={
+          fotoUrl
+            ? {
+                id: "luc",
+                nombre: "Lucas",
+                nombreCompleto: "Lucas Mora",
+                claseId: "cua",
+                icono: "🦖",
+                color: "#3E6FA3",
+                fotoUrl,
+              }
+            : undefined
+        }
         alNavegarDestino={jest.fn()}
         alCambiarAvatar={alCambiarAvatar}
       />,
@@ -141,7 +167,7 @@ describe("Ficha 37 · cambiar el avatar con el lápiz junto al nombre", () => {
     expect(screen.getByTestId("avatar-elegido")).toHaveTextContent("🐼");
     await fireEvent.press(screen.getByLabelText("Guardar el avatar Panda"));
 
-    expect(alCambiarAvatar).toHaveBeenCalledWith("🐼");
+    expect(alCambiarAvatar).toHaveBeenCalledWith({ icono: "🐼" });
     await waitFor(() => expect(screen.queryByTestId("ventana-avatar")).toBeNull());
   });
 
@@ -169,5 +195,85 @@ describe("Ficha 37 · cambiar el avatar con el lápiz junto al nombre", () => {
 
     expect(screen.queryByTestId("ventana-avatar")).toBeNull();
     expect(alCambiarAvatar).not.toHaveBeenCalled();
+  });
+
+  it("avisa de que no se suban fotos de la cara del alumno", async () => {
+    await abrirVentana(jest.fn());
+
+    expect(screen.getByTestId("aviso-foto-avatar")).toHaveTextContent(AVISO_FOTO_AVATAR);
+    expect(screen.getByLabelText("Subir una foto o un dibujo de la galería")).toBeTruthy();
+  });
+
+  it("«Subir foto» abre la galería y guarda la imagen elegida", async () => {
+    const archivo = new Blob(["png"], { type: "image/png" });
+    mockSeleccionar.mockResolvedValue({
+      archivo,
+      nombreArchivo: "gato.png",
+      tipoMime: "image/png",
+    });
+    const alCambiarAvatar = jest.fn().mockResolvedValue(undefined);
+    await abrirVentana(alCambiarAvatar);
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("subir-foto-avatar"));
+    });
+
+    // La foto queda elegida y se ve arriba en lugar del emoji
+    expect(screen.getByLabelText("Avatar: la foto de la galería").props.accessibilityState).toEqual(
+      expect.objectContaining({ checked: true }),
+    );
+    expect(screen.getByLabelText("Avatar: Dinosaurio").props.accessibilityState.checked).toBe(
+      false,
+    );
+    await fireEvent.press(screen.getByLabelText("Guardar la foto como avatar"));
+
+    expect(alCambiarAvatar).toHaveBeenCalledWith({ foto: archivo });
+    await waitFor(() => expect(screen.queryByTestId("ventana-avatar")).toBeNull());
+  });
+
+  it("si se elige un archivo que no es una imagen, lo dice y no lo pone", async () => {
+    mockSeleccionar.mockResolvedValue({
+      archivo: new Blob(["hola"], { type: "text/plain" }),
+      nombreArchivo: "notas.txt",
+      tipoMime: "text/plain",
+    });
+    await abrirVentana(jest.fn());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("subir-foto-avatar"));
+    });
+
+    expect(screen.getByTestId("error-avatar")).toHaveTextContent(/no es una imagen/);
+    expect(screen.queryByTestId("avatar-foto")).toBeNull();
+  });
+
+  it("si se cierra la galería sin elegir nada, no cambia nada", async () => {
+    mockSeleccionar.mockResolvedValue(null);
+    await abrirVentana(jest.fn());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("subir-foto-avatar"));
+    });
+
+    expect(screen.queryByTestId("avatar-foto")).toBeNull();
+    expect(screen.getByTestId("guardar-avatar").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("con foto de avatar, la ficha la enseña y la ventana la trae marcada; un emoji la quita", async () => {
+    const foto = "https://x.supabase.co/storage/v1/object/public/avatares-alumnos/luc/1.webp";
+    const alCambiarAvatar = jest.fn().mockResolvedValue(undefined);
+    await abrirVentana(alCambiarAvatar, foto);
+
+    expect(screen.getByTestId("foto-avatar-37").props.source).toEqual({ uri: foto });
+    expect(screen.getByLabelText("Avatar: la foto de ahora").props.accessibilityState.checked).toBe(
+      true,
+    );
+    // Dejarla como está no es un cambio
+    expect(screen.getByTestId("guardar-avatar").props.accessibilityState.disabled).toBe(true);
+
+    // Su mismo emoji sí: sustituye a la foto
+    await fireEvent.press(screen.getByLabelText("Avatar: Dinosaurio"));
+    await fireEvent.press(screen.getByLabelText("Guardar el avatar Dinosaurio"));
+    expect(alCambiarAvatar).toHaveBeenCalledWith({ icono: "🦖" });
   });
 });

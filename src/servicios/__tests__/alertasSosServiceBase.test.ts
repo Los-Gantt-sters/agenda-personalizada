@@ -9,6 +9,7 @@ import {
   alertasSosCargadasDe,
   conectarAlertasSosSupabase,
   marcarAlertaSosAtendida,
+  MAX_ALERTAS_SOS_PANEL,
   obtenerAlertasSosActivas,
   suscribirAlertasSosNuevas,
 } from "../alertasSosService";
@@ -20,6 +21,8 @@ const AVISO_ELENA = "a9cad639-79c3-4b9b-9d07-24d9fef9d941";
 interface Lectura {
   columnas: string;
   filtros: [string, unknown][];
+  orden?: unknown[];
+  limite?: number;
 }
 interface Actualizacion {
   valores: Record<string, unknown>;
@@ -93,8 +96,14 @@ beforeEach(() => {
           lectura.filtros.push([columna, valor]);
           return consulta;
         },
-        order: () => consulta,
-        limit: () => Promise.resolve({ data: filas, error: null }),
+        order: (...args: unknown[]) => {
+          lectura.orden = args;
+          return consulta;
+        },
+        limit: (n: number) => {
+          lectura.limite = n;
+          return Promise.resolve({ data: filas, error: null });
+        },
       };
       return consulta;
     },
@@ -124,6 +133,10 @@ describe("alertasSosService con la base de datos", () => {
     expect(lecturas[0].columnas).toContain("alumnos!inner(");
     expect(lecturas[0].columnas).toContain("aulas!inner(nombre, tutor_titular_id)");
     expect(lecturas[0].filtros).toEqual([["alumnos.aulas.tutor_titular_id", TUTOR]]);
+    // Solo los 20 últimos, para no cargar todo el historial de avisos
+    expect(MAX_ALERTAS_SOS_PANEL).toBe(20);
+    expect(lecturas[0].orden).toEqual(["creado_en", { ascending: false }]);
+    expect(lecturas[0].limite).toBe(20);
     expect(alertasSosCargadasDe(TUTOR)).toBe(true);
     expect(obtenerAlertasSosActivas()).toEqual([
       expect.objectContaining({

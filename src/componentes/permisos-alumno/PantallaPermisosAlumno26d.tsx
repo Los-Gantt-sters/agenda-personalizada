@@ -6,9 +6,11 @@
  *   - Simplificada: SIN selector de nivel de dependencia y SIN etiquetas de «Categoría».
  *   - Tarjeta 1: «Formatos multimedia habilitados debajo de cada paso»
  *     (`Pictograma`, `Texto`, `Foto`, `Vídeo`, `Audio`, exigiendo al menos 1 activo).
- *   - Tarjeta 2: «Acceso a Preferencias y pantallas»
- *     (`Entrada tras login: Semana (06b)`, `Entrada tras login: Solo Hoy (06)` y
- *      `Mostrar botón Preferencias (16)`).
+ *   - Tarjeta 2: «Acceso a Preferencias» (`Mostrar botón Preferencias (16)`).
+ *
+ * La pantalla al entrar (Semana completa 06b o Solo hoy 06) ya NO se elige aquí: está en las
+ * Preferencias del alumno y se carga desde allí (lo pidió el usuario el 17/12). Esta pantalla no la
+ * guarda, para no pisar lo elegido en Preferencias; solo la pasa tal cual a la vista previa 07e.
  */
 
 import React, { useState } from "react";
@@ -38,7 +40,10 @@ export interface PantallaPermisosAlumno26dProps {
   nombreTutor?: string;
   /** Formatos multimedia habilitados inicialmente (los 5 por defecto como en `26d.html`). */
   formatosIniciales?: readonly FormatoMultimediaAlumno[];
-  /** Pantalla inicial tras login (`"06b"` Semana por defecto como en `26d.html`). */
+  /**
+   * Pantalla al entrar que tiene guardada (se elige en Preferencias, no aquí). Solo se pasa a la
+   * vista previa 07e y a `alCambiarPermisos`.
+   */
   entradaInicial?: DestinoEntradaLoginAlumno;
   /** Si el botón Preferencias (16) está activo inicialmente (`true` por defecto). */
   mostrarPreferenciasInicial?: boolean;
@@ -87,10 +92,9 @@ function formatosDeInicio(
 /** Resumen de unos permisos para saber si han cambiado (el orden de los formatos no cuenta). */
 function claveDePermisos(
   formatos: readonly FormatoMultimediaAlumno[],
-  entrada: DestinoEntradaLoginAlumno,
   mostrarPreferencias: boolean,
 ): string {
-  return JSON.stringify([[...formatos].sort(), entrada, mostrarPreferencias]);
+  return JSON.stringify([[...formatos].sort(), mostrarPreferencias]);
 }
 
 /**
@@ -117,8 +121,8 @@ export function PantallaPermisosAlumno26d({
   const [formatosPermitidos, setFormatosPermitidos] = useState<FormatoMultimediaAlumno[]>(() =>
     formatosDeInicio(formatosIniciales),
   );
-  const [entradaTrasLogin, setEntradaTrasLogin] =
-    useState<DestinoEntradaLoginAlumno>(entradaInicial);
+  // Se elige en Preferencias: aquí solo se lee
+  const entradaTrasLogin = entradaInicial;
   const [mostrarBotonPreferencias16, setMostrarBotonPreferencias16] = useState<boolean>(
     mostrarPreferenciasInicial,
   );
@@ -128,15 +132,10 @@ export function PantallaPermisosAlumno26d({
   const [guardando, setGuardando] = useState<boolean>(false);
   // Lo último guardado (o lo que había al abrir): «Guardar» solo se activa si algo ha cambiado.
   const [claveGuardada, setClaveGuardada] = useState<string>(() =>
-    claveDePermisos(
-      formatosDeInicio(formatosIniciales),
-      entradaInicial,
-      mostrarPreferenciasInicial,
-    ),
+    claveDePermisos(formatosDeInicio(formatosIniciales), mostrarPreferenciasInicial),
   );
   const hayCambios =
-    claveDePermisos(formatosPermitidos, entradaTrasLogin, mostrarBotonPreferencias16) !==
-    claveGuardada;
+    claveDePermisos(formatosPermitidos, mostrarBotonPreferencias16) !== claveGuardada;
 
   const notificarCambio = (
     nuevosFormatos: FormatoMultimediaAlumno[],
@@ -162,12 +161,6 @@ export function PantallaPermisosAlumno26d({
     notificarCambio(resultado.formatos, entradaTrasLogin, mostrarBotonPreferencias16);
   };
 
-  const manejarSeleccionarEntrada = (destino: DestinoEntradaLoginAlumno) => {
-    setGuardadoOk(false);
-    setEntradaTrasLogin(destino);
-    notificarCambio(formatosPermitidos, destino, mostrarBotonPreferencias16);
-  };
-
   const manejarAlternarPreferencias16 = () => {
     setGuardadoOk(false);
     const siguiente = !mostrarBotonPreferencias16;
@@ -183,14 +176,13 @@ export function PantallaPermisosAlumno26d({
         alumnoId,
         nombreAlumno,
         formatosPermitidos,
-        entradaTrasLogin,
+        // Sin entradaTrasLogin: la pantalla al entrar la guarda Preferencias
         mostrarBotonPreferencias16,
       });
       setGuardadoOk(true);
-      setClaveGuardada(
-        claveDePermisos(formatosPermitidos, entradaTrasLogin, mostrarBotonPreferencias16),
-      );
-      alGuardar?.(guardado);
+      setClaveGuardada(claveDePermisos(formatosPermitidos, mostrarBotonPreferencias16));
+      // La pantalla al entrar no se ha tocado: sigue la que tenía (la de Preferencias)
+      alGuardar?.({ ...guardado, entradaTrasLogin });
     } catch {
       // Sin conexión o sin permiso (solo su tutor o su familia pueden cambiarlos): se avisa.
       setGuardadoOk(false);
@@ -279,68 +271,16 @@ export function PantallaPermisosAlumno26d({
           ) : null}
         </View>
 
-        {/* Tarjeta 2: Acceso a Preferencias y pantallas */}
+        {/* Tarjeta 2: Acceso a Preferencias */}
         <View style={estilos.tarjetaSeccion} testID="seccion-acceso-pantallas-26d">
           <View style={estilos.cabeceraSeccion}>
-            <Texto style={estilos.tituloSeccion}>Acceso a Preferencias y pantallas</Texto>
+            <Texto style={estilos.tituloSeccion}>Acceso a Preferencias</Texto>
             <Texto style={estilos.subtituloSeccion}>
-              Configura la pantalla inicial al entrar y el acceso a Preferencias
+              Decide si el alumno ve el botón Preferencias
             </Texto>
           </View>
 
           <View style={estilos.filaOpciones}>
-            <Pressable
-              testID="opcion-entrada-login-06b"
-              accessibilityRole="radio"
-              accessibilityState={{ checked: entradaTrasLogin === "06b" }}
-              accessibilityLabel="Entrada tras login: Semana completa"
-              onPress={() => manejarSeleccionarEntrada("06b")}
-              style={[
-                estilos.opcionTarjeta,
-                entradaTrasLogin === "06b" && estilos.opcionTarjetaActiva,
-              ]}
-            >
-              {entradaTrasLogin === "06b" ? (
-                <View style={estilos.insigniaCheck} testID="check-entrada-06b">
-                  <Texto style={estilos.textoCheck}>✓</Texto>
-                </View>
-              ) : null}
-              <Texto
-                style={[
-                  estilos.textoOpcion,
-                  entradaTrasLogin === "06b" && estilos.textoOpcionActiva,
-                ]}
-              >
-                Entrada tras login: Semana completa
-              </Texto>
-            </Pressable>
-
-            <Pressable
-              testID="opcion-entrada-login-06"
-              accessibilityRole="radio"
-              accessibilityState={{ checked: entradaTrasLogin === "06" }}
-              accessibilityLabel="Entrada tras login: Solo Hoy"
-              onPress={() => manejarSeleccionarEntrada("06")}
-              style={[
-                estilos.opcionTarjeta,
-                entradaTrasLogin === "06" && estilos.opcionTarjetaActiva,
-              ]}
-            >
-              {entradaTrasLogin === "06" ? (
-                <View style={estilos.insigniaCheck} testID="check-entrada-06">
-                  <Texto style={estilos.textoCheck}>✓</Texto>
-                </View>
-              ) : null}
-              <Texto
-                style={[
-                  estilos.textoOpcion,
-                  entradaTrasLogin === "06" && estilos.textoOpcionActiva,
-                ]}
-              >
-                Entrada tras login: Solo Hoy
-              </Texto>
-            </Pressable>
-
             <Pressable
               testID="opcion-mostrar-preferencias-16"
               accessibilityRole="checkbox"

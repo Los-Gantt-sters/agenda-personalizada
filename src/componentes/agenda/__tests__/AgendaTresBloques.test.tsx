@@ -64,6 +64,39 @@ describe("AgendaTresBloques (SCRUM-69: T-06.1 Componente de 3 bloques HECHO, AHO
     expect(onAbrir).toHaveBeenCalledWith(expect.objectContaining({ id: "3" }));
   });
 
+  it("al alumno, tocar el dibujo de la tarea de «Ahora» no le abre nada: sus pasos van en «Mostrar pasos»", async () => {
+    const onAbrir = jest.fn();
+    const onMostrarPasos = jest.fn();
+    const conPasos = [
+      e("1", "09:00", "hecha"),
+      {
+        ...e("2", "10:00"),
+        tarea: {
+          ...e("2", "10:00").tarea,
+          pasos: [{ id: "p1", orden: 1, texto: "Abre el grifo" }],
+        },
+      } as EntradaAgenda,
+      e("3", "11:00"),
+    ];
+    await render(
+      <AgendaTresBloques
+        bloques={dividirEnBloques(conPasos)}
+        onConfirmarFin={() => {}}
+        onAbrir={onAbrir}
+        onMostrarPasos={onMostrarPasos}
+      />,
+    );
+    const usuario = userEvent.setup();
+
+    const tarjeta = screen.getByTestId("ahora-2");
+    expect(tarjeta.props.accessibilityRole).toBeUndefined();
+    await usuario.press(tarjeta);
+    expect(onAbrir).not.toHaveBeenCalled();
+
+    await usuario.press(screen.getByTestId("btn-mostrar-pasos"));
+    expect(onMostrarPasos).toHaveBeenCalledWith(expect.objectContaining({ id: "2" }));
+  });
+
   it("sin tareas pendientes muestra el fin del día", async () => {
     await render(
       <AgendaTresBloques

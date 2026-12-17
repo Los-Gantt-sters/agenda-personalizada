@@ -6,10 +6,14 @@
  * (migración 20261217200000_storage_iconos_aulas.sql). En aulas.icono_url se guarda la dirección
  * pública de la imagen.
  */
-import { Platform } from "react-native";
-
 import { supabase } from "../lib/supabaseClient";
-import { medidasReducidas } from "./compresionMultimedia";
+import {
+  formatoDeSubida,
+  MAX_BYTES_IMAGEN_ORIGINAL,
+  nombreArchivoNuevo,
+  reducirImagen,
+  rutaEnBucketPublico,
+} from "./imagenesPublicas";
 
 export const BUCKET_ICONOS_AULAS = "iconos-aulas";
 
@@ -17,42 +21,16 @@ export const BUCKET_ICONOS_AULAS = "iconos-aulas";
 export const LADO_MAX_ICONO_AULA = 512;
 
 /** Imágenes más grandes que esto ni se intentan abrir. */
-export const MAX_BYTES_ORIGINAL_ICONO = 25 * 1024 * 1024;
+export const MAX_BYTES_ORIGINAL_ICONO = MAX_BYTES_IMAGEN_ORIGINAL;
 
 export const ERROR_IMAGEN_NO_VALIDA =
   "No se ha podido abrir esa imagen. Elige una foto o un dibujo en JPG, PNG o WebP.";
 export const ERROR_IMAGEN_GRANDE = "La imagen es demasiado grande. Elige una de 25 MB como máximo.";
 export const ERROR_SUBIR_ICONO = "No se ha podido subir la imagen. Inténtalo otra vez.";
 
-/**
- * Redibuja la imagen con el lado largo de 512 px como mucho (solo en web). Sale en WebP si el
- * navegador sabe hacerlo y si no en PNG; los dos conservan la transparencia. null si no se puede
- * abrir (no es una imagen, formato raro o app nativa).
- */
-export async function reducirIconoAula(original: Blob): Promise<Blob | null> {
-  if (
-    Platform.OS !== "web" ||
-    typeof document === "undefined" ||
-    typeof createImageBitmap !== "function"
-  ) {
-    return null;
-  }
-  try {
-    const imagen = await createImageBitmap(original);
-    const { ancho, alto } = medidasReducidas(imagen.width, imagen.height, LADO_MAX_ICONO_AULA);
-    const lienzo = document.createElement("canvas");
-    lienzo.width = ancho;
-    lienzo.height = alto;
-    const ctx = lienzo.getContext("2d");
-    if (!ctx) return null;
-    ctx.drawImage(imagen, 0, 0, ancho, alto);
-    imagen.close?.();
-    return await new Promise<Blob | null>((resolver) =>
-      lienzo.toBlob(resolver, "image/webp", 0.85),
-    );
-  } catch {
-    return null;
-  }
+/** Redibuja la imagen con el lado largo de 512 px como mucho (ver reducirImagen). */
+export function reducirIconoAula(original: Blob): Promise<Blob | null> {
+  return reducirImagen(original, LADO_MAX_ICONO_AULA);
 }
 
 /**
@@ -66,12 +44,12 @@ export async function subirIconoAula(
   if (archivo.size > MAX_BYTES_ORIGINAL_ICONO) return { error: ERROR_IMAGEN_GRANDE };
   const reducida = await reducir(archivo);
   if (!reducida || reducida.size <= 0) return { error: ERROR_IMAGEN_NO_VALIDA };
-  const webp = reducida.type === "image/webp";
-  const ruta = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${webp ? "webp" : "png"}`;
+  const { contentType, extension } = formatoDeSubida(reducida);
+  const ruta = nombreArchivoNuevo(extension);
   try {
     const cubo = supabase.storage.from(BUCKET_ICONOS_AULAS);
     const { error } = await cubo.upload(ruta, reducida, {
-      contentType: webp ? "image/webp" : "image/png",
+      contentType,
       // Cada imagen tiene un nombre nuevo y nunca se cambia: se puede guardar en caché
       cacheControl: "31536000",
       upsert: false,
@@ -84,15 +62,9 @@ export async function subirIconoAula(
   }
 }
 
-const MARCA_BUCKET = `/storage/v1/object/public/${BUCKET_ICONOS_AULAS}/`;
-
 /** Ruta dentro del bucket si la dirección es de una imagen subida aquí; null si es de otro sitio. */
 export function rutaIconoAula(url: string | null | undefined): string | null {
-  if (!url) return null;
-  const i = url.indexOf(MARCA_BUCKET);
-  if (i < 0) return null;
-  const ruta = decodeURIComponent(url.slice(i + MARCA_BUCKET.length).split(/[?#]/)[0]);
-  return ruta || null;
+  return rutaEnBucketPublico(url, BUCKET_ICONOS_AULAS);
 }
 
 /**

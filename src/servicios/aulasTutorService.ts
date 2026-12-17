@@ -39,6 +39,8 @@ export interface FilaAlumno {
   nombre: string | null;
   apellidos: string | null;
   icono_personal: string | null;
+  /** Foto o dibujo que el tutor ha puesto de avatar (tapa el emoji). */
+  avatar_url?: string | null;
   color_identificativo: string | null;
   aula_id: string;
 }
@@ -75,6 +77,7 @@ export function alumnoDesdeFila(fila: FilaAlumno): Estudiante {
     nombreCompleto: [nombre, fila.apellidos].filter(Boolean).join(" "),
     claseId: fila.aula_id,
     icono: fila.icono_personal || ICONO_ALUMNO,
+    ...(fila.avatar_url ? { fotoUrl: fila.avatar_url } : {}),
     color: fila.color_identificativo || COLOR_ALUMNO,
   };
 }
@@ -122,7 +125,7 @@ export async function obtenerAlumnosDelAula(aulaId: string): Promise<ResultadoTu
   try {
     const { data, error } = await supabase
       .from("alumnos")
-      .select("id, nombre, apellidos, icono_personal, color_identificativo, aula_id")
+      .select("id, nombre, apellidos, icono_personal, avatar_url, color_identificativo, aula_id")
       .eq("aula_id", aulaId)
       .eq("activo", true)
       .order("nombre", { ascending: true });
@@ -130,28 +133,5 @@ export async function obtenerAlumnosDelAula(aulaId: string): Promise<ResultadoTu
     return { estado: "ok", datos: ((data ?? []) as FilaAlumno[]).map(alumnoDesdeFila) };
   } catch {
     return { estado: "error" };
-  }
-}
-
-export const ERROR_GUARDAR_AVATAR = "No se ha podido guardar el avatar. Inténtalo otra vez.";
-
-/**
- * Cambia el avatar (alumnos.icono_personal) de un alumno desde su ficha (37). Lo guarda el tutor con
- * su sesión: la política RLS de UPDATE de alumnos solo deja a su tutor (o a administración). Si la
- * fila no cambia (sin permiso) también es un fallo. Devuelve el mensaje para el tutor, o null si se
- * ha guardado. Sin Supabase (pruebas, demos) no hay nada que guardar.
- */
-export async function cambiarAvatarAlumno(alumnoId: string, icono: string): Promise<string | null> {
-  if (!supabaseConfigurado) return null;
-  if (!alumnoId || !icono) return ERROR_GUARDAR_AVATAR;
-  try {
-    const { data, error } = await supabase
-      .from("alumnos")
-      .update({ icono_personal: icono })
-      .eq("id", alumnoId)
-      .select("id");
-    return error || !data?.length ? ERROR_GUARDAR_AVATAR : null;
-  } catch {
-    return ERROR_GUARDAR_AVATAR;
   }
 }

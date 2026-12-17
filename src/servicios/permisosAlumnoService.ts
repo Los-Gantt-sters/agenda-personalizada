@@ -362,7 +362,11 @@ export async function guardarPermisosAlumno26d(
     {
       alumno_id: actualizado.alumnoId,
       formatos_multimedia_permitidos: actualizado.formatosPermitidos,
-      vista_agenda: actualizado.entradaTrasLogin === "06" ? "diaria" : "semanal",
+      // La pantalla al entrar la guarda Preferencias: solo se escribe si se pide expresamente,
+      // para que guardar la 26d no pise lo elegido allí
+      ...(input.entradaTrasLogin !== undefined
+        ? { vista_agenda: actualizado.entradaTrasLogin === "06" ? "diaria" : "semanal" }
+        : {}),
       nivel_permisos_preferencias: actualizado.mostrarBotonPreferencias16 ? "total" : "ninguno",
       actualizado_en: actualizado.actualizadoEn,
     },

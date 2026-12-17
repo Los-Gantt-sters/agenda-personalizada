@@ -577,13 +577,13 @@ function BloqueAhora({
       <Animated.View style={[estilos.ahoraCuerpo, { opacity: aparicion }]}>
         {ahora ? (
           <>
-            <Pressable
+            {/* El dibujo de la tarea actual: al alumno no le hace nada, que sus pasos ya salen con
+                «Mostrar pasos» (17/12). Los adultos sí la abren al tocarlo (en solo lectura es la
+                única forma de verla). */}
+            <TarjetaAhora
               testID={`ahora-${ahora.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${ahora.tarea.titulo}, de ${franjaHoraria(ahora)}`}
-              accessibilityHint="Abre la tarea"
-              onPress={() => onAbrir(ahora)}
-              style={({ pressed }) => [estilos.ahoraTarjeta, pressed && estilos.pulsado]}
+              etiqueta={`${ahora.tarea.titulo}, de ${franjaHoraria(ahora)}`}
+              alAbrir={adulto || soloMirar ? () => onAbrir(ahora) : null}
             >
               <View style={estilos.filaPicto}>
                 {verDibujo ? <PictogramaTarea tarea={ahora.tarea} tam={tamFila} /> : null}
@@ -616,7 +616,7 @@ function BloqueAhora({
                   ) : null}
                 </>
               ) : null}
-            </Pressable>
+            </TarjetaAhora>
             {adulto ? (
               <OpcionesAhoraAdulto
                 entrada={ahora}
@@ -673,6 +673,44 @@ function BloqueAhora({
         )}
       </Animated.View>
     </View>
+  );
+}
+
+/**
+ * Tarjeta de la tarea de «Ahora» (dibujo, título y hora). Con `alAbrir` es un botón que abre la
+ * tarea (adultos: 39, 40 y solo lectura); sin él solo se mira (alumno: sus pasos salen con
+ * «Mostrar pasos»).
+ */
+function TarjetaAhora({
+  testID,
+  etiqueta,
+  alAbrir,
+  children,
+}: {
+  testID: string;
+  etiqueta: string;
+  alAbrir: (() => void) | null;
+  children: ReactNode;
+}) {
+  const estilos = useEstilos(crearEstilos);
+  if (!alAbrir) {
+    return (
+      <View testID={testID} accessible accessibilityLabel={etiqueta} style={estilos.ahoraTarjeta}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={etiqueta}
+      accessibilityHint="Abre la tarea"
+      onPress={alAbrir}
+      style={({ pressed }) => [estilos.ahoraTarjeta, pressed && estilos.pulsado]}
+    >
+      {children}
+    </Pressable>
   );
 }
 

@@ -14,7 +14,7 @@ export type { AulaTutor } from "./datosAulasTutor";
 export { SelectorAulasTutor } from "./SelectorAulasTutor";
 export type { SelectorAulasTutorProps } from "./SelectorAulasTutor";
 
-export { BuscadorAlumnosAula, normalizarBusquedaNombre } from "./BuscadorAlumnosAula";
+export { BuscadorAlumnosAula } from "./BuscadorAlumnosAula";
 export type { BuscadorAlumnosAulaProps } from "./BuscadorAlumnosAula";
 
 export { FichaAlumnoTutor } from "./FichaAlumnoTutor";

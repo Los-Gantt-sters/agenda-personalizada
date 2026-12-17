@@ -77,6 +77,8 @@ const alumnoAEstudiante = (a: AlumnoAcceso, aulaId: string): Estudiante => ({
   nombreCompleto: a.nombre,
   claseId: aulaId,
   icono: a.icono ?? "⭐",
+  // El avatar con foto o dibujo de la galería que le ha puesto su tutor
+  ...(a.fotoUrl ? { fotoUrl: a.fotoUrl } : {}),
   color: a.color ?? "",
 });
 

@@ -8,12 +8,14 @@
  *   3. Preferencias -> Pantalla 16 (/preferencias)
  *   4. Permisos del alumno -> Pantalla 26d
  *   5. Plan B del alumno -> Pantalla 47b
- * Junto al nombre, un lápiz abre la ventana para cambiar su avatar (VentanaAvatarAlumno).
+ * Junto al nombre, un lápiz abre la ventana para cambiar su avatar (VentanaAvatarAlumno): un emoji
+ * o una foto de la galería, que se pinta en lugar del emoji.
  */
 
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
+import type { EleccionAvatar } from "../../servicios/avatarAlumnoService";
 import { CuadriculaAccesos, type AccesoPanel } from "../../pantalla/PanelAdulto";
 import type { Paleta } from "../../temas";
 import type { Estudiante } from "../../tipos/estudiante";
@@ -48,7 +50,7 @@ export interface FichaAlumnoTutorProps {
    * Guarda el avatar nuevo del alumno (lápiz junto al nombre); si falla, lanza un Error con el
    * mensaje para el tutor. Sin ella no sale el lápiz.
    */
-  alCambiarAvatar?: (icono: string) => Promise<void>;
+  alCambiarAvatar?: (eleccion: EleccionAvatar) => Promise<void>;
 }
 
 /**
@@ -104,7 +106,7 @@ export function FichaAlumnoTutor({
       destino: "26d",
       icono: "candado",
       titulo: "Permisos del alumno",
-      descripcion: "Formatos multimedia bajo cada paso y acceso a Preferencias y pantallas.",
+      descripcion: "Formatos multimedia bajo cada paso y acceso a Preferencias.",
     },
     {
       destino: "contrasena",
@@ -172,7 +174,16 @@ export function FichaAlumnoTutor({
         {/* Cabecera limpia del alumno SIN etiquetas RGPD */}
         <View style={estilos.bannerAlumno} testID="cabecera-ficha-37">
           <View style={[estilos.avatar, { borderColor: datosAlumno.color }]}>
-            <Texto style={estilos.iconoAvatar}>{datosAlumno.icono}</Texto>
+            {datosAlumno.fotoUrl ? (
+              <Image
+                source={{ uri: datosAlumno.fotoUrl }}
+                style={estilos.fotoAvatar}
+                accessibilityLabel={`Avatar de ${datosAlumno.nombre}`}
+                testID="foto-avatar-37"
+              />
+            ) : (
+              <Texto style={estilos.iconoAvatar}>{datosAlumno.icono}</Texto>
+            )}
           </View>
           <View style={estilos.infoAlumno}>
             <View style={estilos.filaNombre}>
@@ -204,6 +215,7 @@ export function FichaAlumnoTutor({
         <VentanaAvatarAlumno
           nombreAlumno={datosAlumno.nombre}
           iconoActual={datosAlumno.icono}
+          fotoActual={datosAlumno.fotoUrl ?? null}
           alGuardar={alCambiarAvatar}
           alCerrar={() => setEditandoAvatar(false)}
         />
@@ -286,6 +298,11 @@ const crearEstilos = (c: Paleta) =>
       backgroundColor: c.fondo,
       alignItems: "center",
       justifyContent: "center",
+    },
+    fotoAvatar: {
+      width: 66,
+      height: 66,
+      borderRadius: 33,
     },
     iconoAvatar: {
       fontSize: 36,
