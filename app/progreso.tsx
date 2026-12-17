@@ -41,6 +41,10 @@ export default function PantallaProgreso() {
     }
   }, []);
 
+  // Un alumno o perfil de cocina no puede abrir /progreso escribiendo la URL (CA-3).
+  if (rol === "estudiante") return <Redirect href="/agenda" />;
+  if (rol === "cocina") return <Redirect href="/cocina/parte" />;
+
   // Con Supabase no hay progreso de ejemplo: sin un alumno de la base se vuelve al panel.
   if (!real && supabaseConfigurado) return <Redirect href={(rol && PANEL_DE[rol]) || "/"} />;
 

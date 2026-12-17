@@ -37,13 +37,21 @@ export default function RootLayout() {
                 <Stack.Screen name="demo-pictogramas" options={{ title: "Pictogramas" }} />
                 <Stack.Screen name="demo-reloj" options={{ title: "Reloj visual" }} />
                 {/* Paneles de los adultos: sin título se vería el nombre de la ruta en la pestaña. */}
-                <Stack.Screen name="docente/panel" options={{ title: "Panel del tutor" }} />
-                <Stack.Screen
-                  name="familiar/resumen"
-                  options={{ title: "Espacio de la familia" }}
-                />
-                <Stack.Screen name="especialista/terapias" options={{ title: "Panel del tutor" }} />
+                <Stack.Screen name="docente" options={{ title: "Panel del tutor" }} />
+                <Stack.Screen name="familiar" options={{ title: "Espacio de la familia" }} />
+                <Stack.Screen name="cocina" options={{ title: "Cocina · Parte del día" }} />
+                <Stack.Screen name="especialista" options={{ title: "Panel del especialista" }} />
                 <Stack.Screen name="admin" options={{ title: "Tutores y familias" }} />
+                <Stack.Screen
+                  name="biblioteca-pictogramas"
+                  options={{ title: "Mi biblioteca de pictogramas" }}
+                />
+                <Stack.Screen name="progreso" options={{ title: "Progreso e historial" }} />
+                <Stack.Screen name="reprografia" options={{ title: "Reprografía" }} />
+                <Stack.Screen
+                  name="ejecucion-restringida"
+                  options={{ title: "Ejecución accesible" }}
+                />
               </Stack>
               {/* Al tutor le salta una ventana con cada aviso SOS nuevo, esté en la pantalla que esté */}
               <VigilanteAlertasSosTutor />

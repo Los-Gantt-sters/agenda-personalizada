@@ -7,7 +7,7 @@
 import React from "react";
 import { Stack, useRouter } from "expo-router";
 import { PantallaBibliotecaPictogramas51 } from "../src/componentes/biblioteca-pictogramas";
-import { useSesion } from "../src/sesion";
+import { ZonaProtegida, useSesion } from "../src/sesion";
 import type { RolBibliotecaPictogramas51 } from "../src/tipos/bibliotecaPictogramas";
 
 /**
@@ -25,16 +25,18 @@ export default function BibliotecaPictogramasScreen() {
     router.replace("/login");
   };
 
+  const rutaRespaldo = rol === "familia" ? "/familiar/resumen" : "/docente/panel";
+
   return (
-    <>
+    <ZonaProtegida>
       <Stack.Screen options={{ title: "Mi biblioteca de pictogramas" }} />
       <PantallaBibliotecaPictogramas51
         rol={rol}
         nombreUsuario={sesion?.user?.fullName}
         usarBaseDeDatos
-        alAtras={() => router.back()}
+        alAtras={() => (router.canGoBack?.() ? router.back() : router.replace(rutaRespaldo))}
         alCerrarSesion={handleLogout}
       />
-    </>
+    </ZonaProtegida>
   );
 }

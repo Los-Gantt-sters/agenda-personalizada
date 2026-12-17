@@ -18,7 +18,25 @@ import type {
 
 export const BUCKET_PICTOGRAMAS_PROPIOS = "pictogramas-propios";
 
+export const TIPOS_MIME_PICTOGRAMA_51 = ["image/jpeg", "image/png", "image/webp"] as const;
+
+export const MAX_BYTES_PICTOGRAMA_51 = 5 * 1024 * 1024;
+
 const DURACION_URL_FIRMADA_SEGUNDOS = 3600;
+
+export function validarArchivoPictogramaPropio51(archivo: Blob, tipoMime: string): string | null {
+  const mime = (tipoMime || archivo.type || "").split(";")[0].trim().toLowerCase();
+  if (!mime || !(TIPOS_MIME_PICTOGRAMA_51 as readonly string[]).includes(mime)) {
+    return "Formato no permitido. Sube una imagen JPG, PNG o WebP.";
+  }
+  if (typeof archivo.size === "number" && archivo.size <= 0) {
+    return "El archivo seleccionado está vacío.";
+  }
+  if (typeof archivo.size === "number" && archivo.size > MAX_BYTES_PICTOGRAMA_51) {
+    return "La imagen supera el tamaño máximo permitido (5 MB).";
+  }
+  return null;
+}
 
 export const MENSAJE_INICIAL_SUBIDA_51 =
   "Pulsa directamente el icono «+» para subir un archivo propio";
@@ -253,6 +271,11 @@ export async function subirArchivoPictogramaPropio51(input: {
   palabraClave?: string;
   textoAlternativo?: string;
 }): Promise<PictogramaPropio51> {
+  const errorValidacion = validarArchivoPictogramaPropio51(input.archivo, input.tipoMime);
+  if (errorValidacion) {
+    throw new Error(errorValidacion);
+  }
+
   const { data: userData, error: userError } = await supabase.auth.getUser();
   const userId = userData?.user?.id;
   if (userError || !userId) {
@@ -264,11 +287,15 @@ export async function subirArchivoPictogramaPropio51(input: {
   const textoAlternativo = input.textoAlternativo?.trim() || `Imagen propia: ${palabraClave}`;
   const nombreSeguro = sanitizarNombreArchivo(input.nombreArchivo);
   const rutaStorage = `${userId}/${Date.now()}-${nombreSeguro}`;
+  const mimeFinal = (input.tipoMime || input.archivo.type || "image/png")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET_PICTOGRAMAS_PROPIOS)
     .upload(rutaStorage, input.archivo, {
-      contentType: input.tipoMime || "image/png",
+      contentType: mimeFinal,
       upsert: false,
     });
 
@@ -276,12 +303,21 @@ export async function subirArchivoPictogramaPropio51(input: {
     throw new Error(`No se pudo subir el archivo a Storage: ${uploadError.message}`);
   }
 
+  const limpiarHuerfano = async () => {
+    try {
+      await supabase.storage.from(BUCKET_PICTOGRAMAS_PROPIOS).remove([rutaStorage]);
+    } catch {
+      // Silencioso: la prioridad es devolver el error original de guardado.
+    }
+  };
+
   const { data: signedData, error: signedError } = await supabase.storage
     .from(BUCKET_PICTOGRAMAS_PROPIOS)
     .createSignedUrl(rutaStorage, DURACION_URL_FIRMADA_SEGUNDOS);
 
   const imagenUrl = signedData?.signedUrl;
   if (signedError || !imagenUrl) {
+    await limpiarHuerfano();
     throw new Error(
       `No se pudo generar la URL firmada del archivo subido: ${signedError?.message ?? "error desconocido"}`,
     );
@@ -303,6 +339,7 @@ export async function subirArchivoPictogramaPropio51(input: {
     .single();
 
   if (insertError || !filaInsertada) {
+    await limpiarHuerfano();
     throw new Error(
       `No se pudo guardar el pictograma en base de datos: ${insertError?.message ?? "error desconocido"}`,
     );
