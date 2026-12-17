@@ -140,8 +140,13 @@ describe("Pantalla 39: el tutor visualiza la agenda del alumno en modo solo lect
     // Tarjetas idénticas a las del alumno (sin etiquetas «· Clase»).
     expect(screen.getByTestId("mini-e1")).not.toHaveTextContent("Clase");
 
-    // Al tocar una tarjeta se abre el detalle en solo lectura, sin botón «Terminar».
+    // Tocar el dibujo de «Ahora» no abre nada (17/12)
     await fireEvent.press(screen.getByTestId("ahora-e2"));
+    expect(screen.queryByTestId("pantalla-tarea")).toBeNull();
+    expect(screen.getByTestId("bloque-ahora")).toBeTruthy();
+
+    // Las tarjetas pequeñas sí abren el detalle, en solo lectura y sin botón «Terminar».
+    await fireEvent.press(screen.getByTestId("mini-e3"));
     expect(await screen.findByTestId("pantalla-tarea")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Terminar" })).toBeNull();
   });

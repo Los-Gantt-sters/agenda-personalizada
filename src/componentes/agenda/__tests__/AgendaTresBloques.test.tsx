@@ -64,7 +64,7 @@ describe("AgendaTresBloques (SCRUM-69: T-06.1 Componente de 3 bloques HECHO, AHO
     expect(onAbrir).toHaveBeenCalledWith(expect.objectContaining({ id: "3" }));
   });
 
-  it("al alumno, tocar el dibujo de la tarea de «Ahora» no le abre nada: sus pasos van en «Mostrar pasos»", async () => {
+  it("tocar el dibujo de la tarea de «Ahora» no abre nada: los pasos van en «Mostrar pasos»", async () => {
     const onAbrir = jest.fn();
     const onMostrarPasos = jest.fn();
     const conPasos = [
@@ -95,6 +95,34 @@ describe("AgendaTresBloques (SCRUM-69: T-06.1 Componente de 3 bloques HECHO, AHO
 
     await usuario.press(screen.getByTestId("btn-mostrar-pasos"));
     expect(onMostrarPasos).toHaveBeenCalledWith(expect.objectContaining({ id: "2" }));
+  });
+
+  it("tampoco a los adultos ni en solo lectura: en la 39 y la 40 se abre con «Abrir tarea»", async () => {
+    const onAbrir = jest.fn();
+    const usuario = userEvent.setup();
+    const { rerender } = await render(
+      <AgendaTresBloques
+        bloques={dividirEnBloques(dia)}
+        onConfirmarFin={() => {}}
+        onAbrir={onAbrir}
+        soloMirar
+      />,
+    );
+    await usuario.press(screen.getByTestId("ahora-2"));
+    expect(onAbrir).not.toHaveBeenCalled();
+
+    await rerender(
+      <AgendaTresBloques
+        bloques={dividirEnBloques(dia)}
+        onConfirmarFin={() => {}}
+        onAbrir={onAbrir}
+        adulto={{ rol: "tutor" }}
+      />,
+    );
+    await usuario.press(screen.getByTestId("ahora-2"));
+    expect(onAbrir).not.toHaveBeenCalled();
+    await usuario.press(screen.getByTestId("btn-abrir-tarea"));
+    expect(onAbrir).toHaveBeenCalledWith(expect.objectContaining({ id: "2" }));
   });
 
   it("sin tareas pendientes muestra el fin del día", async () => {
