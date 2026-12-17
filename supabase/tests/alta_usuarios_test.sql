@@ -268,7 +268,50 @@ BEGIN
         RAISE EXCEPTION 'FALLA 16: el vínculo conserva el curso antiguo';
     END IF;
 
-    RAISE NOTICE 'alta_usuarios: las 16 comprobaciones pasan';
+    -- 17. Eliminar alumno (pantalla 50b): solo admin puede; borra al alumno, sus datos en cascada
+    --     y su cuenta técnica de acceso visual (auth.users, identities, sessions y perfiles)
+    PERFORM set_config('request.jwt.claim.sub', tutora::text, true);
+    fallos := 0;
+    BEGIN
+        SET LOCAL ROLE authenticated;
+        PERFORM public.admin_eliminar_alumno(alumno);
+    EXCEPTION WHEN insufficient_privilege THEN fallos := fallos + 1;
+    END;
+    BEGIN
+        SET LOCAL ROLE anon;
+        PERFORM public.admin_eliminar_alumno(alumno);
+    EXCEPTION WHEN insufficient_privilege THEN fallos := fallos + 1;
+    END;
+    RESET ROLE;
+    IF fallos <> 2 THEN RAISE EXCEPTION 'FALLA 17: alguien sin permiso pudo eliminar un alumno'; END IF;
+
+    INSERT INTO auth.sessions (user_id)
+    SELECT id FROM auth.users WHERE email = 'alu-' || alumno || '@alumnos.agensible';
+
+    PERFORM set_config('request.jwt.claim.sub', admin::text, true);
+    fallos := 0;
+    BEGIN
+        SET LOCAL ROLE authenticated;
+        PERFORM public.admin_eliminar_alumno('00000000-0000-0000-0000-000000009999');
+    EXCEPTION WHEN OTHERS THEN
+        IF SQLERRM = 'No se ha encontrado ese alumno.' THEN fallos := 1; END IF;
+    END;
+    RESET ROLE;
+    IF fallos <> 1 THEN RAISE EXCEPTION 'FALLA 17: alumno inexistente'; END IF;
+
+    SET LOCAL ROLE authenticated;
+    PERFORM public.admin_eliminar_alumno(alumno);
+    RESET ROLE;
+    IF EXISTS (SELECT 1 FROM public.alumnos WHERE id = alumno)
+       OR EXISTS (SELECT 1 FROM public.preferencias_alumnos WHERE alumno_id = alumno)
+       OR EXISTS (SELECT 1 FROM public.vinculos_alumno_supervisor WHERE alumno_id = alumno)
+       OR EXISTS (SELECT 1 FROM public.perfiles WHERE email = 'alu-' || alumno || '@alumnos.agensible')
+       OR EXISTS (SELECT 1 FROM auth.users WHERE email = 'alu-' || alumno || '@alumnos.agensible')
+       OR EXISTS (SELECT 1 FROM auth.identities WHERE identity_data ->> 'email' = 'alu-' || alumno || '@alumnos.agensible') THEN
+        RAISE EXCEPTION 'FALLA 17: quedan rastros del alumno eliminado';
+    END IF;
+
+    RAISE NOTICE 'alta_usuarios: las 17 comprobaciones pasan';
 END $$;
 
 ROLLBACK;

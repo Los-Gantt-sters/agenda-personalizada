@@ -51,6 +51,7 @@ export interface ListasFicha {
 
 export const ERROR_GUARDAR_FICHA = "No se ha podido guardar. Inténtalo otra vez.";
 export const ERROR_CARGAR_FICHA = "No se han podido cargar los datos. Inténtalo otra vez.";
+export const ERROR_ELIMINAR_ALUMNO = "No se ha podido eliminar el alumno. Inténtalo otra vez.";
 
 /** Mensajes de la base de datos que se pueden enseñar tal cual. */
 const ERRORES_CONOCIDOS = [
@@ -59,6 +60,7 @@ const ERRORES_CONOCIDOS = [
   "Elige una contraseña distinta de la temporal.",
   "No puedes ponerte como inactivo.",
   "Ese alumno ya tiene otra familia. Cámbiala desde la ficha del alumno.",
+  "No se ha encontrado ese alumno.",
 ];
 
 const ROL_BD = { tutor: "tutor_docente", familia: "familiar", admin: "admin" } as const;
@@ -246,16 +248,17 @@ export async function cargarFicha(id: string, rol: RolFicha): Promise<AlumnosRes
 async function llamar<T>(
   funcion: string,
   parametros: Record<string, unknown>,
+  errorPorDefecto = ERROR_GUARDAR_FICHA,
 ): Promise<AlumnosResult<T>> {
   try {
     const { data, error } = await supabase.rpc(funcion, parametros);
     if (!error) return { success: true, data: data as T };
     return {
       success: false,
-      error: ERRORES_CONOCIDOS.includes(error.message) ? error.message : ERROR_GUARDAR_FICHA,
+      error: ERRORES_CONOCIDOS.includes(error.message) ? error.message : errorPorDefecto,
     };
   } catch {
-    return { success: false, error: ERROR_GUARDAR_FICHA };
+    return { success: false, error: errorPorDefecto };
   }
 }
 
@@ -297,4 +300,11 @@ export function ponerContrasenaTemporal(
     p_id: id,
     p_contrasena: contrasena,
   });
+}
+
+export function eliminarAlumnoFicha(id: string): Promise<AlumnosResult<null>> {
+  if (!id.trim()) {
+    return Promise.resolve({ success: false, error: ERROR_ELIMINAR_ALUMNO });
+  }
+  return llamar<null>("admin_eliminar_alumno", { p_id: id.trim() }, ERROR_ELIMINAR_ALUMNO);
 }

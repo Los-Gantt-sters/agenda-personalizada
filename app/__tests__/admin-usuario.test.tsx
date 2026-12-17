@@ -4,6 +4,7 @@ import FichaDeUsuario from "../admin/usuario";
 import {
   cargarFicha,
   cargarListasFicha,
+  eliminarAlumnoFicha,
   fichaVacia,
   guardarFicha,
   ponerContrasenaTemporal,
@@ -22,12 +23,14 @@ jest.mock("../../src/servicios/fichaUsuarioService", () => ({
   ...jest.requireActual("../../src/servicios/fichaUsuarioService"),
   cargarListasFicha: jest.fn(),
   cargarFicha: jest.fn(),
+  eliminarAlumnoFicha: jest.fn(),
   guardarFicha: jest.fn(),
   ponerContrasenaTemporal: jest.fn(),
 }));
 
 const mockListas = cargarListasFicha as jest.Mock;
 const mockGuardar = guardarFicha as jest.Mock;
+const mockEliminarAlumno = eliminarAlumnoFicha as jest.Mock;
 
 const LISTAS = {
   cursos: [{ id: "c1", nombre: "2026-2027", activo: true }],
@@ -182,6 +185,11 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Ya hay una cuenta con ese correo.");
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
+
+  it("en el alta de un alumno nuevo no muestra el botón de eliminar", async () => {
+    await abrir();
+    expect(screen.queryByLabelText("Eliminar alumno")).toBeNull();
+  });
 });
 
 describe("Pantalla 50b · editar (SCRUM-277)", () => {
@@ -208,6 +216,7 @@ describe("Pantalla 50b · editar (SCRUM-277)", () => {
     jest.clearAllMocks();
     mockListas.mockResolvedValue({ success: true, data: LISTAS });
     mockGuardar.mockResolvedValue({ success: true, data: "x" });
+    mockEliminarAlumno.mockResolvedValue({ success: true, data: null });
     (ponerContrasenaTemporal as jest.Mock).mockResolvedValue({ success: true });
   });
 
@@ -266,5 +275,40 @@ describe("Pantalla 50b · editar (SCRUM-277)", () => {
 
     expect(ponerContrasenaTemporal).toHaveBeenCalledWith("t1", "temporal2");
     expect(await screen.findByText(/Contraseña temporal puesta/)).toBeTruthy();
+    expect(screen.queryByLabelText("Eliminar alumno")).toBeNull();
+  });
+
+  it("permite eliminar un alumno tras confirmar en línea (o cancelar sin borrar)", async () => {
+    await editar({ id: "al1", tieneDibujos: true });
+
+    await fireEvent.press(screen.getByLabelText("Eliminar alumno"));
+    expect(screen.getByText(/¿Eliminar definitivamente a Sergio Gil\?/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText("Cancelar eliminación"));
+    expect(screen.queryByLabelText("Confirmar eliminación")).toBeNull();
+    expect(mockEliminarAlumno).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByLabelText("Eliminar alumno"));
+    await fireEvent.press(screen.getByLabelText("Confirmar eliminación"));
+
+    await waitFor(() => {
+      expect(mockEliminarAlumno).toHaveBeenCalledWith("al1");
+      expect(mockRouter.replace).toHaveBeenCalledWith("/admin");
+    });
+  });
+
+  it("si falla la eliminación del alumno muestra el error y permanece en la pantalla", async () => {
+    mockEliminarAlumno.mockResolvedValueOnce({
+      success: false,
+      error: "No se ha encontrado ese alumno.",
+    });
+    await editar({ id: "al1" });
+
+    await fireEvent.press(screen.getByLabelText("Eliminar alumno"));
+    await fireEvent.press(screen.getByLabelText("Confirmar eliminación"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se ha encontrado ese alumno.");
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Eliminar alumno")).toBeTruthy();
   });
 });

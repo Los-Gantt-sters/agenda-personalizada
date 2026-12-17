@@ -67,6 +67,7 @@ for f in supabase/tests/supabase_minimo.sql \
          supabase/migrations/20261130200000_cuenta_alumno_al_dar_de_alta.sql \
          supabase/migrations/20261204100000_progreso_emociones_y_metricas.sql \
          supabase/migrations/20261211000000_alta_usuarios_50b.sql \
+         supabase/migrations/20261217120000_admin_eliminar_alumno_50b.sql \
          supabase/tests/secuencia_dia_test.sql \
          supabase/tests/auto_pendiente_test.sql \
          supabase/tests/seguridad_perfiles_vinculos_test.sql \
@@ -84,7 +85,7 @@ done
 docker stop pg-prueba
 ```
 
-Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` `NOTICE: cuenta_alumno: las 9 comprobaciones pasan` `NOTICE: alta_usuarios: las 16 comprobaciones pasan` `NOTICE: contrasena_dibujos_rls: las 3 comprobaciones pasan` y `NOTICE: progreso_emociones_y_metricas: las 9 comprobaciones pasan`.
+Debe terminar con `NOTICE: secuencia_dia: las 9 comprobaciones pasan`, `NOTICE: auto_pendiente: las 11 comprobaciones pasan`, `NOTICE: seguridad_perfiles_vinculos: las 13 comprobaciones pasan`, `NOTICE: progreso_alumno: las 13 comprobaciones pasan`, `NOTICE: agenda_compartida_y_franjas: las 14 comprobaciones pasan`, `NOTICE: SCRUM-136: OK` (el alumno guarda las 5 emociones y no se admite ninguna otra), `NOTICE: plan_b: las 5 comprobaciones pasan`, `NOTICE: acceso_alumnos: las 7 comprobaciones pasan` `NOTICE: cuenta_alumno: las 9 comprobaciones pasan` `NOTICE: alta_usuarios: las 17 comprobaciones pasan` `NOTICE: contrasena_dibujos_rls: las 3 comprobaciones pasan` y `NOTICE: progreso_emociones_y_metricas: las 9 comprobaciones pasan`.
 
 ## Plan B en una transacción (SCRUM-293 · T-RT.2, HU-22)
 

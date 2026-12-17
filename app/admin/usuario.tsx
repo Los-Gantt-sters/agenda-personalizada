@@ -16,6 +16,7 @@ import { Pantalla } from "../../src/pantalla";
 import {
   cargarFicha,
   cargarListasFicha,
+  eliminarAlumnoFicha,
   fichaVacia,
   guardarFicha,
   ponerContrasenaTemporal,
@@ -39,6 +40,7 @@ export default function FichaDeUsuario() {
   const [ficha, setFicha] = useState<FichaUsuario | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [confirmandoEliminar, setConfirmandoEliminar] = useState(false);
   // El estado no cambia a tiempo entre dos toques muy seguidos: la referencia sí
   const enCurso = useRef(false);
 
@@ -108,6 +110,26 @@ export default function FichaDeUsuario() {
     setAviso("Contraseña temporal puesta. La cambiará la próxima vez que entre.");
   }
 
+  async function eliminar() {
+    if (!ficha?.id || ficha.rol !== "estudiante" || enCurso.current) return;
+    enCurso.current = true;
+    setGuardando(true);
+    setError(null);
+    setAviso(null);
+    const r = await eliminarAlumnoFicha(ficha.id);
+    if (r.success) {
+      router.replace("/admin");
+      return;
+    }
+    enCurso.current = false;
+    setGuardando(false);
+    setConfirmandoEliminar(false);
+    setError(r.error ?? null);
+  }
+
+  const puedeEliminarAlumno = Boolean(editando?.rol === "estudiante" && ficha?.id);
+  const nombreAlumno =
+    [ficha?.nombre, ficha?.apellidos].filter(Boolean).join(" ").trim() || "este alumno";
   const roles = editando ? ROLES_FICHA.filter((r) => r.id === editando.rol) : ROLES_FICHA;
 
   return (
@@ -162,6 +184,52 @@ export default function FichaDeUsuario() {
               alCambiar={cambiar}
               alPonerTemporal={() => void ponerTemporal()}
             />
+            {puedeEliminarAlumno && (
+              <View style={e.zonaEliminar}>
+                {confirmandoEliminar ? (
+                  <>
+                    <Texto style={e.textoConfirmar} accessibilityLiveRegion="polite">
+                      {`¿Eliminar definitivamente a ${nombreAlumno}? Se borrarán su ficha, su agenda y su acceso.`}
+                    </Texto>
+                    <View style={e.botonesConfirmar}>
+                      <Pressable
+                        style={e.botonCancelar}
+                        accessibilityRole="button"
+                        accessibilityLabel="Cancelar eliminación"
+                        disabled={guardando}
+                        onPress={() => setConfirmandoEliminar(false)}
+                      >
+                        <Texto style={e.textoCancelar}>Cancelar</Texto>
+                      </Pressable>
+                      <Pressable
+                        style={e.botonConfirmarEliminar}
+                        accessibilityRole="button"
+                        accessibilityLabel="Confirmar eliminación"
+                        disabled={guardando}
+                        onPress={() => void eliminar()}
+                      >
+                        <Texto style={e.textoConfirmarEliminar}>Confirmar eliminación</Texto>
+                      </Pressable>
+                    </View>
+                  </>
+                ) : (
+                  <Pressable
+                    style={e.botonEliminar}
+                    accessibilityRole="button"
+                    accessibilityLabel="Eliminar alumno"
+                    disabled={guardando}
+                    onPress={() => {
+                      setError(null);
+                      setAviso(null);
+                      setConfirmandoEliminar(true);
+                    }}
+                  >
+                    <Icono nombre="cerrar" color={colores.peligro} tam={18} />
+                    <Texto style={e.textoEliminar}>Eliminar alumno</Texto>
+                  </Pressable>
+                )}
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -201,4 +269,54 @@ const crearEstilos = (c: Paleta) =>
     },
     rolElegido: { borderColor: c.primario, backgroundColor: c.superficieDestacada },
     textoRol: { fontSize: 15, fontWeight: "700", color: c.texto },
+    zonaEliminar: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      justifyContent: "flex-end",
+      gap: 10,
+      paddingTop: 6,
+      borderTopWidth: 1,
+      borderTopColor: c.borde,
+    },
+    botonEliminar: {
+      minHeight: 44,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: c.peligro,
+      backgroundColor: c.superficie,
+    },
+    textoEliminar: { fontSize: 15, fontWeight: "700", color: c.peligro },
+    textoConfirmar: {
+      flex: 1,
+      minWidth: 240,
+      fontSize: 15,
+      fontWeight: "700",
+      color: c.peligro,
+    },
+    botonesConfirmar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+    botonCancelar: {
+      minHeight: 44,
+      justifyContent: "center",
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: c.borde,
+      backgroundColor: c.superficie,
+    },
+    textoCancelar: { fontSize: 15, fontWeight: "700", color: c.texto },
+    botonConfirmarEliminar: {
+      minHeight: 44,
+      justifyContent: "center",
+      paddingHorizontal: 16,
+      borderRadius: 12,
+      borderWidth: 2,
+      borderColor: c.peligro,
+      backgroundColor: c.peligroSuave,
+    },
+    textoConfirmarEliminar: { fontSize: 15, fontWeight: "700", color: c.texto },
   });
