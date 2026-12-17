@@ -449,7 +449,7 @@ export default function PanelAdministracion() {
           <Acceso
             icono="mas"
             titulo="3. Nuevo Usuario / Perfil"
-            detalle="Alta de alumno, tutor, familia o cocina"
+            detalle="Alta de alumno, tutor, familia o admin"
             principal="lleno"
             etiqueta="Nuevo usuario o perfil"
             flecha={false}

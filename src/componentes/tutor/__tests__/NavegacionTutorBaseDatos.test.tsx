@@ -3,9 +3,10 @@
  * guardados en la base y la 37 la ficha de ese alumno; sus enlaces se abren fuera del flujo, en
  * rutas con datos de la base. Nunca salen los datos de ejemplo.
  */
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { NavegacionTutor } from "../NavegacionTutor";
 import {
+  cambiarAvatarAlumno,
   obtenerAlumnosDelAula,
   obtenerAulaDelAlumno,
   obtenerAulasDelTutor,
@@ -18,11 +19,13 @@ jest.mock("../../../servicios/aulasTutorService", () => ({
   obtenerAulasDelTutor: jest.fn(),
   obtenerAlumnosDelAula: jest.fn(),
   obtenerAulaDelAlumno: jest.fn(),
+  cambiarAvatarAlumno: jest.fn(),
 }));
 
 const mockAulas = obtenerAulasDelTutor as jest.Mock;
 const mockAlumnos = obtenerAlumnosDelAula as jest.Mock;
 const mockAulaDelAlumno = obtenerAulaDelAlumno as jest.Mock;
+const mockCambiarAvatar = cambiarAvatarAlumno as jest.Mock;
 
 const CIRCULO: AulaTutor = {
   id: "aula-cir",
@@ -53,6 +56,7 @@ beforeEach(() => {
     datos: [alumno("al-1", "Lucía"), alumno("al-2", "Mateo")],
   });
   mockAulaDelAlumno.mockResolvedValue({ estado: "ok", datos: [CIRCULO.id] });
+  mockCambiarAvatar.mockResolvedValue(null);
 });
 
 describe("NavegacionTutor con datos de la base (SCRUM-305)", () => {
@@ -184,5 +188,37 @@ describe("NavegacionTutor con datos de la base (SCRUM-305)", () => {
 
     await fireEvent.press(await screen.findByTestId("tarjeta-aula-aula-cir"));
     expect(await screen.findByText(/No se han podido cargar los alumnos/)).toBeTruthy();
+  });
+
+  it("el lápiz de la 37 guarda el avatar en la base y se ve ya en la 37 y en la 36", async () => {
+    await render(<NavegacionTutor tutorId="tutor-1" pasoInicial="37" alumnoInicialId="al-1" />);
+    await screen.findByText("Ficha del alumno · Lucía");
+
+    await fireEvent.press(screen.getByLabelText("Cambiar el avatar de Lucía"));
+    await fireEvent.press(screen.getByLabelText("Avatar: Panda"));
+    await fireEvent.press(screen.getByTestId("guardar-avatar"));
+
+    expect(mockCambiarAvatar).toHaveBeenCalledWith("al-1", "🐼");
+    await waitFor(() => expect(screen.queryByTestId("ventana-avatar")).toBeNull());
+    expect(screen.getByTestId("cabecera-ficha-37")).toHaveTextContent(/🐼/);
+
+    await fireEvent.press(screen.getByTestId("btn-barra-atras"));
+    expect(screen.getByTestId("tarjeta-alumno-al-1")).toHaveTextContent(/🐼/);
+    // Los demás alumnos siguen con el suyo
+    expect(screen.getByTestId("tarjeta-alumno-al-2")).toHaveTextContent(/🦊/);
+  });
+
+  it("si la base no deja guardar el avatar, lo dice y no lo cambia", async () => {
+    mockCambiarAvatar.mockResolvedValue("No se ha podido guardar el avatar. Inténtalo otra vez.");
+    await render(<NavegacionTutor tutorId="tutor-1" pasoInicial="37" alumnoInicialId="al-1" />);
+    await screen.findByText("Ficha del alumno · Lucía");
+
+    await fireEvent.press(screen.getByLabelText("Cambiar el avatar de Lucía"));
+    await fireEvent.press(screen.getByLabelText("Avatar: Panda"));
+    await fireEvent.press(screen.getByTestId("guardar-avatar"));
+
+    expect(await screen.findByTestId("error-avatar")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("cancelar-avatar"));
+    expect(screen.getByTestId("cabecera-ficha-37")).toHaveTextContent(/🦊/);
   });
 });

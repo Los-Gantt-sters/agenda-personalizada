@@ -4,7 +4,8 @@
  */
 
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { AVATARES_ALUMNO } from "../avataresAlumno";
 import { FichaAlumnoTutor } from "../FichaAlumnoTutor";
 import { NavegacionTutor } from "../NavegacionTutor";
 
@@ -87,5 +88,86 @@ describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-
 
     await fireEvent.press(screen.getByTestId("btn-barra-adelante"));
     expect(screen.getByTestId("pantalla-37-ficha")).toBeTruthy();
+  });
+});
+
+describe("Ficha 37 · cambiar el avatar con el lápiz junto al nombre", () => {
+  const indice = (id: string) => AVATARES_ALUMNO.findIndex((a) => a.id === id);
+
+  async function abrirVentana(alCambiarAvatar: (icono: string) => Promise<void>) {
+    await render(
+      <FichaAlumnoTutor
+        alumnoId="luc"
+        alNavegarDestino={jest.fn()}
+        alCambiarAvatar={alCambiarAvatar}
+      />,
+    );
+    await fireEvent.press(screen.getByLabelText("Cambiar el avatar de Lucas"));
+  }
+
+  it("el catálogo tiene 50 avatares distintos, entre ellos los que ya tienen los alumnos", () => {
+    const ids = AVATARES_ALUMNO.map((a) => a.id);
+    expect(ids).toHaveLength(50);
+    expect(new Set(ids).size).toBe(50);
+    for (const icono of ["🦖", "⚽", "🚗", "🦒", "🐝", "🐙", "🦜", "🦉", "🐳", "⭐"]) {
+      expect(ids).toContain(icono);
+    }
+    // Sin selector de variación: se comparan tal cual con lo guardado en la base
+    expect(ids.some((id) => id.includes("\uFE0F"))).toBe(false);
+  });
+
+  it("sin quien lo guarde no sale el lápiz", async () => {
+    await render(<FichaAlumnoTutor alumnoId="luc" alNavegarDestino={jest.fn()} />);
+
+    expect(screen.queryByTestId("boton-cambiar-avatar-37")).toBeNull();
+  });
+
+  it("el lápiz abre la ventana con los 50 avatares y el actual elegido", async () => {
+    await abrirVentana(jest.fn());
+
+    expect(screen.getByTestId("ventana-avatar")).toBeTruthy();
+    expect(screen.getByText("Avatar de Lucas")).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(50);
+    expect(screen.getByLabelText("Avatar: Dinosaurio").props.accessibilityState.checked).toBe(true);
+    // Hasta elegir otro, «Guardar» está apagado
+    expect(screen.getByTestId("guardar-avatar").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("elegir otro y «Guardar» lo guarda y cierra la ventana", async () => {
+    const alCambiarAvatar = jest.fn().mockResolvedValue(undefined);
+    await abrirVentana(alCambiarAvatar);
+
+    await fireEvent.press(screen.getByTestId(`avatar-${indice("🐼")}`));
+    expect(screen.getByTestId("avatar-elegido")).toHaveTextContent("🐼");
+    await fireEvent.press(screen.getByLabelText("Guardar el avatar Panda"));
+
+    expect(alCambiarAvatar).toHaveBeenCalledWith("🐼");
+    await waitFor(() => expect(screen.queryByTestId("ventana-avatar")).toBeNull());
+  });
+
+  it("si no se puede guardar lo dice y la ventana sigue abierta", async () => {
+    const alCambiarAvatar = jest
+      .fn()
+      .mockRejectedValue(new Error("No se ha podido guardar el avatar. Inténtalo otra vez."));
+    await abrirVentana(alCambiarAvatar);
+
+    await fireEvent.press(screen.getByLabelText("Avatar: Búho"));
+    await fireEvent.press(screen.getByTestId("guardar-avatar"));
+
+    expect(await screen.findByTestId("error-avatar")).toHaveTextContent(
+      "No se ha podido guardar el avatar. Inténtalo otra vez.",
+    );
+    expect(screen.getByTestId("ventana-avatar")).toBeTruthy();
+  });
+
+  it("«Cancelar» cierra sin guardar", async () => {
+    const alCambiarAvatar = jest.fn();
+    await abrirVentana(alCambiarAvatar);
+
+    await fireEvent.press(screen.getByLabelText("Avatar: Búho"));
+    await fireEvent.press(screen.getByTestId("cancelar-avatar"));
+
+    expect(screen.queryByTestId("ventana-avatar")).toBeNull();
+    expect(alCambiarAvatar).not.toHaveBeenCalled();
   });
 });

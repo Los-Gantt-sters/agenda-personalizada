@@ -10,6 +10,7 @@
  * Con `pasoInicial="37"` y solo `alumnoInicialId` (al volver de la agenda del alumno tras recargar),
  * el aula del alumno sale de la base para que «Atrás» lleve a la 36 de esa aula.
  *   - Pantalla 37 (`FichaAlumnoTutor`): ficha limpia sin etiquetas RGPD y enlaces a 39, 43, 16, 26d y 47b
+ *     El lápiz junto al nombre cambia su avatar: se guarda en la base y se ve ya en la 36 y la 37.
  */
 
 import React, { useEffect, useState } from "react";
@@ -18,9 +19,10 @@ import { BuscadorAlumnosAula } from "./BuscadorAlumnosAula";
 import { FichaAlumnoTutor, type DestinoFichaTutor } from "./FichaAlumnoTutor";
 import { SelectorAulasTutor } from "./SelectorAulasTutor";
 import { hoyISO } from "../agenda/useAgendaDia";
+import { cambiarAvatarAlumno } from "../../servicios/aulasTutorService";
 import { tieneContrasenaDibujos } from "../../servicios/contrasenaDibujosService";
 import { crearRepositorioPlanBDemo, PantallaPlanB } from "../plan-b";
-import { TODOS_ESTUDIANTES_TUTOR } from "./datosAulasTutor";
+import { obtenerAlumnoTutor, TODOS_ESTUDIANTES_TUTOR } from "./datosAulasTutor";
 import type { AulaTutor } from "./datosAulasTutor";
 import {
   useAlumnosAulaTutor,
@@ -117,6 +119,10 @@ export function NavegacionTutor({
         : (TODOS_ESTUDIANTES_TUTOR.find((a) => a.id === alumnoInicialId)?.claseId ?? "cua")),
   );
   const [repoPlanB] = useState(() => crearRepositorioPlanBDemo());
+  // Avatares cambiados desde la ficha (37): se ven ya en la 36 y la 37 sin volver a leer la base
+  const [avatares, setAvatares] = useState<Record<string, string>>({});
+  const conAvatar = (a: Estudiante): Estudiante =>
+    avatares[a.id] ? { ...a, icono: avatares[a.id] } : a;
   // Si se llega a la ficha sabiendo solo el alumno, su aula se pide a la base
   const aulaDelAlumno = useAulaDelAlumno(conBase && !aulaId ? alumnoId : "");
   const aulaElegida =
@@ -152,7 +158,9 @@ export function NavegacionTutor({
       <BuscadorAlumnosAula
         aulaId={aulaElegida}
         aula={aulaActual}
-        alumnos={conBase ? (alumnos.estado === "ok" ? alumnos.datos : []) : undefined}
+        alumnos={
+          conBase ? (alumnos.estado === "ok" ? alumnos.datos.map(conAvatar) : []) : undefined
+        }
         aviso={conBase ? avisoAlumnos(alumnos) : null}
         nombreTutor={nombreTutor}
         alElegirAlumno={(id) => {
@@ -209,7 +217,14 @@ export function NavegacionTutor({
   return (
     <FichaAlumnoTutor
       alumnoId={alumnoId}
-      alumno={alumnoActual}
+      alumno={
+        alumnoActual
+          ? conAvatar(alumnoActual)
+          : // Sin base, el de ejemplo, con el avatar que se le haya cambiado
+            !conBase && avatares[alumnoId]
+            ? conAvatar(obtenerAlumnoTutor(alumnoId))
+            : undefined
+      }
       aula={aulaActual}
       sinContrasena={sinDibujos === alumnoId}
       aviso={
@@ -231,6 +246,12 @@ export function NavegacionTutor({
       // Sin aula del tutor conocida (el alumno no se ha encontrado), vuelve a la lista de aulas
       alAtras={() => setPaso(aulaElegida && (!conBase || aulaActual) ? "36" : "35")}
       alCerrarSesion={alCerrarSesion}
+      alCambiarAvatar={async (icono) => {
+        const id = alumnoId;
+        const error = await cambiarAvatarAlumno(id, icono);
+        if (error) throw new Error(error);
+        setAvatares((actuales) => ({ ...actuales, [id]: icono }));
+      }}
     />
   );
 }

@@ -132,3 +132,26 @@ export async function obtenerAlumnosDelAula(aulaId: string): Promise<ResultadoTu
     return { estado: "error" };
   }
 }
+
+export const ERROR_GUARDAR_AVATAR = "No se ha podido guardar el avatar. Inténtalo otra vez.";
+
+/**
+ * Cambia el avatar (alumnos.icono_personal) de un alumno desde su ficha (37). Lo guarda el tutor con
+ * su sesión: la política RLS de UPDATE de alumnos solo deja a su tutor (o a administración). Si la
+ * fila no cambia (sin permiso) también es un fallo. Devuelve el mensaje para el tutor, o null si se
+ * ha guardado. Sin Supabase (pruebas, demos) no hay nada que guardar.
+ */
+export async function cambiarAvatarAlumno(alumnoId: string, icono: string): Promise<string | null> {
+  if (!supabaseConfigurado) return null;
+  if (!alumnoId || !icono) return ERROR_GUARDAR_AVATAR;
+  try {
+    const { data, error } = await supabase
+      .from("alumnos")
+      .update({ icono_personal: icono })
+      .eq("id", alumnoId)
+      .select("id");
+    return error || !data?.length ? ERROR_GUARDAR_AVATAR : null;
+  } catch {
+    return ERROR_GUARDAR_AVATAR;
+  }
+}

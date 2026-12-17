@@ -1,10 +1,20 @@
 // Elegir el icono de un aula (pantalla 48b · «Cambiar icono»): una forma geométrica, un pictograma
-// de ARASAAC buscado por palabra o la dirección de una imagen propia. Sin ventanas emergentes:
-// ocupa la pantalla entera y «Atrás» (de la barra de abajo) vuelve a la lista sin cambiar nada.
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+// de ARASAAC buscado por palabra o una imagen subida desde el ordenador (recuadro «+», como en
+// «Mi biblioteca de pictogramas»). Sin ventanas emergentes: ocupa la pantalla entera y «Atrás» (de
+// la barra de abajo) vuelve a la lista sin cambiar nada.
+import { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 
 import { useBuscadorPictogramas } from "../../arasaac";
+import { seleccionarArchivoImagenPropio } from "../../servicios/bibliotecaPictogramasService";
+import { borrarIconosAula, subirIconoAula } from "../../servicios/iconosAulasService";
 import type { Paleta } from "../../temas";
 import { Texto, useApariencia, useEstilos } from "../../ui";
 import { FORMAS_AULA } from "./formasAula";
@@ -15,17 +25,40 @@ export interface IconoElegido {
   iconoUrl: string | null;
 }
 
-export function ElegirIconoAula(props: {
-  /** Imagen que tiene ahora el aula, si la tiene. */
-  iconoUrlActual?: string | null;
-  alElegir: (icono: IconoElegido) => void;
-}) {
+export function ElegirIconoAula(props: { alElegir: (icono: IconoElegido) => void }) {
   const estilos = useEstilos(crearEstilos);
   const { colores } = useApariencia();
   const [busqueda, setBusqueda] = useState("");
-  const [direccion, setDireccion] = useState(props.iconoUrlActual ?? "");
+  const [subiendo, setSubiendo] = useState(false);
+  const [errorSubida, setErrorSubida] = useState<string | null>(null);
   const pictogramas = useBuscadorPictogramas(busqueda, { limite: 12 });
-  const direccionLimpia = direccion.trim();
+  // Si se vuelve con «Atrás» mientras sube, la imagen ya no se pone en el aula
+  const montado = useRef(true);
+  useEffect(
+    () => () => {
+      montado.current = false;
+    },
+    [],
+  );
+
+  async function subirDelOrdenador() {
+    if (subiendo) return;
+    setErrorSubida(null);
+    const elegido = await seleccionarArchivoImagenPropio();
+    if (!elegido || !montado.current) return;
+    setSubiendo(true);
+    const r = await subirIconoAula(elegido.archivo);
+    if (!montado.current) {
+      if ("url" in r) void borrarIconosAula([r.url]);
+      return;
+    }
+    setSubiendo(false);
+    if ("error" in r) {
+      setErrorSubida(r.error);
+      return;
+    }
+    props.alElegir({ iconoForma: "tri", iconoUrl: r.url });
+  }
 
   return (
     <ScrollView contentContainerStyle={estilos.contenido}>
@@ -59,7 +92,7 @@ export function ElegirIconoAula(props: {
       {pictogramas.estado === "cargando" && <Texto style={estilos.ayuda}>Buscando…</Texto>}
       {pictogramas.estado === "error" && (
         <Texto style={estilos.error} accessibilityRole="alert">
-          No se ha podido buscar ahora. Prueba otra vez o pon la dirección de una imagen.
+          No se ha podido buscar ahora. Prueba otra vez o sube una imagen desde el ordenador.
         </Texto>
       )}
       {pictogramas.estado === "listo" && pictogramas.resultados.length === 0 && (
@@ -81,30 +114,42 @@ export function ElegirIconoAula(props: {
         ))}
       </View>
 
-      <Texto style={estilos.titulo}>Imagen propia</Texto>
-      <Texto style={estilos.ayuda}>Pega la dirección (https://…) de una imagen.</Texto>
-      <TextInput
-        style={estilos.campo}
-        value={direccion}
-        onChangeText={setDireccion}
-        autoCapitalize="none"
-        autoCorrect={false}
-        placeholder="https://…"
-        placeholderTextColor={colores.textoSecundario}
-        accessibilityLabel="Dirección de una imagen propia"
-        testID="direccion-imagen-aula"
-      />
-      <Pressable
-        style={[estilos.boton, !/^https?:\/\//i.test(direccionLimpia) && estilos.botonInactivo]}
-        accessibilityRole="button"
-        accessibilityLabel="Usar esta imagen"
-        accessibilityState={{ disabled: !/^https?:\/\//i.test(direccionLimpia) }}
-        disabled={!/^https?:\/\//i.test(direccionLimpia)}
-        testID="usar-imagen-aula"
-        onPress={() => props.alElegir({ iconoForma: "tri", iconoUrl: direccionLimpia })}
-      >
-        <Texto style={estilos.textoBoton}>Usar esta imagen</Texto>
-      </Pressable>
+      <Texto style={estilos.titulo}>Imagen del ordenador</Texto>
+      <View style={estilos.filaSubida}>
+        <Pressable
+          style={({ pressed }) => [
+            estilos.recuadroMas,
+            (pressed || subiendo) && estilos.recuadroPulsado,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Subir una imagen desde el ordenador"
+          accessibilityState={{ disabled: subiendo, busy: subiendo }}
+          disabled={subiendo}
+          testID="subir-imagen-aula"
+          onPress={() => void subirDelOrdenador()}
+        >
+          {subiendo ? (
+            <ActivityIndicator color={colores.primario} accessibilityLabel="Subiendo" />
+          ) : (
+            <>
+              <Texto style={estilos.simboloMas}>+</Texto>
+              <Texto style={estilos.textoSubir}>Subir</Texto>
+            </>
+          )}
+        </Pressable>
+        <View style={estilos.textosSubida}>
+          <Texto style={estilos.ayuda} accessibilityLiveRegion="polite">
+            {subiendo
+              ? "Subiendo la imagen…"
+              : "Pulsa «+» y elige una imagen de tu ordenador (JPG, PNG o WebP). Se pondrá como icono del aula."}
+          </Texto>
+          {errorSubida && (
+            <Texto style={estilos.error} accessibilityRole="alert" testID="error-subir-imagen-aula">
+              {errorSubida}
+            </Texto>
+          )}
+        </View>
+      </View>
     </ScrollView>
   );
 }
@@ -139,14 +184,21 @@ const crearEstilos = (c: Paleta) =>
     },
     ayuda: { fontSize: 15, color: c.textoSecundario },
     error: { fontSize: 16, fontWeight: "700", color: c.peligro },
-    boton: {
-      alignSelf: "flex-start",
-      minHeight: 48,
+    filaSubida: { flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" },
+    recuadroMas: {
+      width: 110,
+      height: 110,
+      borderRadius: 12,
+      borderWidth: 3,
+      borderStyle: "dashed",
+      borderColor: c.primario,
+      backgroundColor: c.superficie,
+      alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 18,
-      borderRadius: 10,
-      backgroundColor: c.primario,
+      gap: 2,
     },
-    botonInactivo: { opacity: 0.45 },
-    textoBoton: { fontSize: 16, fontWeight: "700", color: c.textoSobrePrimario },
+    recuadroPulsado: { backgroundColor: c.superficieDestacada },
+    simboloMas: { fontSize: 36, lineHeight: 40, fontWeight: "700", color: c.primario },
+    textoSubir: { fontSize: 15, fontWeight: "700", color: c.primario },
+    textosSubida: { flex: 1, minWidth: 220, gap: 6 },
   });

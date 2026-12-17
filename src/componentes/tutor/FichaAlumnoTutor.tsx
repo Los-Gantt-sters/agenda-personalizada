@@ -8,9 +8,10 @@
  *   3. Preferencias -> Pantalla 16 (/preferencias)
  *   4. Permisos del alumno -> Pantalla 26d
  *   5. Plan B del alumno -> Pantalla 47b
+ * Junto al nombre, un lápiz abre la ventana para cambiar su avatar (VentanaAvatarAlumno).
  */
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import { CuadriculaAccesos, type AccesoPanel } from "../../pantalla/PanelAdulto";
@@ -18,6 +19,7 @@ import type { Paleta } from "../../temas";
 import type { Estudiante } from "../../tipos/estudiante";
 import { FORMA, Icono, Texto, useApariencia, useEstilos } from "../../ui";
 import { obtenerAlumnoTutor, obtenerAulaTutor, type AulaTutor } from "./datosAulasTutor";
+import { VentanaAvatarAlumno } from "./VentanaAvatarAlumno";
 
 export type DestinoFichaTutor = "39" | "43" | "16" | "26d" | "contrasena";
 
@@ -42,6 +44,11 @@ export interface FichaAlumnoTutorProps {
   alAdelante?: (() => void) | null;
   /** Acción para cerrar sesión. */
   alCerrarSesion?: () => void;
+  /**
+   * Guarda el avatar nuevo del alumno (lápiz junto al nombre); si falla, lanza un Error con el
+   * mensaje para el tutor. Sin ella no sale el lápiz.
+   */
+  alCambiarAvatar?: (icono: string) => Promise<void>;
 }
 
 /**
@@ -60,9 +67,11 @@ export function FichaAlumnoTutor({
   alAtras = null,
   alAdelante = null,
   alCerrarSesion,
+  alCambiarAvatar,
 }: FichaAlumnoTutorProps) {
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
+  const [editandoAvatar, setEditandoAvatar] = useState(false);
 
   const datosAlumno = useMemo(() => alumno ?? obtenerAlumnoTutor(alumnoId), [alumno, alumnoId]);
   const datosAula = useMemo(
@@ -166,9 +175,22 @@ export function FichaAlumnoTutor({
             <Texto style={estilos.iconoAvatar}>{datosAlumno.icono}</Texto>
           </View>
           <View style={estilos.infoAlumno}>
-            <Texto accessibilityRole="header" style={estilos.nombreAlumno}>
-              {datosAlumno.nombre}
-            </Texto>
+            <View style={estilos.filaNombre}>
+              <Texto accessibilityRole="header" style={estilos.nombreAlumno}>
+                {datosAlumno.nombre}
+              </Texto>
+              {alCambiarAvatar ? (
+                <Pressable
+                  testID="boton-cambiar-avatar-37"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Cambiar el avatar de ${datosAlumno.nombre}`}
+                  onPress={() => setEditandoAvatar(true)}
+                  style={({ pressed }) => [estilos.botonLapiz, pressed && estilos.pulsado]}
+                >
+                  <Icono nombre="lapiz" tam={22} color={colores.primario} />
+                </Pressable>
+              ) : null}
+            </View>
             <Texto style={estilos.subtituloAlumno}>
               {`${datosAula.nombre} · Ficha individual de trabajo`}
             </Texto>
@@ -178,6 +200,14 @@ export function FichaAlumnoTutor({
         {/* Misma distribución de opciones que el panel del tutor (33) */}
         <CuadriculaAccesos accesos={accesos} testID="cuadricula-acciones-37" />
       </View>
+      {editandoAvatar && alCambiarAvatar ? (
+        <VentanaAvatarAlumno
+          nombreAlumno={datosAlumno.nombre}
+          iconoActual={datosAlumno.icono}
+          alGuardar={alCambiarAvatar}
+          alCerrar={() => setEditandoAvatar(false)}
+        />
+      ) : null}
     </MarcoPantalla>
   );
 }
@@ -263,6 +293,22 @@ const crearEstilos = (c: Paleta) =>
     infoAlumno: {
       flex: 1,
       gap: 2,
+    },
+    filaNombre: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: 10,
+    },
+    botonLapiz: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      borderWidth: FORMA.borde,
+      borderColor: c.borde,
+      backgroundColor: c.fondo,
+      alignItems: "center",
+      justifyContent: "center",
     },
     nombreAlumno: {
       fontSize: 28,

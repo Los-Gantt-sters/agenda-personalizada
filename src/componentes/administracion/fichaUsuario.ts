@@ -1,21 +1,13 @@
-// Reglas de la ficha de usuario (pantalla 50b, SCRUM-277): avatares, obligatorios y contraseña
-// temporal. Sin React ni Supabase, para probarlas solas.
+// Reglas de la ficha de usuario (pantalla 50b, SCRUM-277): obligatorios y contraseña temporal.
+// Sin React ni Supabase, para probarlas solas. El avatar del alumno no se elige aquí: lo cambia su
+// tutor desde la ficha del alumno (37).
 import type { FichaUsuario, RolFicha } from "../../servicios/fichaUsuarioService";
 
 export const ROLES_FICHA: readonly { id: RolFicha; nombre: string }[] = [
   { id: "estudiante", nombre: "Estudiante" },
-  { id: "tutor", nombre: "Tutor / Docente" },
+  { id: "tutor", nombre: "Tutor" },
   { id: "familia", nombre: "Familia" },
-  { id: "admin", nombre: "Admin / Cocina" },
-];
-
-export const AVATARES: readonly { id: string; nombre: string }[] = [
-  { id: "🦁", nombre: "León" },
-  { id: "🦋", nombre: "Mariposa" },
-  { id: "🚀", nombre: "Cohete" },
-  { id: "🐢", nombre: "Tortuga" },
-  { id: "⭐", nombre: "Estrella" },
-  { id: "🚗", nombre: "Coche" },
+  { id: "admin", nombre: "Admin" },
 ];
 
 export const LONGITUD_MINIMA_CONTRASENA = 6;
@@ -30,7 +22,6 @@ export function validarFicha(f: FichaUsuario): string | null {
       ["curso", f.cursoId],
       ["tutor", f.tutorId],
       ["aula", f.aulaId],
-      ["avatar", f.icono],
     );
   } else {
     obligatorios.push(["correo", f.email.includes("@") ? f.email : ""]);

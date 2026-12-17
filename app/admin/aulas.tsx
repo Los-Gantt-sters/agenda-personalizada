@@ -6,7 +6,8 @@
 // abre otra pantalla y «Atrás» vuelve sin cambiar nada.
 // SCRUM-249: no puede haber aulas sin curso lectivo (la 01 solo enseña las del curso activo), así
 // que «Añadir nueva aula» abre antes otra pantalla para elegir su curso entre los no cerrados.
-import { useCallback, useEffect, useState } from "react";
+// Las imágenes subidas desde el ordenador que ya no usa ningún aula se borran al guardar.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { ElegirIconoAula } from "../../src/componentes/administracion/ElegirIconoAula";
@@ -19,6 +20,7 @@ import {
   obtenerAulas,
   obtenerCursosAbiertos,
 } from "../../src/servicios/aulasService";
+import { borrarIconosAula } from "../../src/servicios/iconosAulasService";
 import type { Paleta } from "../../src/temas";
 import type { Aula, CursoLectivo } from "../../src/tipos/alumnos";
 import { Icono, Texto, useApariencia, useEstilos } from "../../src/ui";
@@ -51,10 +53,16 @@ export default function ConfigurarAulas() {
   const [cursos, setCursos] = useState<CargaCursos>({ estado: "cargando" });
   /** Aulas ya guardadas que se borrarán al pulsar «Guardar configuración». */
   const [marcadas, setMarcadas] = useState<string[]>([]);
+  /**
+   * Imágenes de icono guardadas en la base y las elegidas después: al guardar se borran del bucket
+   * las que no se queda ningún aula.
+   */
+  const iconosVistos = useRef<string[]>([]);
 
   // Guarda en el estado lo que devuelve obtenerAulas (se llama cuando ya ha llegado la respuesta)
   const aplicar = useCallback((r: Awaited<ReturnType<typeof obtenerAulas>>) => {
     if (r.success) {
+      iconosVistos.current = (r.data ?? []).flatMap((a) => (a.iconoUrl ? [a.iconoUrl] : []));
       setAulas(
         (r.data ?? []).map((a) => ({
           id: a.id,
@@ -194,6 +202,9 @@ export default function ConfigurarAulas() {
     setAulas(resueltas);
     setMarcadas([]);
     setGuardado(true);
+    const enUso = resueltas.flatMap((a) => (a.iconoUrl ? [a.iconoUrl] : []));
+    void borrarIconosAula(iconosVistos.current.filter((url) => !enUso.includes(url)));
+    iconosVistos.current = enUso;
   }
 
   // ---- Elegir el curso de un aula nueva: una pantalla propia, antes de añadirla ----
@@ -262,8 +273,8 @@ export default function ConfigurarAulas() {
         etiquetaAtras="Atrás: volver a la lista sin cambiar"
       >
         <ElegirIconoAula
-          iconoUrlActual={aula.iconoUrl}
           alElegir={(icono) => {
+            if (icono.iconoUrl) iconosVistos.current.push(icono.iconoUrl);
             cambiar(eligiendo, icono);
             setEligiendo(null);
           }}

@@ -4,6 +4,7 @@
  * 20261211000000_alta_usuarios_50b.sql (solo administración).
  */
 
+import { AVATAR_POR_DEFECTO } from "../componentes/tutor/avataresAlumno";
 import { supabase } from "../lib/supabaseClient";
 import type { AlumnosResult, DietaComedor } from "../tipos/alumnos";
 
@@ -79,7 +80,9 @@ export function fichaVacia(rol: RolFicha, listas: ListasFicha): FichaUsuario {
     activo: true,
     cursoId: listas.cursos.find((c) => c.activo)?.id ?? "",
     aulaId: "",
-    icono: "",
+    // Administración no elige el avatar: el alumno nuevo lleva el de por defecto y su tutor lo
+    // cambia desde la ficha del alumno (37)
+    icono: AVATAR_POR_DEFECTO,
     tutorId: "",
     familiaId: "",
     dieta: "normal",

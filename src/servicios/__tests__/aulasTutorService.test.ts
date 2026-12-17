@@ -1,5 +1,7 @@
 // SCRUM-305: aulas del tutor (35) y alumnos del aula (36 y 37) desde la base de datos.
 import {
+  cambiarAvatarAlumno,
+  ERROR_GUARDAR_AVATAR,
   obtenerAlumnosDelAula,
   obtenerAulasDelTutor,
   usaBaseDatosTutor,
@@ -12,10 +14,10 @@ const mockConfigurado = { valor: true };
 const mockRespuesta: { valor: Respuesta | Error } = { valor: { data: [], error: null } };
 const mockLlamadas: [string, unknown[]][] = [];
 
-/** Consulta encadenable (select, eq, order) que al esperarla devuelve `mockRespuesta`. */
+/** Consulta encadenable (select, eq, order, update) que al esperarla devuelve `mockRespuesta`. */
 function mockConsulta() {
   const consulta: Record<string, unknown> = {};
-  for (const metodo of ["select", "eq", "order"]) {
+  for (const metodo of ["select", "eq", "order", "update"]) {
     consulta[metodo] = (...args: unknown[]) => {
       mockLlamadas.push([metodo, args]);
       return consulta;
@@ -181,5 +183,38 @@ describe("obtenerAlumnosDelAula (pantallas 36 y 37)", () => {
 
     mockConfigurado.valor = false;
     await expect(obtenerAlumnosDelAula("a1")).resolves.toEqual({ estado: "sin-supabase" });
+  });
+});
+
+describe("cambiarAvatarAlumno (ficha 37, lápiz junto al nombre)", () => {
+  it("guarda el emoji en icono_personal de ese alumno", async () => {
+    mockRespuesta.valor = { data: [{ id: "alu-1" }], error: null };
+
+    expect(await cambiarAvatarAlumno("alu-1", "🐼")).toBeNull();
+
+    expect(mockLlamadas).toContainEqual(["from", ["alumnos"]]);
+    expect(mockLlamadas).toContainEqual(["update", [{ icono_personal: "🐼" }]]);
+    expect(mockLlamadas).toContainEqual(["eq", ["id", "alu-1"]]);
+  });
+
+  it("si la base no cambia ninguna fila (sin permiso) avisa del fallo", async () => {
+    mockRespuesta.valor = { data: [], error: null };
+
+    expect(await cambiarAvatarAlumno("alu-1", "🐼")).toBe(ERROR_GUARDAR_AVATAR);
+  });
+
+  it("si la base da error o no hay red avisa del fallo", async () => {
+    mockRespuesta.valor = { data: null, error: { message: "permiso" } };
+    expect(await cambiarAvatarAlumno("alu-1", "🐼")).toBe(ERROR_GUARDAR_AVATAR);
+
+    mockRespuesta.valor = new Error("sin red");
+    expect(await cambiarAvatarAlumno("alu-1", "🐼")).toBe(ERROR_GUARDAR_AVATAR);
+  });
+
+  it("sin Supabase no llama a la base", async () => {
+    mockConfigurado.valor = false;
+
+    expect(await cambiarAvatarAlumno("alu-1", "🐼")).toBeNull();
+    expect(supabase.from).not.toHaveBeenCalled();
   });
 });
