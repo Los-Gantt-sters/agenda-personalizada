@@ -134,6 +134,7 @@ describe("obtenerAlumnosDelAula (pantallas 36 y 37)", () => {
           nombre: "Lucía",
           apellidos: "Martín",
           icono_personal: "🦊",
+          avatar_url: "https://x.supabase.co/storage/v1/object/public/avatares-alumnos/al1/1.webp",
           color_identificativo: "#B42318",
           aula_id: "a1",
         },
@@ -158,6 +159,8 @@ describe("obtenerAlumnosDelAula (pantallas 36 y 37)", () => {
           nombreCompleto: "Lucía Martín",
           claseId: "a1",
           icono: "🦊",
+          // La foto del avatar, si el tutor ha puesto una
+          fotoUrl: "https://x.supabase.co/storage/v1/object/public/avatares-alumnos/al1/1.webp",
           color: "#B42318",
         },
         {

@@ -35,7 +35,12 @@ describe("Pantallas 26d y 07e (HU-23 · SCRUM-143 · Permisos simplificados y ej
 
     expect(screen.getByText("Permisos del alumno · Alejandro")).toBeTruthy();
     expect(screen.getByText("Formatos multimedia habilitados debajo de cada paso")).toBeTruthy();
-    expect(screen.getByText("Acceso a Preferencias y pantallas")).toBeTruthy();
+    expect(screen.getByText("Acceso a Preferencias")).toBeTruthy();
+    // La pantalla al entrar (semana o solo hoy) se elige en Preferencias, no aquí (17/12)
+    expect(screen.queryByText(/Semana completa/i)).toBeNull();
+    expect(screen.queryByText(/Solo hoy/i)).toBeNull();
+    expect(screen.queryByTestId("opcion-entrada-login-06b")).toBeNull();
+    expect(screen.queryByTestId("opcion-entrada-login-06")).toBeNull();
 
     // Verifica explícitamente que NO existe selector de nivel de dependencia ni etiqueta Categoría
     expect(screen.queryByText(/Nivel de dependencia/i)).toBeNull();
@@ -77,33 +82,27 @@ describe("Pantallas 26d y 07e (HU-23 · SCRUM-143 · Permisos simplificados y ej
     );
   });
 
-  it("conmuta en 26d la entrada tras login (06b Semana vs 06 Solo Hoy), el botón Preferencias (16) y guarda los permisos", async () => {
+  it("conmuta en 26d el botón Preferencias (16) y guarda los permisos sin tocar la pantalla al entrar", async () => {
     const alGuardar = jest.fn();
     const alVistaPrevia = jest.fn();
     await render(
       <PantallaPermisosAlumno26d
         alumnoId="ale"
         nombreAlumno="Alejandro"
+        entradaInicial="06"
         alGuardar={alGuardar}
         alAbrirVistaPrevia07e={alVistaPrevia}
       />,
     );
 
-    // Por defecto está seleccionada Semana (06b) y Mostrar botón Preferencias (16)
-    expect(screen.getByTestId("check-entrada-06b")).toBeTruthy();
-    expect(screen.queryByTestId("check-entrada-06")).toBeNull();
+    // Por defecto está marcado Mostrar botón Preferencias (16)
     expect(screen.getByTestId("check-mostrar-preferencias-16")).toBeTruthy();
-
-    // Cambiar entrada tras login a Solo Hoy (06)
-    await fireEvent.press(screen.getByTestId("opcion-entrada-login-06"));
-    expect(screen.getByTestId("check-entrada-06")).toBeTruthy();
-    expect(screen.queryByTestId("check-entrada-06b")).toBeNull();
 
     // Desmarcar Mostrar botón Preferencias (16)
     await fireEvent.press(screen.getByTestId("opcion-mostrar-preferencias-16"));
     expect(screen.queryByTestId("check-mostrar-preferencias-16")).toBeNull();
 
-    // Abrir vista previa 07e
+    // Abrir vista previa 07e: lleva la pantalla al entrar que tiene guardada en Preferencias
     await fireEvent.press(screen.getByTestId("boton-vista-previa-07e"));
     expect(alVistaPrevia).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -141,9 +140,9 @@ describe("Pantallas 26d y 07e (HU-23 · SCRUM-143 · Permisos simplificados y ej
     expect(guardar().props.accessibilityState).toMatchObject({ disabled: true });
 
     // Un cambio lo activa; deshacerlo lo vuelve a apagar
-    await fireEvent.press(screen.getByTestId("opcion-entrada-login-06"));
+    await fireEvent.press(screen.getByTestId("opcion-formato-26d-audio"));
     expect(guardar().props.accessibilityState).toMatchObject({ disabled: false });
-    await fireEvent.press(screen.getByTestId("opcion-entrada-login-06b"));
+    await fireEvent.press(screen.getByTestId("opcion-formato-26d-audio"));
     expect(guardar().props.accessibilityState).toMatchObject({ disabled: true });
 
     // Se cambia, se guarda: se apaga y el aviso sigue a la vista

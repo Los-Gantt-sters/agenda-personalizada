@@ -497,6 +497,10 @@ export function AgendaDelDia({
       alAtras={marco.alAtras}
       conSonido={marco.conSonido}
       sinAccesibilidad={marco.sinAccesibilidad}
+      // Los tres bloques ocupan justo el hueco de la pantalla, también para los adultos (tutor y
+      // familia): cada columna tiene su propio scroll. Con el scroll general de los adultos, la
+      // agenda medía el alto de toda la ventana y no cabía (17/12).
+      desplazable={false}
     >
       {cargando && entradas.length === 0 ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>

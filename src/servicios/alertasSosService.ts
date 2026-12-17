@@ -58,6 +58,12 @@ let contextosAlumnos = new Map<string, ContextoActivoAlumnoSos>(
   Object.entries(CONTEXTOS_POR_DEFECTO),
 );
 // Con la base de datos, el tutor solo ve los avisos reales de sus alumnos: sin los de ejemplo
+/**
+ * Avisos SOS que tiene el panel del tutor: solo los últimos (de la base se piden solo estos, para
+ * no cargar todo el historial cada 5 s).
+ */
+export const MAX_ALERTAS_SOS_PANEL = 20;
+
 let alertasEnMemoria: AlertaSosTutor[] = supabaseConfigurado ? [] : [...ALERTAS_SOS_INICIALES_47];
 const suscriptores = new Set<ListenerAlertasSos>();
 const suscriptoresNuevas = new Set<ListenerAlertasSosNuevas>();
@@ -246,7 +252,7 @@ export function emitirAlertaSosPush(
   intervaloAlarmaMs: number = 4000,
 ): AlertaSosTutor {
   const nueva = crearAlertaSosDesdeNecesidad(params);
-  alertasEnMemoria = [nueva, ...alertasEnMemoria];
+  alertasEnMemoria = [nueva, ...alertasEnMemoria].slice(0, MAX_ALERTAS_SOS_PANEL);
   iniciarAlarmaAcusticaSos(nueva.esUrgencia, intervaloAlarmaMs);
   notificarSuscriptores();
   avisarAlertasNuevas([nueva]);
@@ -467,7 +473,7 @@ export function conectarAlertasSosSupabase(tutorId: string): () => void {
         )
         .eq("alumnos.aulas.tutor_titular_id", tutorId)
         .order("creado_en", { ascending: false })
-        .limit(30);
+        .limit(MAX_ALERTAS_SOS_PANEL);
 
       if (!vigente || error || !Array.isArray(data)) return;
 

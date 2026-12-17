@@ -70,6 +70,30 @@ describe("Acceso del alumno con aulas y alumnos de la base de datos (SCRUM-249)"
     expect(screen.getByTestId("cuadricula-dibujos-credencial")).toBeTruthy();
   });
 
+  it("en la 02, el alumno con foto de avatar la ve en su tarjeta en lugar del emoji", async () => {
+    mockAlumnos.mockResolvedValue(
+      ok([
+        { id: "al-1", nombre: "Lucía", icono: "🦋", fotoUrl: null, color: "#7A3FA6" },
+        {
+          id: "al-2",
+          nombre: "Hugo",
+          icono: "🐸",
+          fotoUrl: "https://x.supabase.co/storage/v1/object/public/avatares-alumnos/al-2/1.webp",
+          color: null,
+        },
+      ]),
+    );
+    const user = userEvent.setup();
+    await render(<LoginEstudiantesScreen />);
+
+    await user.press(await screen.findByTestId("tarjeta-clase-aula-cir"));
+
+    expect(await screen.findByLabelText("Avatar de Hugo")).toBeTruthy();
+    expect(screen.queryByText("🐸")).toBeNull();
+    expect(screen.getByText("🦋")).toBeTruthy();
+    expect(screen.queryByLabelText("Avatar de Lucía")).toBeNull();
+  });
+
   it("con más de 9 aulas, «Más aulas» lleva a la pantalla 01b", async () => {
     const user = userEvent.setup();
     mockAulas.mockResolvedValue(

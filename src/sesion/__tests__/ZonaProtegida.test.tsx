@@ -7,10 +7,12 @@ import type { AuthSession } from "../../tipos/auth";
 
 // Ruta actual y redirección de expo-router simuladas
 let mockRuta = "/admin/vinculos";
+let mockEnfocada = true;
 jest.mock("expo-router", () => {
   const { Text: TextoRN } = jest.requireActual("react-native");
   return {
     usePathname: () => mockRuta,
+    useIsFocused: () => mockEnfocada,
     Redirect: ({ href }: { href: string }) => <TextoRN>{`redirige a ${href}`}</TextoRN>,
   };
 });
@@ -34,6 +36,7 @@ const pintar = () =>
 describe("ZonaProtegida - HUT-03 (T-T03.1, protección de rutas por rol)", () => {
   beforeEach(() => {
     mockRuta = "/admin/vinculos";
+    mockEnfocada = true;
   });
 
   it("mientras se comprueba la sesión no enseña nada privado", async () => {
@@ -90,5 +93,32 @@ describe("ZonaProtegida - HUT-03 (T-T03.1, protección de rutas por rol)", () =>
     await pintar();
 
     expect(screen.getByText("Contenido privado")).toBeTruthy();
+  });
+
+  it("con otra pantalla delante (p. ej. /preferencias desde el panel del tutor) no desmonta la zona", async () => {
+    mockUseSesion.mockReturnValue({ sesion: sesionCon("tutor_docente"), cargando: false });
+    // El tutor está en su panel…
+    mockRuta = "/docente/panel";
+    const { rerender } = await pintar();
+    expect(screen.getByText("Contenido privado")).toBeTruthy();
+
+    // …abre /preferencias, que no es de la zona docente: el panel sigue montado detrás
+    mockRuta = "/preferencias";
+    mockEnfocada = false;
+    await rerender(
+      <ZonaProtegida>
+        <Text>Contenido privado</Text>
+      </ZonaProtegida>,
+    );
+    expect(screen.getByText("Contenido privado")).toBeTruthy();
+    expect(screen.queryByText(/redirige a/)).toBeNull();
+  });
+
+  it("si se ve la zona con una ruta que no le toca, sigue mandando al login", async () => {
+    mockUseSesion.mockReturnValue({ sesion: sesionCon("tutor_docente"), cargando: false });
+    mockRuta = "/preferencias";
+    await pintar();
+
+    expect(screen.getByText("redirige a /login")).toBeTruthy();
   });
 });

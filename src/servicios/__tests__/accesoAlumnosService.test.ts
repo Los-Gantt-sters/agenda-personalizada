@@ -56,11 +56,24 @@ describe("obtenerAulasAcceso (pantalla 01)", () => {
 });
 
 describe("obtenerAlumnosAcceso (pantalla 02)", () => {
-  it("llama a alumnos_acceso con el aula y convierte las filas (sin foto)", async () => {
+  it("llama a alumnos_acceso con el aula y convierte las filas (con la foto del avatar)", async () => {
+    const avatar = "https://x.supabase.co/storage/v1/object/public/avatares-alumnos/al2/1.webp";
     mockRpc.mockResolvedValue({
       data: [
-        { id: "al1", nombre: "Alejandro", icono_personal: "🦁", color_identificativo: "#B8492F" },
-        { id: "al2", nombre: "Miriam", icono_personal: null, color_identificativo: null },
+        {
+          id: "al1",
+          nombre: "Alejandro",
+          icono_personal: "🦁",
+          avatar_url: null,
+          color_identificativo: "#B8492F",
+        },
+        {
+          id: "al2",
+          nombre: "Miriam",
+          icono_personal: null,
+          avatar_url: avatar,
+          color_identificativo: null,
+        },
       ],
       error: null,
     });
@@ -68,8 +81,8 @@ describe("obtenerAlumnosAcceso (pantalla 02)", () => {
     await expect(obtenerAlumnosAcceso("a1")).resolves.toEqual({
       estado: "ok",
       datos: [
-        { id: "al1", nombre: "Alejandro", icono: "🦁", color: "#B8492F" },
-        { id: "al2", nombre: "Miriam", icono: null, color: null },
+        { id: "al1", nombre: "Alejandro", icono: "🦁", fotoUrl: null, color: "#B8492F" },
+        { id: "al2", nombre: "Miriam", icono: null, fotoUrl: avatar, color: null },
       ],
     });
     expect(mockRpc).toHaveBeenCalledWith("alumnos_acceso", { p_aula: "a1" });

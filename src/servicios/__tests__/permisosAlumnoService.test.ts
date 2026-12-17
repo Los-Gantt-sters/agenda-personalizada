@@ -159,4 +159,23 @@ describe("permisosAlumnoService (HU-23 · SCRUM-142 · 26d / 07e)", () => {
     expect(guardados.mostrarBotonPreferencias16).toBe(false);
     expect(upsertMock).toHaveBeenCalledTimes(1);
   });
+
+  it("la 26d guarda sin vista_agenda: la pantalla al entrar es de Preferencias y no se pisa", async () => {
+    const upsertMock = jest.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValue({ upsert: upsertMock });
+
+    await guardarPermisosAlumno26d({
+      alumnoId: "ale",
+      formatosPermitidos: ["pictograma"] as FormatoMultimediaAlumno[],
+      mostrarBotonPreferencias16: true,
+    });
+
+    const [fila] = upsertMock.mock.calls[0];
+    expect(fila).not.toHaveProperty("vista_agenda");
+    expect(fila).toMatchObject({
+      alumno_id: "ale",
+      formatos_multimedia_permitidos: ["pictograma"],
+      nivel_permisos_preferencias: "total",
+    });
+  });
 });

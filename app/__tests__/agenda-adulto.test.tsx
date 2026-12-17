@@ -34,8 +34,8 @@ jest.mock("expo-router", () => ({
   }),
   useLocalSearchParams: () => ({ estudiante: "al-1" }),
 }));
-jest.mock("../../src/sesion", () => ({
-  useSesionOpcional: () => ({
+function mockSesionAdulto() {
+  return {
     sesion: {
       user: {
         id: "adulto-1",
@@ -46,7 +46,13 @@ jest.mock("../../src/sesion", () => ({
     },
     cargando: false,
     cerrarSesion: mockCerrarSesion,
-  }),
+  };
+}
+jest.mock("../../src/sesion", () => ({ useSesionOpcional: () => mockSesionAdulto() }));
+// El marco de la pantalla (scroll de los adultos) lee la sesión directamente de aquí
+jest.mock("../../src/sesion/SesionProvider", () => ({
+  ...jest.requireActual("../../src/sesion/SesionProvider"),
+  useSesionOpcional: () => mockSesionAdulto(),
 }));
 jest.mock("../../src/servicios/preferenciasAlumnoService", () => {
   const real = jest.requireActual("../../src/servicios/preferenciasAlumnoService");
@@ -109,6 +115,16 @@ describe("Pantalla 39: el tutor visualiza la agenda del alumno en modo solo lect
     expect(mockCerrarSesion).toHaveBeenCalledTimes(1);
   });
 
+  it("cabe en la pantalla: sin el scroll general de los adultos, como la ve el alumno (17/12)", async () => {
+    for (const rol of ["tutor_docente", "familiar"] as const) {
+      mockRol = rol;
+      const { unmount } = await render(<Agenda />);
+      await screen.findByTestId("bloque-ahora");
+      expect(screen.queryByTestId("contenido-desplazable")).toBeNull();
+      await unmount();
+    }
+  });
+
   it("en la tableta (1024) el chip lleva solo las iniciales", async () => {
     fijarAncho(1024);
     await render(<Agenda />);
@@ -140,8 +156,13 @@ describe("Pantalla 39: el tutor visualiza la agenda del alumno en modo solo lect
     // Tarjetas idénticas a las del alumno (sin etiquetas «· Clase»).
     expect(screen.getByTestId("mini-e1")).not.toHaveTextContent("Clase");
 
-    // Al tocar una tarjeta se abre el detalle en solo lectura, sin botón «Terminar».
+    // Tocar el dibujo de «Ahora» no abre nada (17/12)
     await fireEvent.press(screen.getByTestId("ahora-e2"));
+    expect(screen.queryByTestId("pantalla-tarea")).toBeNull();
+    expect(screen.getByTestId("bloque-ahora")).toBeTruthy();
+
+    // Las tarjetas pequeñas sí abren el detalle, en solo lectura y sin botón «Terminar».
+    await fireEvent.press(screen.getByTestId("mini-e3"));
     expect(await screen.findByTestId("pantalla-tarea")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Terminar" })).toBeNull();
   });
@@ -159,6 +180,25 @@ describe("Pantalla 39: el tutor visualiza la agenda del alumno en modo solo lect
     await screen.findByTestId("bloque-ahora");
     expect(screen.getByTestId("aviso-solo-mirar")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ver semana" })).toBeTruthy();
+  });
+
+  it("«Atrás» vuelve a la pantalla anterior: del día a la semana y de la semana a la ficha (17/12)", async () => {
+    mockPrefsAlumno = { ...PREFERENCIAS_POR_DEFECTO, avisoPrevio: "no", vistaAgenda: "semanal" };
+    mockBack.mockClear();
+    await render(<Agenda />);
+
+    expect(await screen.findByTestId("pantalla-06b-semana")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("button", { name: "Ver hoy" }));
+    await screen.findByTestId("bloque-ahora");
+
+    // Del día, a la semana (sin salir de la agenda)
+    await fireEvent.press(screen.getByTestId("btn-barra-atras"));
+    expect(await screen.findByTestId("pantalla-06b-semana")).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+
+    // De la semana, a la pantalla de antes (la ficha del alumno)
+    await fireEvent.press(screen.getByTestId("btn-barra-atras"));
+    expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
   it("si el alumno nunca ha cambiado las suyas, la ve con las de siempre y no con las del tutor", async () => {

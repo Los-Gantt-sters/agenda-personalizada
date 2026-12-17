@@ -4,7 +4,7 @@ import { nombreTipoMenu } from "./menus";
 
 export const NOMBRE_ROL: Record<RolPanel, string> = {
   estudiante: "Estudiante",
-  tutor: "Tutor / Docente",
+  tutor: "Tutor",
   familia: "Familia",
   admin: "Administración",
   especialista: "Especialista",

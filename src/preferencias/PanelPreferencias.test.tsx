@@ -109,7 +109,7 @@ describe("PanelPreferencias (SCRUM-240 · Bocetos 16, 16b, 17, 18, 19, 22, 24, 2
       ["Fondo y colores", "Fondo y colores"],
       ["Texto y tipografía", "Texto y tipografía"],
       ["Botones (tamaño y forma)", "Botones (tamaño y forma)"],
-      ["Agenda (día / semana)", "Agenda (vistas y tareas visibles)"],
+      ["Agenda (día / semana)", "Agenda"],
       ["Reloj en la tarea", "Reloj en la tarea"],
       ["Ayuda (máximo 3)", "Ayuda: qué puede pedir (máximo 3)"],
       ["Barrido por pulsadores", "Barrido por pulsadores (movilidad reducida)"],
@@ -277,6 +277,29 @@ describe("PanelPreferencias (SCRUM-240 · Bocetos 16, 16b, 17, 18, 19, 22, 24, 2
     ).toBeTruthy();
     expect(leerEstadoSonda().preferencias.vistaAgenda).toBe("semanal");
     expect(leerEstadoSonda().preferencias.tareasVisibles).toBe("todas");
+  });
+
+  it("8a. las pantallas de Agenda y Reloj no llevan textos entre paréntesis como «(baja carga)» (17/12)", async () => {
+    const user = userEvent.setup();
+    await montar();
+
+    await abrir(user, "Agenda (día / semana)");
+    expect(screen.getByTestId("titulo-pantalla")).not.toHaveTextContent(/[()]/);
+    const agenda = screen.getByTestId("opciones-agenda24");
+    expect(agenda).not.toHaveTextContent(/[()]/);
+    expect(screen.getByTestId("vista-agenda-diaria")).toHaveTextContent(
+      /Ir directo a tareas de Hoy$/,
+    );
+    expect(screen.getByTestId("vista-agenda-semanal")).toHaveTextContent(/Ir a Semana completa$/);
+    expect(agenda).toHaveTextContent(/Pantalla inicial tras login/);
+    expect(agenda).toHaveTextContent(/Carga visual por columna/);
+    expect(agenda).toHaveTextContent(/De 0 a 5 con \+ y −/);
+    await pulsarAtrasSinGuardar(user);
+
+    await abrir(user, "Reloj en la tarea");
+    expect(screen.getByTestId("titulo-pantalla")).not.toHaveTextContent(/[()]/);
+    expect(screen.getByTestId("opciones-reloj25")).not.toHaveTextContent(/[()]/);
+    expect(screen.getByTestId("opcion-reloj25-no")).toHaveTextContent(/Sin reloj$/);
   });
 
   it("8b. «Pantalla al entrar» se guarda en Supabase solo al pulsar «Guardar cambios» (MOD HU-17)", async () => {

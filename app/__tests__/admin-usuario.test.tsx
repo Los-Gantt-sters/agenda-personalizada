@@ -74,10 +74,27 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
     expect(screen.queryByLabelText(/^Correo/)).toBeNull();
   });
 
+  it("los roles se llaman Estudiante, Tutor, Familia y Admin", async () => {
+    await abrir();
+
+    for (const nombre of ["Estudiante", "Tutor", "Familia", "Admin"]) {
+      expect(screen.getByLabelText(`Rol: ${nombre}`)).toBeTruthy();
+    }
+    expect(screen.queryByText("Tutor / Docente")).toBeNull();
+    expect(screen.queryByText("Admin / Cocina")).toBeNull();
+  });
+
+  it("el avatar del alumno no se elige aquí: lo cambia su tutor", async () => {
+    await abrir();
+
+    expect(screen.queryByLabelText(/^Avatar:/)).toBeNull();
+    expect(screen.getByText("⭐ Estrella · Lo cambia su tutor/a")).toBeTruthy();
+  });
+
   it("cada rol enseña solo sus campos", async () => {
     await abrir();
 
-    await rol("Tutor / Docente");
+    await rol("Tutor");
     expect(screen.getByLabelText("Correo institucional")).toBeTruthy();
     expect(screen.getByLabelText(/^Aulas asignadas:/)).toBeTruthy();
     expect(screen.getByLabelText("Contraseña temporal")).toBeTruthy();
@@ -89,7 +106,7 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
     await elegir("Alumno vinculado", "Sergio Gil");
     expect(screen.getByText("Carmen Ruiz")).toBeTruthy();
 
-    await rol("Admin / Cocina");
+    await rol("Admin");
     expect(screen.queryByLabelText(/^Curso escolar:/)).toBeNull();
     expect(screen.queryByLabelText(/^Alumno vinculado:/)).toBeNull();
   });
@@ -105,7 +122,7 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
 
   it("rechaza una contraseña temporal corta", async () => {
     await abrir();
-    await rol("Admin / Cocina");
+    await rol("Admin");
     await escribir("Nombre y apellidos", "Marta Soler");
     await escribir("Correo institucional", "marta@x.es");
     await escribir("Contraseña temporal", "123");
@@ -120,7 +137,7 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
 
   it("«Generar» rellena una contraseña temporal", async () => {
     await abrir();
-    await rol("Tutor / Docente");
+    await rol("Tutor");
 
     await fireEvent.press(screen.getByLabelText("Generar una contraseña temporal"));
 
@@ -131,9 +148,8 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
     await abrir();
     await escribir("Nombre", "Lucía");
     await escribir("Apellidos", "Gómez");
-    await elegir("Tutor / Docente asignado", "Carmen Ruiz");
+    await elegir("Tutor asignado", "Carmen Ruiz");
     await elegir("Aula asignada", "Clase Triángulo");
-    await elegir("Avatar", "León");
     await elegir("Menú de comedor", "Sin gluten");
     await elegir("Alergias", "Huevo");
     await escribir("Otra alergia", "Kiwi");
@@ -149,7 +165,7 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
       apellidos: "Gómez",
       tutorId: "t1",
       aulaId: "a1",
-      icono: "🦁",
+      icono: "⭐",
       familiaId: "",
       dieta: "sin_gluten",
       alergias: ["huevo", "Kiwi"],
@@ -160,7 +176,7 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
     let terminar: (r: unknown) => void = () => {};
     mockGuardar.mockReturnValue(new Promise((r) => (terminar = r)));
     await abrir();
-    await rol("Admin / Cocina");
+    await rol("Admin");
     await escribir("Nombre y apellidos", "Marta Soler");
     await escribir("Correo institucional", "marta@x.es");
     await escribir("Contraseña temporal", "temporal1");
@@ -175,7 +191,7 @@ describe("Pantalla 50b · alta de usuario (SCRUM-277)", () => {
   it("si el servicio falla lo dice y se queda en la ficha", async () => {
     mockGuardar.mockResolvedValue({ success: false, error: "Ya hay una cuenta con ese correo." });
     await abrir();
-    await rol("Admin / Cocina");
+    await rol("Admin");
     await escribir("Nombre y apellidos", "Marta Soler");
     await escribir("Correo institucional", "marta@x.es");
     await escribir("Contraseña temporal", "temporal1");
@@ -227,9 +243,11 @@ describe("Pantalla 50b · editar (SCRUM-277)", () => {
     expect(screen.getByLabelText("Nombre").props.value).toBe("Sergio");
     expect(screen.queryByLabelText("Rol: Familia")).toBeNull();
     expect(screen.getByText("Ya puesta por su tutor/a")).toBeTruthy();
+    // El avatar que puso su tutor se ve, no se puede cambiar y se guarda tal cual
+    expect(screen.getByText("🦁 León · Lo cambia su tutor/a")).toBeTruthy();
 
     await guardar();
-    expect(mockGuardar.mock.calls[0][0]).toMatchObject({ id: "al1" });
+    expect(mockGuardar.mock.calls[0][0]).toMatchObject({ id: "al1", icono: "🦁" });
   });
 
   it("tocar su propio rol no vacía la ficha ni la convierte en un alta", async () => {
@@ -245,7 +263,7 @@ describe("Pantalla 50b · editar (SCRUM-277)", () => {
   it("un tutor que ya no está en las listas no se enseña con su identificador", async () => {
     await editar({ id: "al1", tutorId: "t-baja" });
 
-    expect(screen.getByLabelText("Tutor / Docente asignado: Persona inactiva")).toBeTruthy();
+    expect(screen.getByLabelText("Tutor asignado: Persona inactiva")).toBeTruthy();
   });
 
   it("una familia con dos alumnos los enseña fijos", async () => {

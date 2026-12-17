@@ -63,7 +63,7 @@ export const TarjetaEstudiante: React.FC<TarjetaEstudianteProps> = ({
           <Image
             source={{ uri: estudiante.fotoUrl }}
             style={estilos.foto}
-            accessibilityLabel={`Retrato de ${estudiante.nombre}`}
+            accessibilityLabel={`Avatar de ${estudiante.nombre}`}
           />
         ) : (
           <Text style={estilos.iconoAvatar}>{estudiante.icono}</Text>

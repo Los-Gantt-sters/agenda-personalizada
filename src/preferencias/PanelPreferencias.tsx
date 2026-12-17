@@ -117,7 +117,7 @@ const APARTADOS_MENU_16: {
     clave: "agenda24",
     codigoPantalla: "24",
     titulo: "Agenda (día / semana)",
-    tituloPantalla: "Agenda (vistas y tareas visibles)",
+    tituloPantalla: "Agenda",
     subtitulo: "Diferencia la vista temporal permitida y la cantidad de tareas en pantalla.",
     icono: "calendario",
   },
@@ -727,9 +727,7 @@ function TarjetasCategoriasSubpantalla({
         <View style={e.contenedorTarjetasSub} testID="opciones-agenda24">
           <View style={e.tarjetaCategoria}>
             <View style={e.cabeceraTarjetaCat}>
-              <Text style={e.tituloTarjetaCat}>
-                Pantalla inicial tras login (según nivel cognitivo)
-              </Text>
+              <Text style={e.tituloTarjetaCat}>Pantalla inicial tras login</Text>
               <Text style={e.subtituloTarjetaCat}>Destino al entrar el alumno</Text>
             </View>
             <View
@@ -752,7 +750,7 @@ function TarjetasCategoriasSubpantalla({
           <View style={e.tarjetaCategoria}>
             <View style={e.cabeceraTarjetaCat}>
               <Text style={e.tituloTarjetaCat}>Cantidad de tareas visibles</Text>
-              <Text style={e.subtituloTarjetaCat}>Carga visual por columna (botones + y −)</Text>
+              <Text style={e.subtituloTarjetaCat}>Carga visual por columna</Text>
             </View>
             <View style={e.filaStepper24}>
               <Pressable
@@ -793,9 +791,7 @@ function TarjetasCategoriasSubpantalla({
                 <Text style={e.textoStepperPrimario}>+</Text>
               </Pressable>
 
-              <Text style={e.ayudaStepper24}>
-                De 0 a 5 con + y − (con 0, solo «Ahora»; después de 5: «Todas»)
-              </Text>
+              <Text style={e.ayudaStepper24}>De 0 a 5 con + y −</Text>
             </View>
           </View>
         </View>
