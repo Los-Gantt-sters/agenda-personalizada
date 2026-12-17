@@ -1,6 +1,8 @@
 import {
   cargarFicha,
   cargarListasFicha,
+  eliminarAlumnoFicha,
+  ERROR_ELIMINAR_ALUMNO,
   ERROR_GUARDAR_FICHA,
   fichaVacia,
   guardarFicha,
@@ -234,6 +236,35 @@ describe("fichaUsuarioService - SCRUM-278", () => {
       email: "gil@x.es",
       hijos: ["Sergio Gil", "Nora"],
       alumnoId: "",
+    });
+  });
+
+  it("elimina un alumno con admin_eliminar_alumno y devuelve errores claros", async () => {
+    mockRpc.mockResolvedValueOnce({ data: null, error: null });
+    expect(await eliminarAlumnoFicha("  al1  ")).toEqual({ success: true, data: null });
+    expect(mockRpc).toHaveBeenCalledWith("admin_eliminar_alumno", { p_id: "al1" });
+
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "No se ha encontrado ese alumno." },
+    });
+    expect(await eliminarAlumnoFicha("al-inexistente")).toEqual({
+      success: false,
+      error: "No se ha encontrado ese alumno.",
+    });
+
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { message: "error interno de red" },
+    });
+    expect(await eliminarAlumnoFicha("al1")).toEqual({
+      success: false,
+      error: ERROR_ELIMINAR_ALUMNO,
+    });
+
+    expect(await eliminarAlumnoFicha("   ")).toEqual({
+      success: false,
+      error: ERROR_ELIMINAR_ALUMNO,
     });
   });
 });
