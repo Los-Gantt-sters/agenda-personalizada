@@ -54,56 +54,63 @@ const DATOS: DatosPanel = {
   ],
 };
 
+async function abrirUsuarios(user: ReturnType<typeof userEvent.setup>) {
+  await render(<PanelAdministracion />);
+  await user.press(await screen.findByTestId("acceso-usuarios"));
+  await screen.findByText("Alejandro Pérez");
+}
+
 describe("PanelAdministracion - pantalla 48", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockListar.mockResolvedValue({ success: true, data: DATOS });
   });
 
-  it("enseña los tres accesos y la lista de usuarios con sus vínculos", async () => {
+  it("enseña primero el panel con cuatro tarjetas pulsables y abre los usuarios al tocar su tarjeta", async () => {
+    const user = userEvent.setup();
     await render(<PanelAdministracion />);
 
+    expect(await screen.findByTestId("pantalla-48-panel-admin")).toBeTruthy();
+    expect(screen.getByText("Usuarios y perfiles")).toBeTruthy();
+    expect(screen.getByText("Aulas y Clases")).toBeTruthy();
+    expect(screen.getByText("Menús y Alergias")).toBeTruthy();
+    expect(screen.getByText("Nuevo Usuario / Perfil")).toBeTruthy();
+    expect(await screen.findByText("3 usuarios")).toBeTruthy();
+    expect(screen.queryByText("Alejandro Pérez")).toBeNull();
+
+    await user.press(screen.getByTestId("acceso-usuarios"));
     expect(await screen.findByText("Alejandro Pérez")).toBeTruthy();
-    expect(screen.getByText("1. Aulas y Clases")).toBeTruthy();
-    expect(screen.getByText("2. Menús y Alergias")).toBeTruthy();
-    expect(screen.getByText("3. Nuevo Usuario / Perfil")).toBeTruthy();
     expect(screen.getByText("Clase Triángulo · Tutor: Carmen Ruiz · Familia García")).toBeTruthy();
     expect(screen.getByText("Menú Normal")).toBeTruthy();
     expect(screen.getByText("Todos (3)")).toBeTruthy();
+
+    await user.press(screen.getByTestId("btn-barra-atras"));
+    expect(await screen.findByTestId("pantalla-48-panel-admin")).toBeTruthy();
   });
 
   it("al abrirse borra del almacenamiento los archivos de tareas borradas (HU-10)", async () => {
     await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await screen.findByText("3 usuarios");
     expect(limpiarMultimediaHuerfana).toHaveBeenCalledTimes(1);
   });
 
-  it("«Aulas y Clases» y «Menús y Alergias» abren sus pantallas", async () => {
+  it("«Aulas y Clases», «Menús y Alergias» y «Nuevo Usuario / Perfil» abren sus pantallas", async () => {
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await screen.findByTestId("pantalla-48-panel-admin");
 
     await user.press(screen.getByTestId("acceso-aulas"));
     expect(mockPush).toHaveBeenCalledWith("/admin/aulas");
     await user.press(screen.getByTestId("acceso-menus"));
     expect(mockPush).toHaveBeenCalledWith("/admin/menus");
-  });
-
-  it("«Nuevo Usuario / Perfil» abre la 50b", async () => {
-    const user = userEvent.setup();
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
-
     await user.press(screen.getByTestId("acceso-nuevo-usuario"));
     expect(mockPush).toHaveBeenCalledWith("/admin/usuario");
   });
 
   it("el filtro de curso sale de los cursos que existen", async () => {
     const user = userEvent.setup();
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await abrirUsuarios(user);
 
-    // Solo se ve el primer curso; el segundo está en «+1 más»
     await user.press(screen.getByTestId("mas-cursos"));
     await user.press(
       within(screen.getByTestId("lista-cursos")).getByRole("button", {
@@ -116,10 +123,8 @@ describe("PanelAdministracion - pantalla 48", () => {
 
   it("«+N más» abre la lista completa y lo elegido pasa al primer sitio y cierra la lista", async () => {
     const user = userEvent.setup();
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await abrirUsuarios(user);
 
-    // A la vista: «Todos» y el primer curso; el otro queda escondido
     expect(screen.getByRole("button", { name: "Solo el curso 2026-2027" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Solo el curso 2025-2026" })).toBeNull();
     expect(screen.queryByTestId("lista-cursos")).toBeNull();
@@ -134,7 +139,6 @@ describe("PanelAdministracion - pantalla 48", () => {
         name: "Solo el curso 2025-2026",
       }),
     );
-    // Se cierra y el elegido ya está entre los botones que se ven, marcado como activo
     expect(screen.queryByTestId("lista-cursos")).toBeNull();
     const elegido = screen.getByRole("button", { name: "Solo el curso 2025-2026" });
     expect(elegido.props.accessibilityState).toMatchObject({ selected: true });
@@ -143,8 +147,7 @@ describe("PanelAdministracion - pantalla 48", () => {
 
   it("la lista de aulas y la de cursos no se abren a la vez", async () => {
     const user = userEvent.setup();
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await abrirUsuarios(user);
 
     await user.press(screen.getByTestId("mas-cursos"));
     await user.press(screen.getByTestId("mas-aulas"));
@@ -153,17 +156,17 @@ describe("PanelAdministracion - pantalla 48", () => {
   });
 
   it("cada rol lleva su etiqueta en la tabla", async () => {
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    const user = userEvent.setup();
+    await abrirUsuarios(user);
 
     expect(screen.getAllByTestId("rol-estudiante")).toHaveLength(2);
     expect(screen.getByTestId("rol-tutor")).toBeTruthy();
   });
 
   it("sin cursos creados solo sale «Todos»", async () => {
+    const user = userEvent.setup();
     mockListar.mockResolvedValue({ success: true, data: { ...DATOS, cursos: [] } });
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await abrirUsuarios(user);
 
     expect(screen.getByRole("button", { name: "Mostrar todos los cursos" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Solo el curso/ })).toBeNull();
@@ -171,8 +174,7 @@ describe("PanelAdministracion - pantalla 48", () => {
 
   it("filtra por rol y por aula", async () => {
     const user = userEvent.setup();
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await abrirUsuarios(user);
 
     await user.press(screen.getByRole("button", { name: "Solo tutores" }));
     expect(screen.queryByText("Alejandro Pérez")).toBeNull();
@@ -190,8 +192,8 @@ describe("PanelAdministracion - pantalla 48", () => {
   });
 
   it("busca por nombre, correo, aula o dieta", async () => {
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    const user = userEvent.setup();
+    await abrirUsuarios(user);
 
     await fireEvent.changeText(screen.getByTestId("buscar-usuario"), "gluten");
     expect(screen.getByText("Miriam Núñez")).toBeTruthy();
@@ -203,8 +205,7 @@ describe("PanelAdministracion - pantalla 48", () => {
 
   it("«Editar» abre la ficha 50b con esa persona y su rol", async () => {
     const user = userEvent.setup();
-    await render(<PanelAdministracion />);
-    await screen.findByText("Alejandro Pérez");
+    await abrirUsuarios(user);
 
     await user.press(screen.getByTestId("editar-e1"));
     expect(mockPush).toHaveBeenCalledWith("/admin/usuario?id=e1&rol=estudiante");
@@ -225,6 +226,7 @@ describe("PanelAdministracion - pantalla 48", () => {
     });
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
+    await user.press(await screen.findByTestId("acceso-usuarios"));
     await screen.findByText("Cocina");
 
     await user.press(screen.getByTestId("editar-s1"));
@@ -236,6 +238,7 @@ describe("PanelAdministracion - pantalla 48", () => {
     mockListar.mockResolvedValueOnce({ success: false, error: "sin red" });
     const user = userEvent.setup();
     await render(<PanelAdministracion />);
+    await user.press(await screen.findByTestId("acceso-usuarios"));
 
     expect(await screen.findByText(/No se han podido cargar los usuarios/)).toBeTruthy();
     await user.press(screen.getByLabelText("Reintentar la carga"));
