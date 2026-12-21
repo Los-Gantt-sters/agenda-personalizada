@@ -24,6 +24,7 @@ import {
   textoVinculos,
   type FiltrosPanel,
 } from "../../src/componentes/administracion/panelUsuarios";
+import { PanelAdulto, type AccesoPanel } from "../../src/pantalla/PanelAdulto";
 import { Pantalla } from "../../src/pantalla";
 import { useSesionOpcional } from "../../src/sesion";
 import {
@@ -35,7 +36,7 @@ import {
 } from "../../src/servicios/usuariosPanelService";
 import { limpiarMultimediaHuerfana } from "../../src/servicios/pasosService";
 import type { Paleta } from "../../src/temas";
-import { Icono, Texto, useApariencia, useEstilos, type NombreIcono } from "../../src/ui";
+import { Icono, Texto, useApariencia, useEstilos } from "../../src/ui";
 
 const ANCHO_TABLA = 900;
 const SIN_DATOS: DatosPanel = { usuarios: [], cursos: [], aulas: [] };
@@ -237,57 +238,6 @@ function ListaCompleta({
   );
 }
 
-function Acceso({
-  icono,
-  titulo,
-  detalle,
-  principal,
-  etiqueta,
-  alPulsar,
-  flecha = true,
-  testID,
-}: {
-  icono: NombreIcono;
-  titulo: string;
-  detalle: string;
-  principal?: "suave" | "lleno";
-  etiqueta: string;
-  alPulsar?: () => void;
-  flecha?: boolean;
-  testID: string;
-}) {
-  const { colores } = useApariencia();
-  const estilos = useEstilos(crearEstilos);
-  const lleno = principal === "lleno";
-  return (
-    <Pressable
-      style={[
-        estilos.acceso,
-        principal === "suave" && estilos.accesoSuave,
-        lleno && estilos.accesoLleno,
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel={etiqueta}
-      accessibilityHint={alPulsar ? undefined : "Todavía no está disponible"}
-      testID={testID}
-      onPress={alPulsar}
-    >
-      <View style={[estilos.cajaIcono, lleno && estilos.cajaIconoLlena]}>
-        <Icono
-          nombre={icono}
-          color={lleno ? colores.textoSobrePrimario : colores.primario}
-          tam={22}
-        />
-      </View>
-      <View style={estilos.textoAcceso}>
-        <Texto style={[estilos.tituloAcceso, lleno && estilos.textoSobreLleno]}>{titulo}</Texto>
-        <Texto style={[estilos.detalleAcceso, lleno && estilos.textoSobreLleno]}>{detalle}</Texto>
-      </View>
-      {flecha && <Icono nombre="adelante" color={colores.primario} tam={18} />}
-    </Pressable>
-  );
-}
-
 function Fila({
   u,
   enTabla,
@@ -335,6 +285,7 @@ export default function PanelAdministracion() {
   const { width } = useWindowDimensions();
   const enTabla = width >= ANCHO_TABLA;
 
+  const [vista, setVista] = useState<"inicio" | "usuarios">("inicio");
   const [datos, setDatos] = useState<DatosPanel>(SIN_DATOS);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
@@ -391,18 +342,77 @@ export default function PanelAdministracion() {
   }
   const alternar = (filtro: FiltroConMas) => setAbierto((a) => (a === filtro ? null : filtro));
   const nombreAdmin = sesion?.sesion?.user.fullName;
+  const primerNombre = (nombreAdmin ?? "").trim().split(/\s+/)[0] || "Administración";
 
   async function salir() {
     await sesion?.cerrarSesion();
     router.replace("/");
   }
 
+  const accesosInicio: AccesoPanel[] = [
+    {
+      id: "usuarios",
+      testID: "acceso-usuarios",
+      icono: "personas",
+      titulo: "Usuarios y perfiles",
+      descripcion: "Consulta, filtra y edita alumnos, tutores, familias y administración.",
+      etiquetaAccesible: "Usuarios y perfiles: consultar, filtrar y editar cuentas del centro",
+      insigniaTexto: !cargando && !errorCarga ? `${datos.usuarios.length} usuarios` : undefined,
+      alPulsar: () => setVista("usuarios"),
+    },
+    {
+      id: "aulas",
+      testID: "acceso-aulas",
+      icono: "paleta",
+      titulo: "Aulas y Clases",
+      descripcion: "Nombre, color y forma o pictograma de cada aula del centro.",
+      etiquetaAccesible: "Ir a configurar aulas y clases",
+      alPulsar: () => router.push("/admin/aulas"),
+    },
+    {
+      id: "menus",
+      testID: "acceso-menus",
+      icono: "cubiertos",
+      titulo: "Menús y Alergias",
+      descripcion: "Dietas por alumno e intolerancias para el equipo de Cocina.",
+      etiquetaAccesible: "Ir a menús, dietas y alergias",
+      alPulsar: () => router.push("/admin/menus"),
+    },
+    {
+      id: "nuevo-usuario",
+      testID: "acceso-nuevo-usuario",
+      icono: "mas",
+      titulo: "Nuevo Usuario / Perfil",
+      descripcion: "Alta guiada de alumno, tutor, familia o admin.",
+      etiquetaAccesible: "Nuevo usuario o perfil",
+      alPulsar: () => router.push("/admin/usuario"),
+    },
+  ];
+
+  if (vista === "inicio") {
+    return (
+      <PanelAdulto
+        testID="pantalla-48-panel-admin"
+        titulo="Panel de control · Administración"
+        iconoCabecera="escudo"
+        nombreUsuario={nombreAdmin ?? "Administración"}
+        saludo={`Hola, ${primerNombre} · Gestión de usuarios, aulas, menús y altas del centro`}
+        accesos={accesosInicio}
+        alCerrarSesion={() => void salir()}
+        etiquetaCerrarSesion="Cerrar sesión"
+        textoCerrarSesion="Salir"
+      />
+    );
+  }
+
   return (
     <Pantalla
       sinAyuda
       sinAccesibilidad
-      titulo="Panel de Administración · Centro Escolar"
+      titulo="Usuarios y perfiles · Administración"
       simbolo={<Icono nombre="escudo" color={colores.primario} tam={32} />}
+      alAtras={() => setVista("inicio")}
+      etiquetaAtras="Atrás: volver al panel de administración"
       derecha={
         sesion ? (
           <View style={estilos.cabeceraDerecha}>
@@ -428,36 +438,6 @@ export default function PanelAdministracion() {
       }
     >
       <View style={estilos.pantalla}>
-        <View style={estilos.accesos}>
-          <Acceso
-            icono="paleta"
-            titulo="1. Aulas y Clases"
-            detalle="Nombre y forma/picto de las 9+ aulas"
-            principal="suave"
-            etiqueta="Ir a configurar aulas y clases"
-            alPulsar={() => router.push("/admin/aulas")}
-            testID="acceso-aulas"
-          />
-          <Acceso
-            icono="cubiertos"
-            titulo="2. Menús y Alergias"
-            detalle="Dietas por alumno para Cocina"
-            etiqueta="Ir a menús, dietas y alergias"
-            alPulsar={() => router.push("/admin/menus")}
-            testID="acceso-menus"
-          />
-          <Acceso
-            icono="mas"
-            titulo="3. Nuevo Usuario / Perfil"
-            detalle="Alta de alumno, tutor, familia o admin"
-            principal="lleno"
-            etiqueta="Nuevo usuario o perfil"
-            flecha={false}
-            alPulsar={() => router.push("/admin/usuario")}
-            testID="acceso-nuevo-usuario"
-          />
-        </View>
-
         <View style={estilos.tarjetaFiltros}>
           {/* Línea 1: buscador (ancho de las tarjetas 1 y 2) y Curso (bajo la tarjeta 3) */}
           <View style={[estilos.lineaFiltros, !enTabla && estilos.lineaApilada]}>
@@ -637,37 +617,6 @@ const crearEstilos = (c: Paleta) =>
       borderColor: c.primario,
     },
     textoSalir: { fontSize: 16, fontWeight: "700", color: c.primario },
-
-    accesos: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-    acceso: {
-      flexGrow: 1,
-      flexBasis: 240,
-      minHeight: 64,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: 12,
-      borderWidth: 2,
-      borderColor: c.borde,
-      backgroundColor: c.superficie,
-    },
-    accesoSuave: { borderColor: c.primario, backgroundColor: c.superficieDestacada },
-    accesoLleno: { borderColor: c.primario, backgroundColor: c.primario },
-    cajaIcono: {
-      width: 42,
-      height: 42,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: c.superficieDestacada,
-    },
-    cajaIconoLlena: { backgroundColor: "rgba(255,255,255,0.18)" },
-    textoAcceso: { flex: 1 },
-    tituloAcceso: { fontSize: 16, fontWeight: "700", color: c.texto },
-    detalleAcceso: { fontSize: 14, color: c.textoSecundario },
-    textoSobreLleno: { color: c.textoSobrePrimario },
 
     tarjetaFiltros: {
       gap: 8,
