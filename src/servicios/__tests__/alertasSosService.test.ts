@@ -9,6 +9,8 @@ import {
   emitirAlertaSosPush,
   estaAlarmaAcusticaSosActiva,
   marcarAlertaSosAtendida,
+  MAX_ALERTAS_SOS_PANEL,
+  obtenerAlertasSosActivas,
   reiniciarAlertasSosDemo,
   suscribirAlertasSosPush,
 } from "../alertasSosService";
@@ -72,5 +74,21 @@ describe("SCRUM-128 · alertasSosService (Push prioritaria y alarma acústica pe
     expect(estaAlarmaAcusticaSosActiva()).toBe(false);
 
     desuscribir();
+  });
+
+  it("el panel del tutor solo guarda los 20 avisos más recientes", () => {
+    for (let n = 1; n <= 25; n++) {
+      emitirAlertaSosPush({
+        id: `sos-${n}`,
+        alumnoId: "ale",
+        nombreAlumno: "Alejandro",
+        claveNecesidad: "agua",
+      });
+    }
+
+    const lista = obtenerAlertasSosActivas();
+    expect(lista).toHaveLength(MAX_ALERTAS_SOS_PANEL);
+    expect(lista[0].id).toBe("sos-25");
+    expect(lista[19].id).toBe("sos-6");
   });
 });

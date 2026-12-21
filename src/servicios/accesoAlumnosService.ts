@@ -32,6 +32,8 @@ export interface AlumnoAcceso {
   /** Solo el nombre de pila: los apellidos no salen de la base de datos. */
   nombre: string;
   icono: string | null;
+  /** Foto o dibujo que su tutor ha puesto de avatar (tapa el emoji); nunca la foto de su cara. */
+  fotoUrl: string | null;
   color: string | null;
 }
 
@@ -48,6 +50,7 @@ interface FilaAlumno {
   id: string;
   nombre: string | null;
   icono_personal: string | null;
+  avatar_url?: string | null;
   color_identificativo: string | null;
 }
 
@@ -87,6 +90,7 @@ export function obtenerAlumnosAcceso(aulaId: string): Promise<ResultadoAcceso<Al
     id: fila.id,
     nombre: fila.nombre ?? "",
     icono: fila.icono_personal ?? null,
+    fotoUrl: fila.avatar_url ?? null,
     color: fila.color_identificativo ?? null,
   }));
 }

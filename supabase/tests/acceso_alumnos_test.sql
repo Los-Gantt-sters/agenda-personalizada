@@ -86,9 +86,10 @@ BEGIN
         RAISE EXCEPTION 'FALLA datos del alumno: %', r;
     END IF;
 
-    -- 4. Protección de datos: no devuelven más columnas que las de la pantalla (ni la foto)
+    -- 4. Protección de datos: no devuelven más columnas que las de la pantalla. Ni la foto de la
+    --    cara (foto_url): solo la imagen de avatar que pone su tutor (avatar_url, 17/12)
     IF pg_get_function_result('public.alumnos_acceso(uuid)'::regprocedure)
-       <> 'TABLE(id uuid, nombre text, icono_personal text, color_identificativo text)' THEN
+       <> 'TABLE(id uuid, nombre text, icono_personal text, color_identificativo text, avatar_url text)' THEN
         RAISE EXCEPTION 'FALLA columnas de alumnos_acceso: %',
             pg_get_function_result('public.alumnos_acceso(uuid)'::regprocedure);
     END IF;

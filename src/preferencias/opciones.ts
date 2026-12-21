@@ -205,13 +205,13 @@ export const VISTAS_AGENDA: Record<
 > = {
   diaria: {
     etiqueta: "Ir directo a Hoy",
-    etiquetaBoceto: "Ir directo a tareas de Hoy (baja carga)",
+    etiquetaBoceto: "Ir directo a tareas de Hoy",
     resumenMenu: "Solo día",
     descripcion: "Entra a las tareas de hoy. Menos cosas a la vista.",
   },
   semanal: {
     etiqueta: "Semana completa",
-    etiquetaBoceto: "Ir a Semana completa (visión global)",
+    etiquetaBoceto: "Ir a Semana completa",
     resumenMenu: "Día y semana",
     descripcion: "Entra a la semana de lunes a domingo y puede ir a cada día.",
   },
@@ -231,7 +231,7 @@ export const VER_RELOJ: Record<
   },
   no: {
     etiqueta: "Sin reloj",
-    etiquetaBoceto: "Sin reloj (sin agobio)",
+    etiquetaBoceto: "Sin reloj",
     descripcion: "La tarea se ve sin reloj",
   },
 };

@@ -397,8 +397,9 @@ function ContenidoAgenda({
           ),
           // Sin «Preferencias» abajo para los adultos, como en los bocetos 39 y 40.
           sinAccesibilidad: Boolean(rolAdulto),
-          // El alumno no sale de su agenda por error; los adultos vuelven a su panel.
-          alAtras: esAlumno ? null : volverAdulto,
+          // El alumno no sale de su agenda por error. Los adultos vuelven a la pantalla anterior: a la
+          // semana si el día se ha abierto desde ella y, si no, a la ficha o al panel (17/12).
+          alAtras: esAlumno ? null : semanaDisponible ? () => setDiaAbierto(null) : volverAdulto,
           conSonido: esAlumno,
           // Sin el nombre del alumno arriba a la derecha (ni en la tarea hecha ni en la pendiente, ni
           // en la felicitación o los avisos): no sale en ninguna otra pantalla suya (03/12/2026).

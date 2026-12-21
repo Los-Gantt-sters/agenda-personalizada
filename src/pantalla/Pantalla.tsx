@@ -63,6 +63,11 @@ export interface PantallaProps {
   alAbrirPreferencias?: () => void;
   /** Botón adicional junto a «Atrás» y «Adelante» en la barra inferior. */
   centroExtra?: ReactNode;
+  /**
+   * Si el contenido se puede desplazar cuando no cabe (ver MarcoPantalla). Sin indicar: sí para los
+   * adultos. Con false, el contenido tiene justo el hueco de la pantalla, p. ej. la agenda.
+   */
+  desplazable?: boolean;
   children: ReactNode;
   testID?: string;
 }
@@ -105,6 +110,7 @@ export function Pantalla({
   sinAccesibilidad = false,
   alAbrirPreferencias,
   centroExtra,
+  desplazable,
   children,
   testID,
 }: PantallaProps) {
@@ -134,6 +140,7 @@ export function Pantalla({
           adelanteVerde={adelanteVerde}
           conSonido={conSonido}
           centroExtra={centroExtra}
+          desplazable={desplazable}
           testID={testID}
           barraIzquierda={
             necesidades && conAyuda && !sinAyuda ? (

@@ -4,9 +4,20 @@
  */
 
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import type { EleccionAvatar } from "../../../servicios/avatarAlumnoService";
+import { seleccionarArchivoImagenPropio } from "../../../servicios/bibliotecaPictogramasService";
+import { AVATARES_ALUMNO } from "../avataresAlumno";
 import { FichaAlumnoTutor } from "../FichaAlumnoTutor";
 import { NavegacionTutor } from "../NavegacionTutor";
+import { AVISO_FOTO_AVATAR } from "../VentanaAvatarAlumno";
+
+// La galería del dispositivo: el selector de archivos, simulado
+jest.mock("../../../servicios/bibliotecaPictogramasService", () => ({
+  ...jest.requireActual("../../../servicios/bibliotecaPictogramasService"),
+  seleccionarArchivoImagenPropio: jest.fn(),
+}));
+const mockSeleccionar = seleccionarArchivoImagenPropio as jest.Mock;
 
 describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-254)", () => {
   it("renderiza la ficha limpia del alumno SIN etiquetas RGPD y con los 5 enlaces (39, 43, 16, 26d, 47b)", async () => {
@@ -87,5 +98,182 @@ describe("FichaAlumnoTutor - Pantalla 37 y flujo completo 35 -> 36 -> 37 (SCRUM-
 
     await fireEvent.press(screen.getByTestId("btn-barra-adelante"));
     expect(screen.getByTestId("pantalla-37-ficha")).toBeTruthy();
+  });
+});
+
+describe("Ficha 37 · cambiar el avatar con el lápiz junto al nombre", () => {
+  const indice = (id: string) => AVATARES_ALUMNO.findIndex((a) => a.id === id);
+
+  async function abrirVentana(
+    alCambiarAvatar: (eleccion: EleccionAvatar) => Promise<void>,
+    fotoUrl?: string,
+  ) {
+    await render(
+      <FichaAlumnoTutor
+        alumnoId="luc"
+        alumno={
+          fotoUrl
+            ? {
+                id: "luc",
+                nombre: "Lucas",
+                nombreCompleto: "Lucas Mora",
+                claseId: "cua",
+                icono: "🦖",
+                color: "#3E6FA3",
+                fotoUrl,
+              }
+            : undefined
+        }
+        alNavegarDestino={jest.fn()}
+        alCambiarAvatar={alCambiarAvatar}
+      />,
+    );
+    await fireEvent.press(screen.getByLabelText("Cambiar el avatar de Lucas"));
+  }
+
+  it("el catálogo tiene 50 avatares distintos, entre ellos los que ya tienen los alumnos", () => {
+    const ids = AVATARES_ALUMNO.map((a) => a.id);
+    expect(ids).toHaveLength(50);
+    expect(new Set(ids).size).toBe(50);
+    for (const icono of ["🦖", "⚽", "🚗", "🦒", "🐝", "🐙", "🦜", "🦉", "🐳", "⭐"]) {
+      expect(ids).toContain(icono);
+    }
+    // Sin selector de variación: se comparan tal cual con lo guardado en la base
+    expect(ids.some((id) => id.includes("\uFE0F"))).toBe(false);
+  });
+
+  it("sin quien lo guarde no sale el lápiz", async () => {
+    await render(<FichaAlumnoTutor alumnoId="luc" alNavegarDestino={jest.fn()} />);
+
+    expect(screen.queryByTestId("boton-cambiar-avatar-37")).toBeNull();
+  });
+
+  it("el lápiz abre la ventana con los 50 avatares y el actual elegido", async () => {
+    await abrirVentana(jest.fn());
+
+    expect(screen.getByTestId("ventana-avatar")).toBeTruthy();
+    expect(screen.getByText("Avatar de Lucas")).toBeTruthy();
+    expect(screen.getAllByRole("radio")).toHaveLength(50);
+    expect(screen.getByLabelText("Avatar: Dinosaurio").props.accessibilityState.checked).toBe(true);
+    // Hasta elegir otro, «Guardar» está apagado
+    expect(screen.getByTestId("guardar-avatar").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("elegir otro y «Guardar» lo guarda y cierra la ventana", async () => {
+    const alCambiarAvatar = jest.fn().mockResolvedValue(undefined);
+    await abrirVentana(alCambiarAvatar);
+
+    await fireEvent.press(screen.getByTestId(`avatar-${indice("🐼")}`));
+    expect(screen.getByTestId("avatar-elegido")).toHaveTextContent("🐼");
+    await fireEvent.press(screen.getByLabelText("Guardar el avatar Panda"));
+
+    expect(alCambiarAvatar).toHaveBeenCalledWith({ icono: "🐼" });
+    await waitFor(() => expect(screen.queryByTestId("ventana-avatar")).toBeNull());
+  });
+
+  it("si no se puede guardar lo dice y la ventana sigue abierta", async () => {
+    const alCambiarAvatar = jest
+      .fn()
+      .mockRejectedValue(new Error("No se ha podido guardar el avatar. Inténtalo otra vez."));
+    await abrirVentana(alCambiarAvatar);
+
+    await fireEvent.press(screen.getByLabelText("Avatar: Búho"));
+    await fireEvent.press(screen.getByTestId("guardar-avatar"));
+
+    expect(await screen.findByTestId("error-avatar")).toHaveTextContent(
+      "No se ha podido guardar el avatar. Inténtalo otra vez.",
+    );
+    expect(screen.getByTestId("ventana-avatar")).toBeTruthy();
+  });
+
+  it("«Cancelar» cierra sin guardar", async () => {
+    const alCambiarAvatar = jest.fn();
+    await abrirVentana(alCambiarAvatar);
+
+    await fireEvent.press(screen.getByLabelText("Avatar: Búho"));
+    await fireEvent.press(screen.getByTestId("cancelar-avatar"));
+
+    expect(screen.queryByTestId("ventana-avatar")).toBeNull();
+    expect(alCambiarAvatar).not.toHaveBeenCalled();
+  });
+
+  it("avisa de que no se suban fotos de la cara del alumno", async () => {
+    await abrirVentana(jest.fn());
+
+    expect(screen.getByTestId("aviso-foto-avatar")).toHaveTextContent(AVISO_FOTO_AVATAR);
+    expect(screen.getByLabelText("Subir una foto o un dibujo de la galería")).toBeTruthy();
+  });
+
+  it("«Subir foto» abre la galería y guarda la imagen elegida", async () => {
+    const archivo = new Blob(["png"], { type: "image/png" });
+    mockSeleccionar.mockResolvedValue({
+      archivo,
+      nombreArchivo: "gato.png",
+      tipoMime: "image/png",
+    });
+    const alCambiarAvatar = jest.fn().mockResolvedValue(undefined);
+    await abrirVentana(alCambiarAvatar);
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("subir-foto-avatar"));
+    });
+
+    // La foto queda elegida y se ve arriba en lugar del emoji
+    expect(screen.getByLabelText("Avatar: la foto de la galería").props.accessibilityState).toEqual(
+      expect.objectContaining({ checked: true }),
+    );
+    expect(screen.getByLabelText("Avatar: Dinosaurio").props.accessibilityState.checked).toBe(
+      false,
+    );
+    await fireEvent.press(screen.getByLabelText("Guardar la foto como avatar"));
+
+    expect(alCambiarAvatar).toHaveBeenCalledWith({ foto: archivo });
+    await waitFor(() => expect(screen.queryByTestId("ventana-avatar")).toBeNull());
+  });
+
+  it("si se elige un archivo que no es una imagen, lo dice y no lo pone", async () => {
+    mockSeleccionar.mockResolvedValue({
+      archivo: new Blob(["hola"], { type: "text/plain" }),
+      nombreArchivo: "notas.txt",
+      tipoMime: "text/plain",
+    });
+    await abrirVentana(jest.fn());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("subir-foto-avatar"));
+    });
+
+    expect(screen.getByTestId("error-avatar")).toHaveTextContent(/no es una imagen/);
+    expect(screen.queryByTestId("avatar-foto")).toBeNull();
+  });
+
+  it("si se cierra la galería sin elegir nada, no cambia nada", async () => {
+    mockSeleccionar.mockResolvedValue(null);
+    await abrirVentana(jest.fn());
+
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("subir-foto-avatar"));
+    });
+
+    expect(screen.queryByTestId("avatar-foto")).toBeNull();
+    expect(screen.getByTestId("guardar-avatar").props.accessibilityState.disabled).toBe(true);
+  });
+
+  it("con foto de avatar, la ficha la enseña y la ventana la trae marcada; un emoji la quita", async () => {
+    const foto = "https://x.supabase.co/storage/v1/object/public/avatares-alumnos/luc/1.webp";
+    const alCambiarAvatar = jest.fn().mockResolvedValue(undefined);
+    await abrirVentana(alCambiarAvatar, foto);
+
+    expect(screen.getByTestId("foto-avatar-37").props.source).toEqual({ uri: foto });
+    expect(screen.getByLabelText("Avatar: la foto de ahora").props.accessibilityState.checked).toBe(
+      true,
+    );
+    // Dejarla como está no es un cambio
+    expect(screen.getByTestId("guardar-avatar").props.accessibilityState.disabled).toBe(true);
+
+    // Su mismo emoji sí: sustituye a la foto
+    await fireEvent.press(screen.getByLabelText("Avatar: Dinosaurio"));
+    await fireEvent.press(screen.getByLabelText("Guardar el avatar Dinosaurio"));
+    expect(alCambiarAvatar).toHaveBeenCalledWith({ icono: "🦖" });
   });
 });

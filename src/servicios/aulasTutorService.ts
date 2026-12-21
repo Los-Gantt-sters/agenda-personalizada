@@ -39,6 +39,8 @@ export interface FilaAlumno {
   nombre: string | null;
   apellidos: string | null;
   icono_personal: string | null;
+  /** Foto o dibujo que el tutor ha puesto de avatar (tapa el emoji). */
+  avatar_url?: string | null;
   color_identificativo: string | null;
   aula_id: string;
 }
@@ -75,6 +77,7 @@ export function alumnoDesdeFila(fila: FilaAlumno): Estudiante {
     nombreCompleto: [nombre, fila.apellidos].filter(Boolean).join(" "),
     claseId: fila.aula_id,
     icono: fila.icono_personal || ICONO_ALUMNO,
+    ...(fila.avatar_url ? { fotoUrl: fila.avatar_url } : {}),
     color: fila.color_identificativo || COLOR_ALUMNO,
   };
 }
@@ -122,7 +125,7 @@ export async function obtenerAlumnosDelAula(aulaId: string): Promise<ResultadoTu
   try {
     const { data, error } = await supabase
       .from("alumnos")
-      .select("id, nombre, apellidos, icono_personal, color_identificativo, aula_id")
+      .select("id, nombre, apellidos, icono_personal, avatar_url, color_identificativo, aula_id")
       .eq("aula_id", aulaId)
       .eq("activo", true)
       .order("nombre", { ascending: true });

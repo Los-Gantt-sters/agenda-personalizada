@@ -8,6 +8,8 @@ import {
   obtenerAulas,
   obtenerCursosAbiertos,
 } from "../../src/servicios/aulasService";
+import { seleccionarArchivoImagenPropio } from "../../src/servicios/bibliotecaPictogramasService";
+import { borrarIconosAula, subirIconoAula } from "../../src/servicios/iconosAulasService";
 
 // La pantalla tiene la barra de abajo (Atrás / Adelante): necesita el router.
 jest.mock("expo-router", () => ({
@@ -22,6 +24,16 @@ jest.mock("../../src/servicios/aulasService", () => ({
   obtenerCursosAbiertos: jest.fn(),
 }));
 
+// Subir una imagen desde el ordenador: el selector de archivos y el bucket, simulados
+jest.mock("../../src/servicios/bibliotecaPictogramasService", () => ({
+  ...jest.requireActual("../../src/servicios/bibliotecaPictogramasService"),
+  seleccionarArchivoImagenPropio: jest.fn(),
+}));
+jest.mock("../../src/servicios/iconosAulasService", () => ({
+  subirIconoAula: jest.fn(),
+  borrarIconosAula: jest.fn(),
+}));
+
 // El buscador de ARASAAC llamaría a internet: aquí no devuelve nada
 jest.mock("../../src/arasaac", () => ({
   ...jest.requireActual("../../src/arasaac"),
@@ -33,6 +45,12 @@ const mockCrear = crearAula as jest.Mock;
 const mockEliminar = eliminarAula as jest.Mock;
 const mockGuardar = guardarConfiguracionAulas as jest.Mock;
 const mockCursos = obtenerCursosAbiertos as jest.Mock;
+const mockSeleccionar = seleccionarArchivoImagenPropio as jest.Mock;
+const mockSubir = subirIconoAula as jest.Mock;
+const mockBorrarIconos = borrarIconosAula as jest.Mock;
+
+const URL_BUCKET = "https://x.supabase.co/storage/v1/object/public/iconos-aulas";
+const ARCHIVO = { archivo: new Blob(["png"]), nombreArchivo: "luna.png", tipoMime: "image/png" };
 
 const CURSOS = [
   { id: "c26", anioEscolar: "2026-2027", activo: true },
@@ -51,6 +69,9 @@ describe("ConfigurarAulas - SCRUM-259 (pantalla 48b)", () => {
     mockGuardar.mockResolvedValue({ success: true, data: [] });
     mockCursos.mockResolvedValue({ success: true, data: CURSOS });
     mockEliminar.mockResolvedValue({ success: true, data: null });
+    mockSeleccionar.mockResolvedValue(ARCHIVO);
+    mockSubir.mockResolvedValue({ url: `${URL_BUCKET}/1-luna.webp` });
+    mockBorrarIconos.mockResolvedValue(undefined);
   });
 
   it("enseña el nombre de cada aula", async () => {
@@ -101,29 +122,86 @@ describe("ConfigurarAulas - SCRUM-259 (pantalla 48b)", () => {
     });
   });
 
-  it("una imagen propia queda guardada como dirección del icono", async () => {
-    const user = userEvent.setup();
-    await render(<ConfigurarAulas />);
-    await screen.findByDisplayValue("Clase Triángulo");
-
-    await user.press(screen.getByTestId("cambiar-icono-1"));
-    await fireEvent.changeText(screen.getByTestId("direccion-imagen-aula"), "https://x/luna.png");
-    await user.press(screen.getByTestId("usar-imagen-aula"));
-    await user.press(screen.getByLabelText("Guardar configuración de las aulas"));
-
-    await waitFor(() => expect(mockGuardar).toHaveBeenCalled());
-    expect(mockGuardar.mock.calls[0][0][1].iconoUrl).toBe("https://x/luna.png");
-  });
-
-  it("no acepta como imagen algo que no sea una dirección https", async () => {
+  it("ya no pide la dirección de una imagen: se sube desde el ordenador", async () => {
     const user = userEvent.setup();
     await render(<ConfigurarAulas />);
     await screen.findByDisplayValue("Clase Triángulo");
 
     await user.press(screen.getByTestId("cambiar-icono-0"));
-    await fireEvent.changeText(screen.getByTestId("direccion-imagen-aula"), "luna.png");
 
-    expect(screen.getByTestId("usar-imagen-aula").props.accessibilityState.disabled).toBe(true);
+    expect(screen.queryByText("Imagen propia")).toBeNull();
+    expect(screen.queryByPlaceholderText("https://…")).toBeNull();
+    expect(screen.getByText("Imagen del ordenador")).toBeTruthy();
+    expect(screen.getByLabelText("Subir una imagen desde el ordenador")).toBeTruthy();
+  });
+
+  it("la imagen subida desde el ordenador queda como icono del aula", async () => {
+    const user = userEvent.setup();
+    await render(<ConfigurarAulas />);
+    await screen.findByDisplayValue("Clase Triángulo");
+
+    await user.press(screen.getByTestId("cambiar-icono-1"));
+    await user.press(screen.getByTestId("subir-imagen-aula"));
+    // Vuelve sola a la lista con el icono puesto
+    await screen.findByDisplayValue("Clase Círculo");
+    await user.press(screen.getByLabelText("Guardar configuración de las aulas"));
+
+    expect(mockSubir).toHaveBeenCalledWith(ARCHIVO.archivo);
+    await waitFor(() => expect(mockGuardar).toHaveBeenCalled());
+    expect(mockGuardar.mock.calls[0][0][1]).toMatchObject({
+      id: "a2",
+      iconoUrl: `${URL_BUCKET}/1-luna.webp`,
+    });
+  });
+
+  it("si la imagen no se puede subir lo dice y se queda en la elección", async () => {
+    mockSubir.mockResolvedValue({ error: "No se ha podido subir la imagen. Inténtalo otra vez." });
+    const user = userEvent.setup();
+    await render(<ConfigurarAulas />);
+    await screen.findByDisplayValue("Clase Triángulo");
+
+    await user.press(screen.getByTestId("cambiar-icono-0"));
+    await user.press(screen.getByTestId("subir-imagen-aula"));
+
+    expect(await screen.findByTestId("error-subir-imagen-aula")).toHaveTextContent(
+      "No se ha podido subir la imagen. Inténtalo otra vez.",
+    );
+    expect(screen.getByText("Imagen del ordenador")).toBeTruthy();
+  });
+
+  it("si se cierra el selector sin elegir archivo no sube nada", async () => {
+    mockSeleccionar.mockResolvedValue(null);
+    const user = userEvent.setup();
+    await render(<ConfigurarAulas />);
+    await screen.findByDisplayValue("Clase Triángulo");
+
+    await user.press(screen.getByTestId("cambiar-icono-0"));
+    await user.press(screen.getByTestId("subir-imagen-aula"));
+
+    expect(mockSubir).not.toHaveBeenCalled();
+    expect(screen.getByText("Imagen del ordenador")).toBeTruthy();
+  });
+
+  it("al guardar borra del bucket las imágenes que ya no usa ningún aula", async () => {
+    const vieja = `${URL_BUCKET}/0-vieja.webp`;
+    mockObtener.mockResolvedValue({
+      success: true,
+      data: [{ ...AULAS[0], iconoUrl: vieja }, AULAS[1]],
+    });
+    const user = userEvent.setup();
+    await render(<ConfigurarAulas />);
+    await screen.findByDisplayValue("Clase Triángulo");
+
+    // Primero sube una imagen y luego se queda con una forma: ninguna de las dos se usa
+    await user.press(screen.getByTestId("cambiar-icono-0"));
+    await user.press(screen.getByTestId("subir-imagen-aula"));
+    await screen.findByDisplayValue("Clase Triángulo");
+    await user.press(screen.getByTestId("cambiar-icono-0"));
+    await user.press(screen.getByTestId("forma-aula-est"));
+    await user.press(screen.getByLabelText("Guardar configuración de las aulas"));
+
+    await waitFor(() => expect(mockBorrarIconos).toHaveBeenCalled());
+    expect(mockBorrarIconos.mock.calls[0][0]).toEqual([vieja, `${URL_BUCKET}/1-luna.webp`]);
   });
 
   it("«Atrás» en la elección de icono vuelve a la lista sin cambiar nada", async () => {

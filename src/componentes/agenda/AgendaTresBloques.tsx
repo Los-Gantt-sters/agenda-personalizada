@@ -577,13 +577,14 @@ function BloqueAhora({
       <Animated.View style={[estilos.ahoraCuerpo, { opacity: aparicion }]}>
         {ahora ? (
           <>
-            <Pressable
+            {/* El dibujo de la tarea actual solo se mira: tocarlo no abre nada, ni al alumno ni a
+                los adultos (17/12). Los pasos salen con «Mostrar pasos» y, en la 39 y la 40, la
+                tarea se abre con «Abrir tarea». */}
+            <View
               testID={`ahora-${ahora.id}`}
-              accessibilityRole="button"
+              accessible
               accessibilityLabel={`${ahora.tarea.titulo}, de ${franjaHoraria(ahora)}`}
-              accessibilityHint="Abre la tarea"
-              onPress={() => onAbrir(ahora)}
-              style={({ pressed }) => [estilos.ahoraTarjeta, pressed && estilos.pulsado]}
+              style={estilos.ahoraTarjeta}
             >
               <View style={estilos.filaPicto}>
                 {verDibujo ? <PictogramaTarea tarea={ahora.tarea} tam={tamFila} /> : null}
@@ -616,7 +617,7 @@ function BloqueAhora({
                   ) : null}
                 </>
               ) : null}
-            </Pressable>
+            </View>
             {adulto ? (
               <OpcionesAhoraAdulto
                 entrada={ahora}

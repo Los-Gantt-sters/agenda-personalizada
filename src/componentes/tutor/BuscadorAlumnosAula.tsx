@@ -1,13 +1,13 @@
 /**
- * Pantalla 36 — Alumnos del aula con buscador por nombre y acceso a ficha (SCRUM-233 / SCRUM-253 · T-TUT.2).
- * Permite al tutor filtrar en tiempo real a los estudiantes de la clase seleccionada por su nombre
- * y abrir la ficha individual limpia (Pantalla 37) al tocar su tarjeta.
+ * Pantalla 36 — Alumnos del aula y acceso a su ficha (SCRUM-233 / SCRUM-253 · T-TUT.2).
+ * El tutor toca la tarjeta de un alumno de la clase elegida para abrir su ficha (Pantalla 37).
+ * Sin buscador por nombre (lo pidió el usuario el 17/12): en un aula hay pocos alumnos.
  * Con datos reales (SCRUM-305) son los alumnos del aula guardados en la base; si hay más de 9,
  * pasan de página como en la pantalla 02, sin scroll.
  */
 
-import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import React, { useMemo } from "react";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { MarcoPantalla } from "../../pantalla/MarcoPantalla";
 import type { Paleta } from "../../temas";
 import type { Estudiante } from "../../tipos/estudiante";
@@ -38,22 +38,9 @@ export interface BuscadorAlumnosAulaProps {
 }
 
 /**
- * Normaliza un texto eliminando tildes y pasándolo a minúsculas para búsquedas tolerantes.
- * @param texto Cadena a normalizar
- * @returns Cadena en minúsculas sin diacríticos
- */
-export function normalizarBusquedaNombre(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
-}
-
-/**
- * Renderiza la Pantalla 36 del Tutor con buscador de alumnos por nombre y tarjetas de acceso a la ficha.
+ * Renderiza la Pantalla 36 del Tutor: las tarjetas de los alumnos del aula, que abren su ficha.
  * @param props Propiedades de configuración y callbacks de navegación
- * @returns Componente visual de listado y búsqueda de alumnos del aula
+ * @returns Componente visual con los alumnos del aula
  */
 export function BuscadorAlumnosAula({
   aulaId,
@@ -66,22 +53,11 @@ export function BuscadorAlumnosAula({
   alAdelante = null,
   alCerrarSesion,
 }: BuscadorAlumnosAulaProps) {
-  const [busqueda, setBusqueda] = useState("");
   const { colores } = useApariencia();
   const estilos = useEstilos(crearEstilos);
 
   const datosAula = useMemo(() => aula ?? obtenerAulaTutor(aulaId), [aula, aulaId]);
-  const listaBase = useMemo(() => alumnos ?? obtenerAlumnosDeAula(aulaId), [alumnos, aulaId]);
-
-  const alumnosFiltrados = useMemo(() => {
-    const termino = normalizarBusquedaNombre(busqueda);
-    if (!termino) return listaBase;
-    return listaBase.filter(
-      (est) =>
-        normalizarBusquedaNombre(est.nombre).includes(termino) ||
-        normalizarBusquedaNombre(est.nombreCompleto).includes(termino),
-    );
-  }, [busqueda, listaBase]);
+  const lista = useMemo(() => alumnos ?? obtenerAlumnosDeAula(aulaId), [alumnos, aulaId]);
 
   const derecha = (
     <View style={estilos.cabeceraDerecha}>
@@ -119,33 +95,9 @@ export function BuscadorAlumnosAula({
                 {datosAula.nombre}
               </Texto>
               <Texto style={estilos.subtituloAula} testID="contador-alumnos-36">
-                {`${alumnosFiltrados.length} alumnos en el aula · toca para abrir su ficha`}
+                {`${lista.length} alumnos en el aula · toca para abrir su ficha`}
               </Texto>
             </View>
-          </View>
-
-          <View style={estilos.cajaBuscador}>
-            <Icono nombre="buscar" tam={20} color={colores.textoSecundario} />
-            <TextInput
-              testID="buscador-alumnos-36"
-              value={busqueda}
-              onChangeText={setBusqueda}
-              placeholder="Buscar alumno por nombre..."
-              placeholderTextColor={colores.textoSecundario}
-              accessibilityLabel="Buscar alumno por nombre"
-              style={[estilos.inputBuscador, { color: colores.texto }]}
-            />
-            {busqueda.trim().length > 0 ? (
-              <Pressable
-                testID="limpiar-busqueda-36"
-                accessibilityRole="button"
-                accessibilityLabel="Limpiar búsqueda de alumno"
-                onPress={() => setBusqueda("")}
-                style={estilos.botonLimpiar}
-              >
-                <Icono nombre="cerrar" tam={18} color={colores.textoSecundario} />
-              </Pressable>
-            ) : null}
           </View>
         </View>
 
@@ -155,19 +107,15 @@ export function BuscadorAlumnosAula({
               {aviso}
             </Texto>
           </View>
-        ) : listaBase.length === 0 ? (
+        ) : lista.length === 0 ? (
           <View style={estilos.estadoVacio} testID="aula-vacia-36">
             <Texto style={estilos.textoVacio}>Esta aula todavía no tiene alumnos</Texto>
-          </View>
-        ) : alumnosFiltrados.length === 0 ? (
-          <View style={estilos.estadoVacio} testID="sin-resultados-36">
-            <Texto style={estilos.textoVacio}>No hay alumnos que coincidan con la búsqueda</Texto>
           </View>
         ) : (
           <View style={estilos.zonaCuadricula}>
             <CuadriculaPaginada
               testID="cuadricula-alumnos-36"
-              elementos={alumnosFiltrados}
+              elementos={lista}
               clave={(alumno) => alumno.id}
               queHayMas="alumnos"
               pintar={(alumno) => (
@@ -180,7 +128,11 @@ export function BuscadorAlumnosAula({
                   style={({ pressed }) => [estilos.tarjetaAlumno, pressed && estilos.pulsado]}
                 >
                   <View style={[estilos.avatar, { borderColor: alumno.color }]}>
-                    <Texto style={estilos.iconoAvatar}>{alumno.icono}</Texto>
+                    {alumno.fotoUrl ? (
+                      <Image source={{ uri: alumno.fotoUrl }} style={estilos.fotoAvatar} />
+                    ) : (
+                      <Texto style={estilos.iconoAvatar}>{alumno.icono}</Texto>
+                    )}
                   </View>
                   <Texto style={estilos.nombreAlumno} numberOfLines={1}>
                     {alumno.nombre}
@@ -261,26 +213,6 @@ const crearEstilos = (c: Paleta) =>
       fontSize: 15,
       color: c.textoSecundario,
     },
-    cajaBuscador: {
-      minWidth: 280,
-      minHeight: 48,
-      paddingHorizontal: 14,
-      borderRadius: FORMA.radioPequeno,
-      backgroundColor: c.superficie,
-      borderWidth: FORMA.borde,
-      borderColor: c.borde,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-    },
-    inputBuscador: {
-      flex: 1,
-      fontSize: 16,
-      paddingVertical: 8,
-    },
-    botonLimpiar: {
-      padding: 4,
-    },
     zonaCuadricula: {
       flex: 1,
       justifyContent: "center",
@@ -306,6 +238,11 @@ const crearEstilos = (c: Paleta) =>
       backgroundColor: c.fondo,
       alignItems: "center",
       justifyContent: "center",
+    },
+    fotoAvatar: {
+      width: 58,
+      height: 58,
+      borderRadius: 29,
     },
     iconoAvatar: {
       fontSize: 30,

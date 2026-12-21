@@ -7,7 +7,8 @@ import type { FichaUsuario, ListasFicha } from "../../servicios/fichaUsuarioServ
 import type { Paleta } from "../../temas";
 import { Icono, Texto, useApariencia, useEstilos } from "../../ui";
 import { Desplegable, type DesplegableProps } from "./Desplegable";
-import { AVATARES, generarContrasenaTemporal } from "./fichaUsuario";
+import { AVATAR_POR_DEFECTO, nombreAvatar } from "../tutor/avataresAlumno";
+import { generarContrasenaTemporal } from "./fichaUsuario";
 import { ALERGENOS_FIJOS, TIPOS_MENU } from "./menus";
 
 export interface FormularioUsuarioProps {
@@ -216,9 +217,7 @@ export function FormularioUsuario({
   const acceso = <Fijo etiqueta="Método de acceso" texto="Correo electrónico y contraseña" />;
 
   if (rol === "estudiante") {
-    const avatares = AVATARES.some((a) => a.id === ficha.icono)
-      ? AVATARES
-      : [...AVATARES, ...uno(ficha.icono).map((id) => ({ id, nombre: id }))];
+    const avatar = ficha.icono || AVATAR_POR_DEFECTO;
     return (
       <>
         {fila(
@@ -237,7 +236,7 @@ export function FormularioUsuario({
         )}
         {fila(
           <>
-            {lista("Tutor / Docente asignado", {
+            {lista("Tutor asignado", {
               opciones: conElegido(listas.tutores, ficha.tutorId, "Persona inactiva"),
               elegidos: uno(ficha.tutorId),
               alCambiar: ([tutorId]) => alCambiar({ tutorId }),
@@ -254,7 +253,7 @@ export function FormularioUsuario({
               vacio: "Sin familia vinculada",
             })}
           </>,
-          ["Tutor / Docente asignado", "Familia vinculada"],
+          ["Tutor asignado", "Familia vinculada"],
         )}
         {fila(
           <>
@@ -264,15 +263,13 @@ export function FormularioUsuario({
               alCambiar: ([aulaId]) => alCambiar({ aulaId }),
               vacio: "Elige un aula…",
             })}
-            {lista("Avatar", {
-              opciones: avatares,
-              elegidos: uno(ficha.icono),
-              alCambiar: ([icono]) => alCambiar({ icono }),
-              vacio: "Elige un avatar…",
-              haciaArriba: true,
-            })}
+            {/* El avatar lo elige su tutor desde la ficha del alumno (37), no administración */}
+            <Fijo
+              etiqueta="Avatar"
+              texto={`${avatar} ${nombreAvatar(avatar)} · Lo cambia su tutor/a`}
+            />
           </>,
-          ["Aula asignada", "Avatar"],
+          ["Aula asignada"],
         )}
         {fila(
           <>
